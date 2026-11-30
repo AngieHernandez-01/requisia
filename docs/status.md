@@ -1,6 +1,6 @@
 # Project status
 
-**State: planning only.** Requisia has an initial product scope and proposed architecture for review. The implementation stack remains a proposal.
+**State: local domain slice implemented.** The first discovery domain work unit models incomplete project context and unanswered questions. The application stack remains a proposal; this is not a browser or persistence implementation.
 
 ## Evidence
 
@@ -8,11 +8,12 @@
 |---|---|
 | Product specification | Drafted in [v1 specification](specs/v1.md) |
 | Architecture | Proposed in [architecture](architecture.md); not approved or installed |
-| Application source | Does not exist |
-| Docker configuration | Does not exist |
+| Discovery domain | Pure TypeScript project and open-question model implemented locally |
+| Focused domain tests | `node --test src/features/discovery/domain.test.ts` — passed on Node.js 22.23.5 |
+| Browser or persistence | Not implemented or verified |
+| Dependency installation or Docker | Not attempted; outside this domain-only slice |
 | Remote repository | Does not exist |
-| Product tests | Do not exist and have not been run |
 
 ## Next step
 
-Review and refine the specification, then implement the first local end-to-end slice. The initial slice should preserve a project record, save one traceable requirement, and show its acceptance criterion and evidence link before expanding into the broader workflow.
+Connect the domain to the first web screen with durable storage once tooling access is confirmed.
