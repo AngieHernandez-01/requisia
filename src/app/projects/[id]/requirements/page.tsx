@@ -1,21 +1,11 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { CriterionReviewForm, RequirementForm, RequirementPriorityForm, RequirementQuestionLinksForm } from '../../../../components/requirements/requirement-forms.tsx';
+import { displayRequirementId, priorityLabel, requirementCompletenessLabel } from '../../../../features/discovery/export.ts';
 import { listOpenProjectQuestions, listProjectRequirements, listProjectSources, readProject } from '../../../../features/discovery/repository.ts';
-import { projectIdFromRoute, type CriterionReviewState } from '../../../../features/discovery/web.ts';
+import { projectIdFromRoute, type CriterionReviewState, type RequirementPriorityCategory } from '../../../../features/discovery/web.ts';
 
 export const dynamic = 'force-dynamic';
-
-function displayRequirementId(id: number) {
-  return `REQ-${String(id).padStart(3, '0')}`;
-}
-
-const priorityLabels: Record<string, string> = {
-  must: 'Must · imprescindible para la entrega',
-  should: 'Should · importante, con alternativa temporal',
-  could: 'Could · aporta valor si hay capacidad',
-  wont: "Won't · no en esta entrega",
-};
 
 export default async function RequirementsPage({ params }: { params: Promise<{ id?: string }> }) {
   let id: string;
@@ -43,21 +33,25 @@ export default async function RequirementsPage({ params }: { params: Promise<{ i
         {requirements.length ? (
           <ul className="requirement-list">
             {requirements.map((requirement) => {
-              const missing: string[] = [];
-              if (!requirement.sourceId) missing.push('fuente');
-              if (!requirement.acceptanceCriterion) missing.push('criterio de aceptación');
+              const isIncomplete = !requirement.sourceId || !requirement.acceptanceCriterion;
+              const priority = requirement.priority
+                ? { category: requirement.priority as RequirementPriorityCategory, rationale: requirement.priorityRationale ?? '' }
+                : undefined;
               return (
                 <li key={requirement.id} className="requirement-item" id={`requirement-${requirement.id}`}>
                   <div className="requirement-heading">
                     <strong>{displayRequirementId(requirement.id)}</strong>
-                    <span className={missing.length ? 'requirement-status incomplete' : 'requirement-status'}>
-                      {missing.length ? `Borrador incompleto: falta ${missing.join(' y ')}` : 'Campos registrados · no implica aprobación'}
+                    <span className={isIncomplete ? 'requirement-status incomplete' : 'requirement-status'}>
+                      {requirementCompletenessLabel({
+                        hasSource: Boolean(requirement.sourceId),
+                        hasCriterion: Boolean(requirement.acceptanceCriterion),
+                      })}
                     </span>
                   </div>
                   <p className="requirement-statement">{requirement.statement}</p>
                   <p className="requirement-priority">
                     <strong>Prioridad:</strong>{' '}
-                    <span>{requirement.priority ? priorityLabels[requirement.priority] : 'Sin priorizar'}</span>
+                    <span>{priorityLabel(priority)}</span>
                   </p>
                   {requirement.priorityRationale && <p className="priority-rationale"><strong>Justificación:</strong> {requirement.priorityRationale}</p>}
                   <dl className="requirement-evidence">

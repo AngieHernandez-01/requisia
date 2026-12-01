@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useRef, useState } from 'react';
 import { matchesProjectName } from '../features/discovery/project-search.ts';
+import { EmptyState } from './ui/empty-state.tsx';
 
 interface ProjectListItem {
   readonly id: string;
@@ -61,10 +62,10 @@ export function ProjectList({ projects }: { readonly projects: readonly ProjectL
       </div>
       <div id="project-list-results">
         {projects.length === 0 ? (
-          <div className="empty-state">
-            <h2>Aún no hay proyectos</h2>
-            <p>Los proyectos que guardes aparecerán aquí.</p>
-          </div>
+          <EmptyState
+            title="Aún no hay proyectos"
+            description="Los proyectos que guardes aparecerán aquí."
+          />
         ) : filteredProjects.length > 0 ? (
           <ul className="project-list">
             {filteredProjects.map(({ project, index }) => (
@@ -83,10 +84,12 @@ export function ProjectList({ projects }: { readonly projects: readonly ProjectL
             ))}
           </ul>
         ) : (
-          <div className="empty-state" role="group" aria-label="Sin resultados de búsqueda">
-            <h2>No hay resultados</h2>
-            <p>Prueba con otro nombre o limpia la búsqueda para ver todos los proyectos.</p>
-          </div>
+          <EmptyState
+            title="No hay resultados"
+            description="Prueba con otro nombre o limpia la búsqueda para ver todos los proyectos."
+            role="group"
+            ariaLabel="Sin resultados de búsqueda"
+          />
         )}
       </div>
     </section>
