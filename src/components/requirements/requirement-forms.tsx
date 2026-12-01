@@ -1,0 +1,269 @@
+'use client';
+
+import { useRouter } from 'next/navigation';
+import { useRef, type FormEvent } from 'react';
+import { DisclosureSection } from '../ui/disclosure-section.tsx';
+import { FormError, SubmitButton } from '../ui/form-feedback.tsx';
+import { useFormMutation } from '../ui/use-form-mutation.ts';
+
+export function RequirementForm({
+  projectId,
+  sources,
+  requirement,
+}: {
+  readonly projectId: string;
+  readonly sources: readonly { id: string; title: string }[];
+  readonly requirement?: { id: number; statement: string; sourceId: string | null; acceptanceCriterion: string | null };
+}) {
+  const router = useRouter();
+  const { pending, error, errorRef, mutate } = useFormMutation();
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const data = new FormData(form);
+    const sourceId = String(data.get('sourceId') ?? '');
+
+    await mutate({
+      url: `/api/projects/${projectId}/requirements${requirement ? `/${requirement.id}` : ''}`,
+      method: requirement ? 'PATCH' : 'POST',
+      body: {
+        statement: data.get('statement'),
+        sourceId: sourceId || null,
+        acceptanceCriterion: data.get('acceptanceCriterion'),
+        meaningChanged: data.get('meaningChanged') === 'on',
+      },
+      fallbackError: 'No se pudo guardar el requisito.',
+      onSuccess: () => {
+        if (!requirement) {
+          form.reset();
+        } else {
+          const meaningBox = form.elements.namedItem('meaningChanged');
+          if (meaningBox instanceof HTMLInputElement) meaningBox.checked = false;
+          const parentDetails = form.closest('details');
+          if (parentDetails) parentDetails.open = false;
+        }
+        router.refresh();
+      },
+    });
+  }
+
+  const prefix = requirement ? `requirement-${requirement.id}` : 'new-requirement';
+  return (
+    <form className="requirement-form" onSubmit={submit}>
+      <label htmlFor={`${prefix}-statement`}>Enunciado del requisito</label>
+      <textarea
+        id={`${prefix}-statement`}
+        name="statement"
+        rows={3}
+        required
+        maxLength={5000}
+        defaultValue={requirement?.statement ?? ''}
+        placeholder="Describe lo que el sistema debe hacer"
+      />
+      <label htmlFor={`${prefix}-source`}>Fuente de este proyecto <span>Opcional</span></label>
+      <select id={`${prefix}-source`} name="sourceId" defaultValue={requirement?.sourceId ?? ''}>
+        <option value="">Sin fuente</option>
+        {sources.map((source) => (
+          <option key={source.id} value={source.id}>{source.title}</option>
+        ))}
+      </select>
+      <label htmlFor={`${prefix}-criterion`}>Criterio de aceptación <span>Opcional</span></label>
+      <textarea
+        id={`${prefix}-criterion`}
+        name="acceptanceCriterion"
+        rows={3}
+        maxLength={5000}
+        defaultValue={requirement?.acceptanceCriterion ?? ''}
+        placeholder="¿Cómo sabremos que se cumple?"
+      />
+      {requirement && (
+        <div className="criterion-meaning-declaration">
+          <label htmlFor={`${prefix}-meaning-changed`}>
+            <input id={`${prefix}-meaning-changed`} name="meaningChanged" type="checkbox" />
+            Este cambio modifica el significado del requisito
+          </label>
+          <p>
+            Márcalo solo si cambia lo que el requisito exige. El criterio quedará pendiente hasta que confirmes que revisaste esta versión.
+          </p>
+        </div>
+      )}
+      <p className="field-hint">
+        Puedes guardar el borrador sin completar los campos opcionales. Se señalará lo que falta; guardar no significa aprobación.
+      </p>
+      <FormError error={error} errorRef={errorRef} />
+      <SubmitButton pending={pending} label={requirement ? 'Guardar cambios' : 'Guardar borrador'} />
+    </form>
+  );
+}
+
+export function CriterionReviewForm({
+  projectId,
+  requirement,
+}: {
+  readonly projectId: string;
+  readonly requirement: { id: number; revision: number; acceptanceCriterion: string | null; state: 'not_requested' | 'pending' | 'reviewed' };
+}) {
+  const router = useRouter();
+  const { pending, error, errorRef, mutate } = useFormMutation();
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const data = new FormData(event.currentTarget);
+
+    await mutate({
+      url: `/api/projects/${projectId}/requirements/${requirement.id}/criterion-review`,
+      method: 'PUT',
+      body: { revision: Number(data.get('revision')) },
+      fallbackError: 'No se pudo confirmar la revisión. Recarga para ver la versión actual.',
+      onSuccess: () => router.refresh(),
+    });
+  }
+
+  if (!requirement.acceptanceCriterion) return null;
+  if (requirement.state === 'reviewed') return <p className="criterion-review-status reviewed">Criterio revisado explícitamente</p>;
+  if (requirement.state !== 'pending') return <p className="criterion-review-status">Sin revisión solicitada</p>;
+  return (
+    <form className="criterion-review-form" onSubmit={submit}>
+      <p className="criterion-review-status pending">Pendiente de revisión</p>
+      <p>Confirma solo después de revisar el criterio que aparece arriba.</p>
+      <input type="hidden" name="revision" value={requirement.revision} />
+      <FormError error={error} errorRef={errorRef} />
+      <SubmitButton pending={pending} label="Confirmar que revisé este criterio" pendingLabel="Confirmando…" />
+    </form>
+  );
+}
+
+export function RequirementQuestionLinksForm({
+  projectId,
+  requirement,
+  questions,
+}: {
+  readonly projectId: string;
+  readonly requirement: { id: number; questionLinks: readonly { id: string; prompt: string }[] };
+  readonly questions: readonly { id: string; prompt: string; status: 'open' | 'resolved' }[];
+}) {
+  const router = useRouter();
+  const detailsRef = useRef<HTMLDetailsElement>(null);
+  const { pending, error, errorRef, mutate } = useFormMutation();
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const questionIds = Array.from(new FormData(event.currentTarget).getAll('questionIds')).map(String);
+
+    await mutate({
+      url: `/api/projects/${projectId}/requirements/${requirement.id}/questions`,
+      method: 'PUT',
+      body: { questionIds },
+      fallbackError: 'No se pudieron guardar las preguntas vinculadas.',
+      onSuccess: () => {
+        if (detailsRef.current) detailsRef.current.open = false;
+        router.refresh();
+      },
+    });
+  }
+
+  const prefix = `requirement-${requirement.id}-question`;
+  const selectedIds = new Set(requirement.questionLinks.map(({ id }) => id));
+  return (
+    <DisclosureSection
+      className="requirement-question-disclosure"
+      summary="Vincular preguntas"
+      detailsRef={detailsRef}
+    >
+      <form className="requirement-question-form" onSubmit={submit}>
+        {questions.length ? (
+          <fieldset>
+            <legend>Preguntas de este proyecto</legend>
+            {questions.map((question) => (
+              <label key={question.id} htmlFor={`${prefix}-${question.id}`}>
+                <input
+                  id={`${prefix}-${question.id}`}
+                  type="checkbox"
+                  name="questionIds"
+                  value={question.id}
+                  defaultChecked={selectedIds.has(question.id)}
+                />
+                <span>{question.prompt} · {question.status === 'open' ? 'abierta' : 'resuelta'}</span>
+              </label>
+            ))}
+          </fieldset>
+        ) : <p className="empty-question-links">No hay preguntas para vincular.</p>}
+        <p className="field-hint">
+          Las preguntas resueltas siguen disponibles. Guardar una lista vacía elimina los vínculos de este requisito.
+        </p>
+        <FormError error={error} errorRef={errorRef} />
+        <SubmitButton pending={pending} label="Guardar preguntas vinculadas" />
+      </form>
+    </DisclosureSection>
+  );
+}
+
+const priorityChoices = [
+  { value: 'must', label: 'Must: imprescindible para la entrega' },
+  { value: 'should', label: 'Should: importante, con alternativa temporal' },
+  { value: 'could', label: 'Could: aporta valor si hay capacidad' },
+  { value: 'wont', label: "Won't: no en esta entrega" },
+] as const;
+
+export function RequirementPriorityForm({
+  projectId,
+  requirement,
+}: {
+  readonly projectId: string;
+  readonly requirement: { id: number; priority: string | null; priorityRationale: string | null };
+}) {
+  const router = useRouter();
+  const detailsRef = useRef<HTMLDetailsElement>(null);
+  const { pending, error, errorRef, mutate } = useFormMutation();
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const data = new FormData(event.currentTarget);
+
+    await mutate({
+      url: `/api/projects/${projectId}/requirements/${requirement.id}/priority`,
+      method: 'PUT',
+      body: { category: data.get('category'), rationale: data.get('rationale') },
+      fallbackError: 'No se pudo guardar la prioridad.',
+      onSuccess: () => {
+        if (detailsRef.current) detailsRef.current.open = false;
+        router.refresh();
+      },
+    });
+  }
+
+  const prefix = `requirement-${requirement.id}-priority`;
+  return (
+    <DisclosureSection
+      className="priority-disclosure"
+      summary="Priorizar con MoSCoW"
+      detailsRef={detailsRef}
+    >
+      <form className="priority-form" onSubmit={submit}>
+        <label htmlFor={`${prefix}-category`}>Categoría de prioridad</label>
+        <select id={`${prefix}-category`} name="category" required defaultValue={requirement.priority ?? ''}>
+          <option value="" disabled>Elige una categoría</option>
+          {priorityChoices.map((choice) => (
+            <option key={choice.value} value={choice.value}>{choice.label}</option>
+          ))}
+        </select>
+        <label htmlFor={`${prefix}-rationale`}>Justificación de esta prioridad</label>
+        <textarea
+          id={`${prefix}-rationale`}
+          name="rationale"
+          rows={3}
+          required
+          maxLength={2000}
+          defaultValue={requirement.priorityRationale ?? ''}
+          placeholder="¿Qué beneficio, costo o límite explica esta decisión?"
+        />
+        <p className="field-hint">
+          La prioridad guía el alcance de esta entrega; no aprueba ni completa el borrador.
+        </p>
+        <FormError error={error} errorRef={errorRef} />
+        <SubmitButton pending={pending} label="Guardar prioridad" />
+      </form>
+    </DisclosureSection>
+  );
+}

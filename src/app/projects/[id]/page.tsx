@@ -1,6 +1,8 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { ProjectContextForm, ProjectNoteForm, ProjectSourceForm, QuestionForm, QuestionResolutionForm } from '../../../components/project-form.tsx';
+import { ProjectNoteForm, ProjectSourceForm } from '../../../components/evidence/evidence-forms.tsx';
+import { ProjectContextForm } from '../../../components/projects/project-forms.tsx';
+import { QuestionForm, QuestionResolutionForm } from '../../../components/questions/question-forms.tsx';
 import { listProjectNotes, listProjectSources, readProject } from '../../../features/discovery/repository.ts';
 import { projectIdFromRoute } from '../../../features/discovery/web.ts';
 

@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { ProjectForm } from '../../../components/project-form.tsx';
+import { ProjectForm } from '../../../components/projects/project-forms.tsx';
 
 export default function NewProjectPage() {
   return (
