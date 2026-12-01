@@ -1,8 +1,18 @@
-export interface ProjectQuestion {
+export interface OpenProjectQuestion {
   readonly id: string;
   readonly prompt: string;
   readonly status: 'open';
 }
+
+export interface ResolvedProjectQuestion {
+  readonly id: string;
+  readonly prompt: string;
+  readonly status: 'resolved';
+  readonly answer: string;
+  readonly resolvedAt: string;
+}
+
+export type ProjectQuestion = OpenProjectQuestion | ResolvedProjectQuestion;
 
 export interface DiscoveryProject {
   readonly id: string;
@@ -61,7 +71,7 @@ export function addQuestion(
       : { affectedPeople: [...project.affectedPeople] }),
     questions: [
       ...project.questions,
-      { id, prompt: input.prompt, status: 'open' },
+      { id, prompt: input.prompt, status: 'open' as const },
     ],
   };
 }

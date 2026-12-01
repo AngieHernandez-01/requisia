@@ -1,0 +1,18 @@
+import Link from 'next/link';
+import { ProjectForm } from '../../../components/project-form.tsx';
+
+export default function NewProjectPage() {
+  return (
+    <main className="shell new-project-shell">
+      <Link href="/" className="back-link">Tus proyectos</Link>
+      <section className="intro detail-intro" aria-labelledby="page-title">
+        <p className="eyebrow">LEVANTAMIENTO</p>
+        <h1 id="page-title" className="detail-title">Nuevo proyecto</h1>
+        <p className="lead">Empieza con un nombre. Puedes completar lo demás después.</p>
+      </section>
+      <section className="new-project-form" aria-label="Crear proyecto">
+        <ProjectForm />
+      </section>
+    </main>
+  );
+}

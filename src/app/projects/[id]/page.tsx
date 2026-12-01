@@ -1,0 +1,136 @@
+import Link from 'next/link';
+import { notFound } from 'next/navigation';
+import { ProjectContextForm, ProjectNoteForm, ProjectSourceForm, QuestionForm, QuestionResolutionForm } from '../../../components/project-form.tsx';
+import { listProjectNotes, listProjectSources, readProject } from '../../../features/discovery/repository.ts';
+import { projectIdFromRoute } from '../../../features/discovery/web.ts';
+
+export const dynamic = 'force-dynamic';
+
+export default async function ProjectPage({ params }: { params: Promise<{ id?: string }> }) {
+  let id: string;
+  try {
+    id = projectIdFromRoute((await params).id);
+  } catch {
+    notFound();
+  }
+  const project = await readProject(id);
+  if (!project) notFound();
+  const sources = await listProjectSources(id);
+  const notes = await listProjectNotes(id);
+  const openQuestions = project.questions.filter((question) => question.status === 'open');
+  const resolvedQuestions = project.questions.filter((question) => question.status === 'resolved');
+
+  return (
+    <main className="shell detail-shell">
+      <Link href="/#projects" className="back-link">Todos los proyectos</Link>
+      <section className="intro detail-intro" aria-labelledby="page-title">
+        <p className="eyebrow">LEVANTAMIENTO</p>
+        <h1 id="page-title" className="detail-title">{project.name}</h1>
+        <Link href={`/projects/${project.id}/requirements`} className="requirements-link">Ver requisitos del proyecto</Link>
+      </section>
+      <div className="detail-grid">
+        <section className="panel questions-panel" aria-labelledby="questions-heading">
+          <div className="section-heading">
+            <h2 id="questions-heading">Preguntas</h2>
+            <span>{openQuestions.length} {openQuestions.length === 1 ? 'pregunta' : 'preguntas'}</span>
+          </div>
+          <section aria-labelledby="open-questions-heading">
+            <h3 id="open-questions-heading" className="question-group-heading">Preguntas abiertas</h3>
+            {openQuestions.length ? (
+              <ul className="question-list">
+                {openQuestions.map((question) => (
+                  <li key={question.id} id={`question-${question.id}`}>
+                    <span className="question-dot" aria-hidden="true" />
+                    <div>
+                      <p>{question.prompt}</p>
+                      <small>ABIERTA · SIN RESPUESTA</small>
+                      <QuestionResolutionForm projectId={project.id} questionId={question.id} />
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="empty-questions">Aún no hay preguntas abiertas.</p>
+            )}
+            <QuestionForm projectId={project.id} />
+          </section>
+          <section className="resolved-questions" aria-labelledby="resolved-questions-heading">
+            <div className="section-heading">
+              <h3 id="resolved-questions-heading">Preguntas resueltas</h3>
+              <span>{resolvedQuestions.length}</span>
+            </div>
+            {resolvedQuestions.length ? (
+              <ul className="question-list resolved-question-list">
+                {resolvedQuestions.map((question) => (
+                  <li key={question.id} id={`question-${question.id}`}>
+                    <span className="question-dot resolved" aria-hidden="true" />
+                    <div>
+                      <p>{question.prompt}</p>
+                      <small>RESUELTA</small>
+                      <p className="question-answer">{question.answer}</p>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            ) : <p className="empty-questions">Aún no hay preguntas resueltas.</p>}
+          </section>
+        </section>
+        <section className="panel context-panel" id="project-context" aria-labelledby="context-heading">
+          <p className="eyebrow">CONTEXTO</p>
+          <h2 id="context-heading">Lo que sabes hasta ahora</h2>
+          <ProjectContextForm projectId={project.id} problem={project.problem ?? null} affectedPeople={project.affectedPeople ?? null} />
+          <details className="saved-context">
+            <summary>Ver contexto del proyecto</summary>
+            <div className="saved-context-content">
+              <h3>Problema</h3>
+              <p>{project.problem || <span className="muted">Aún no definido</span>}</p>
+              <h3>Personas afectadas</h3>
+              {project.affectedPeople?.length ? (
+                <ul className="people-list">
+                  {project.affectedPeople.map((person) => <li key={person}>{person}</li>)}
+                </ul>
+              ) : <p className="muted">Aún no definido</p>}
+            </div>
+          </details>
+          <section className="sources-section" aria-labelledby="sources-heading">
+            <div className="section-heading">
+              <h2 id="sources-heading">Fuentes</h2>
+              <span>{sources.length} {sources.length === 1 ? 'fuente' : 'fuentes'}</span>
+            </div>
+            {sources.length ? (
+              <ul className="source-list">
+                {sources.map((source) => (
+                  <li key={source.id} id={`source-${source.id}`}>
+                    <a href={source.url} target="_blank" rel="noopener noreferrer">{source.title}</a>
+                    <small>Se abre en otra pestaña</small>
+                  </li>
+                ))}
+              </ul>
+            ) : <p className="empty-sources">Aún no hay fuentes guardadas.</p>}
+            <ProjectSourceForm projectId={project.id} />
+          </section>
+        </section>
+      </div>
+      <section className="panel notes-panel" aria-labelledby="notes-heading">
+        <div className="section-heading">
+          <h2 id="notes-heading">Notas</h2>
+          <span>{notes.length} {notes.length === 1 ? 'nota' : 'notas'}</span>
+        </div>
+        {notes.length ? (
+          <ul className="note-list">
+            {notes.map((note) => (
+              <li key={note.id}>
+                <p>{note.body}</p>
+                <div className="note-links">
+                  {note.sourceId && <Link href={`/projects/${project.id}#source-${note.sourceId}`}>Ir a la fuente vinculada</Link>}
+                  {note.questionId && <Link href={`/projects/${project.id}#question-${note.questionId}`}>Ir a la pregunta vinculada</Link>}
+                </div>
+              </li>
+            ))}
+          </ul>
+        ) : <p className="empty-notes">Aún no hay notas guardadas.</p>}
+        <ProjectNoteForm projectId={project.id} sources={sources} questions={project.questions} />
+      </section>
+    </main>
+  );
+}

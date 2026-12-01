@@ -1,0 +1,16 @@
+import { NextResponse } from 'next/server';
+import { listProjects, saveProject } from '../../../features/discovery/repository.ts';
+import { parseProjectInput } from '../../../features/discovery/web.ts';
+
+export const runtime = 'nodejs';
+export async function GET() {
+  try { return NextResponse.json(await listProjects()); }
+  catch { return NextResponse.json({ error: 'El almacenamiento de proyectos no está disponible' }, { status: 503 }); }
+}
+export async function POST(request: Request) {
+  let input;
+  try { input = parseProjectInput(await request.json()); }
+  catch (error) { return NextResponse.json({ error: error instanceof SyntaxError ? 'El cuerpo de la solicitud no contiene JSON válido' : error instanceof Error ? error.message : 'Datos del proyecto no válidos' }, { status: 400 }); }
+  try { return NextResponse.json(await saveProject(input), { status: 201 }); }
+  catch { return NextResponse.json({ error: 'No se pudo guardar el proyecto' }, { status: 503 }); }
+}

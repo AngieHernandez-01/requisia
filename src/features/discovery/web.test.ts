@@ -1,0 +1,166 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { projectIdFromRoute, parseProjectInput, parseProjectContextUpdateInput, parseProjectNoteInput, parseProjectSourceInput, parseQuestionInput, parseRequirementInput, parseRequirementPriorityInput, parseRequirementQuestionLinksInput, parseCriterionReviewInput, transitionCriterionReview, requirementIdFromRoute, parseQuestionResolutionInput } from './web.ts';
+
+test('validates and normalizes a nonblank question resolution answer', () => {
+  assert.deepEqual(parseQuestionResolutionInput({ answer: '  Confirmado con el equipo.  ' }), { answer: 'Confirmado con el equipo.' });
+  for (const value of [null, [], {}, { answer: '  ' }, { answer: 42 }, { answer: 'x'.repeat(5001) }]) {
+    assert.throws(() => parseQuestionResolutionInput(value), /respuesta/i);
+  }
+});
+
+test('accepts a UUID route ID and rejects absent or malformed IDs', () => {
+  const id = 'f47ac10b-58cc-4372-a567-0e02b2c3d479';
+  assert.equal(projectIdFromRoute(id), id);
+  assert.throws(() => projectIdFromRoute(undefined), /ID de proyecto no válido/i);
+  assert.throws(() => projectIdFromRoute('not-a-uuid'), /ID de proyecto no válido/i);
+});
+
+test('validates optional incomplete project context without inventing values', () => {
+  assert.deepEqual(parseProjectInput({ name: '  Research  ', problem: '', affectedPeople: [] }), {
+    name: 'Research',
+  });
+  assert.throws(() => parseProjectInput({ name: ' ', problem: '', affectedPeople: [] }), /El nombre del proyecto debe tener entre 1 y 120 caracteres/);
+  assert.throws(() => parseProjectInput({ name: 'Valid', problem: '', affectedPeople: [''] }), /personas afectadas/i);
+});
+
+test('validates partial project context updates and preserves explicit clearing', () => {
+  assert.deepEqual(parseProjectContextUpdateInput({ problem: '  Improve access  ' }), { problem: 'Improve access' });
+  assert.deepEqual(parseProjectContextUpdateInput({ affectedPeople: [' Families ', 'Teachers'] }), { affectedPeople: ['Families', 'Teachers'] });
+  assert.deepEqual(parseProjectContextUpdateInput({ problem: null, affectedPeople: null }), { problem: null, affectedPeople: null });
+  assert.deepEqual(parseProjectContextUpdateInput({ problem: '  ', affectedPeople: [] }), { problem: null, affectedPeople: null });
+  assert.throws(() => parseProjectContextUpdateInput({}), /contexto/i);
+  assert.throws(() => parseProjectContextUpdateInput({ name: 'No editable context field' }), /contexto/i);
+  assert.throws(() => parseProjectContextUpdateInput({ problem: 42 }), /problema/i);
+  assert.throws(() => parseProjectContextUpdateInput({ affectedPeople: [''] }), /personas afectadas/i);
+  assert.throws(() => parseProjectContextUpdateInput({ problem: 'x'.repeat(2001) }), /problema/i);
+  assert.throws(() => parseProjectContextUpdateInput({ affectedPeople: Array.from({ length: 21 }, () => 'Grupo') }), /personas afectadas/i);
+});
+
+test('validates and normalizes a question prompt', () => {
+  assert.deepEqual(parseQuestionInput({ prompt: ' Which source? ' }), { prompt: 'Which source?' });
+  assert.throws(() => parseQuestionInput({ prompt: ' ' }), /pregunta/i);
+});
+
+test('validates project source title and normalizes safe HTTP(S) URLs', () => {
+  assert.deepEqual(parseProjectSourceInput({ title: '  Guía de campo  ', url: ' https://example.test/guia ' }), {
+    title: 'Guía de campo',
+    url: 'https://example.test/guia',
+  });
+  assert.deepEqual(parseProjectSourceInput({ title: 'Portal', url: 'HTTP://Example.test:80/a' }), {
+    title: 'Portal',
+    url: 'http://example.test/a',
+  });
+  assert.throws(() => parseProjectSourceInput({ title: ' ', url: 'https://example.test' }), /título/i);
+  assert.throws(() => parseProjectSourceInput({ title: 'Guía', url: 'not a url' }), /URL/i);
+});
+
+test('rejects unsafe or unsupported project source links', () => {
+  for (const url of [
+    'javascript:alert(1)',
+    'data:text/html,<script>alert(1)</script>',
+    'file:///etc/passwd',
+    'ftp://example.test/file',
+    'https://user:password@example.test/guide',
+    'https://@example.test/guide',
+    '//example.test/guide',
+  ]) {
+    assert.throws(() => parseProjectSourceInput({ title: 'Guía', url }), /URL/i, url);
+  }
+});
+
+test('validates requirement drafts and explicitly identifies missing source and criterion', () => {
+  assert.deepEqual(parseRequirementInput({ statement: '  El sistema conserva los cambios.  ' }), {
+    statement: 'El sistema conserva los cambios.', meaningChanged: false,
+  });
+  assert.deepEqual(parseRequirementInput({
+    statement: ' Mostrar evidencia ',
+    sourceId: 'f47ac10b-58cc-4372-a567-0e02b2c3d479',
+    acceptanceCriterion: ' Dado un cambio, cuando se guarda, entonces persiste. ',
+  }), {
+    statement: 'Mostrar evidencia',
+    sourceId: 'f47ac10b-58cc-4372-a567-0e02b2c3d479',
+    acceptanceCriterion: 'Dado un cambio, cuando se guarda, entonces persiste.',
+    meaningChanged: false,
+  });
+  assert.deepEqual(parseRequirementInput({ statement: 'Requirement', acceptanceCriterion: 'Criterion' }), {
+    statement: 'Requirement', acceptanceCriterion: 'Criterion', meaningChanged: false,
+  });
+  assert.deepEqual(parseRequirementInput({ statement: 'Requirement', sourceId: 'f47ac10b-58cc-4372-a567-0e02b2c3d479' }), {
+    statement: 'Requirement', sourceId: 'f47ac10b-58cc-4372-a567-0e02b2c3d479', meaningChanged: false,
+  });
+  assert.throws(() => parseRequirementInput({ statement: ' ' }), /requisito/i);
+  assert.throws(() => parseRequirementInput({ statement: 'x'.repeat(5001) }), /requisito/i);
+  assert.throws(() => parseRequirementInput({ statement: 'Valid', sourceId: 'not-a-uuid' }), /fuente/i);
+  assert.throws(() => parseRequirementInput({ statement: 'Valid', acceptanceCriterion: {} }), /criterio/i);
+});
+
+test('parses an optional meaning-change declaration without changing the default', () => {
+  assert.equal(parseRequirementInput({ statement: 'Requirement' }).meaningChanged, false);
+  assert.equal(parseRequirementInput({ statement: 'Requirement', meaningChanged: true }).meaningChanged, true);
+  assert.throws(() => parseRequirementInput({ statement: 'Requirement', meaningChanged: 'yes' }), /significado/i);
+});
+
+test('advances criterion review only for declared meaning changes and exact pending revisions', () => {
+  const clean = { state: 'not_requested' as const, revision: 0 };
+  assert.deepEqual(transitionCriterionReview(clean, undefined, 'Criterion', false), clean);
+  assert.deepEqual(transitionCriterionReview(clean, undefined, 'Criterion', true), { state: 'pending', revision: 1 });
+  assert.deepEqual(transitionCriterionReview({ state: 'pending', revision: 1 }, 'Criterion', 'Revised criterion', false), { state: 'pending', revision: 2 });
+  assert.deepEqual(transitionCriterionReview({ state: 'reviewed', revision: 1 }, 'Criterion', 'Changed criterion', false), { state: 'not_requested', revision: 2 });
+  assert.deepEqual(transitionCriterionReview({ state: 'pending', revision: 2 }, 'Criterion', undefined, false), { state: 'not_requested', revision: 3 });
+  assert.deepEqual(transitionCriterionReview({ state: 'not_requested', revision: 0 }, undefined, undefined, true), { state: 'not_requested', revision: 0 });
+  assert.deepEqual(parseCriterionReviewInput({ revision: 3 }), { revision: 3 });
+  for (const value of [null, {}, { revision: -1 }, { revision: 1.5 }, { revision: '3' }]) {
+    assert.throws(() => parseCriterionReviewInput(value), /revisión/i);
+  }
+});
+
+test('parses only positive 32-bit numeric requirement route IDs', () => {
+  assert.equal(requirementIdFromRoute('12'), 12);
+  for (const value of [undefined, '0', '-1', '1.5', '1x', '2147483648']) {
+    assert.throws(() => requirementIdFromRoute(value), /ID de requisito/i);
+  }
+});
+
+test('validates an explicit bounded unique selection of project question links', () => {
+  const first = 'f47ac10b-58cc-4372-a567-0e02b2c3d479';
+  const second = '123e4567-e89b-42d3-a456-426614174000';
+  assert.deepEqual(parseRequirementQuestionLinksInput({ questionIds: [first.toUpperCase(), second] }), {
+    questionIds: [first, second],
+  });
+  assert.deepEqual(parseRequirementQuestionLinksInput({ questionIds: [] }), { questionIds: [] });
+  for (const value of [null, [], {}, { questionIds: 'not-an-array' }, { questionIds: [first, first] }, { questionIds: ['not-a-uuid'] }]) {
+    assert.throws(() => parseRequirementQuestionLinksInput(value), /preguntas/i);
+  }
+  assert.throws(() => parseRequirementQuestionLinksInput({ questionIds: Array.from({ length: 51 }, (_, index) =>
+    `${String(index + 1).padStart(8, '0')}-ac10-4372-a567-0e02b3c4d479`) }), /preguntas/i);
+});
+
+test('validates an explicit MoSCoW category and nonblank rationale', () => {
+  assert.deepEqual(parseRequirementPriorityInput({ category: 'must', rationale: '  Necesario para el primer uso.  ' }), {
+    category: 'must', rationale: 'Necesario para el primer uso.',
+  });
+  for (const category of ['should', 'could', 'wont']) {
+    assert.deepEqual(parseRequirementPriorityInput({ category, rationale: 'Reason' }), { category, rationale: 'Reason' });
+  }
+  for (const category of ['', 'Must', 'later', null]) {
+    assert.throws(() => parseRequirementPriorityInput({ category, rationale: 'Reason' }), /prioridad/i);
+  }
+  for (const rationale of ['', '   ', null, { text: 'Reason' }]) {
+    assert.throws(() => parseRequirementPriorityInput({ category: 'could', rationale }), /justificación/i);
+  }
+});
+
+test('validates plain-text project notes with optional source and open-question references', () => {
+  assert.deepEqual(parseProjectNoteInput({ body: '  Confirmar el dato con el equipo.  ', sourceId: 'f47ac10b-58cc-4372-a567-0e02b2c3d479', questionId: 'f47ac10b-58cc-4372-a567-0e02b2c3d479' }), {
+    body: 'Confirmar el dato con el equipo.',
+    sourceId: 'f47ac10b-58cc-4372-a567-0e02b2c3d479',
+    questionId: 'f47ac10b-58cc-4372-a567-0e02b2c3d479',
+  });
+  assert.deepEqual(parseProjectNoteInput({ body: '  Nota independiente  ' }), { body: 'Nota independiente' });
+  assert.throws(() => parseProjectNoteInput({ body: ' ' }), /nota/i);
+  assert.throws(() => parseProjectNoteInput({ body: { text: 'no es texto plano' } }), /nota/i);
+  assert.throws(() => parseProjectNoteInput({ body: 'x'.repeat(5001) }), /nota/i);
+  assert.throws(() => parseProjectNoteInput({ body: 'Texto', sourceId: 'not-a-uuid' }), /fuente/i);
+  assert.throws(() => parseProjectNoteInput({ body: 'Texto', questionId: 'not-a-uuid' }), /pregunta/i);
+});

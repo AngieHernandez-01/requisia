@@ -1,0 +1,88 @@
+import { check, foreignKey, integer, pgTable, primaryKey, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
+import { sql } from 'drizzle-orm';
+
+export const projects = pgTable('projects', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  name: text('name').notNull(),
+  problem: text('problem'),
+  affectedPeople: text('affected_people').array(),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+});
+
+export const projectQuestions = pgTable('project_questions', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  projectId: uuid('project_id').notNull().references(() => projects.id, { onDelete: 'cascade' }),
+  prompt: text('prompt').notNull(),
+  status: text('status').default('open').notNull(),
+  answer: text('answer'),
+  resolvedAt: timestamp('resolved_at', { withTimezone: true }),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+}, (table) => [
+  check('project_questions_resolution_state_valid', sql`(
+    (${table.status} = 'open' AND ${table.answer} IS NULL AND ${table.resolvedAt} IS NULL)
+    OR
+    (${table.status} = 'resolved' AND ${table.answer} IS NOT NULL AND ${table.answer} ~ '[^[:space:]]' AND ${table.resolvedAt} IS NOT NULL)
+  )`),
+  uniqueIndex('project_questions_project_id_id_unique').on(table.projectId, table.id),
+]);
+
+export const projectSources = pgTable('project_sources', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  projectId: uuid('project_id').notNull().references(() => projects.id, { onDelete: 'cascade' }),
+  title: text('title').notNull(),
+  url: text('url').notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+}, (table) => [uniqueIndex('project_sources_project_id_id_unique').on(table.projectId, table.id)]);
+
+export const projectNotes = pgTable('project_notes', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  projectId: uuid('project_id').notNull().references(() => projects.id, { onDelete: 'cascade' }),
+  body: text('body').notNull(),
+  sourceId: uuid('source_id'),
+  questionId: uuid('question_id'),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+}, (table) => [
+  foreignKey({ columns: [table.projectId, table.sourceId], foreignColumns: [projectSources.projectId, projectSources.id], name: 'project_notes_project_source_fk' }),
+  foreignKey({ columns: [table.projectId, table.questionId], foreignColumns: [projectQuestions.projectId, projectQuestions.id], name: 'project_notes_project_question_fk' }),
+]);
+
+export const projectRequirements = pgTable('project_requirements', {
+  id: integer('id').generatedAlwaysAsIdentity().primaryKey(),
+  projectId: uuid('project_id').notNull().references(() => projects.id, { onDelete: 'cascade' }),
+  statement: text('statement').notNull(),
+  sourceId: uuid('source_id'),
+  acceptanceCriterion: text('acceptance_criterion'),
+  criterionReviewState: text('criterion_review_state').default('not_requested').notNull(),
+  criterionReviewRevision: integer('criterion_review_revision').default(0).notNull(),
+  priority: text('priority'),
+  priorityRationale: text('priority_rationale'),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+}, (table) => [
+  uniqueIndex('project_requirements_project_id_id_unique').on(table.projectId, table.id),
+  foreignKey({ columns: [table.projectId, table.sourceId], foreignColumns: [projectSources.projectId, projectSources.id], name: 'project_requirements_project_source_fk' }),
+  check('project_requirements_priority_pair_valid', sql`(
+    (${table.priority} IS NULL AND ${table.priorityRationale} IS NULL)
+    OR
+    (${table.priority} IS NOT NULL AND ${table.priorityRationale} IS NOT NULL
+      AND ${table.priority} IN ('must', 'should', 'could', 'wont')
+      AND ${table.priorityRationale} ~ '[^[:space:]]')
+  )`),
+  check('project_requirements_criterion_review_state_valid', sql`${table.criterionReviewState} IN ('not_requested', 'pending', 'reviewed')`),
+  check('project_requirements_criterion_review_revision_nonnegative', sql`${table.criterionReviewRevision} >= 0`),
+  check('project_requirements_criterion_review_requires_criterion', sql`(
+    ${table.criterionReviewState} = 'not_requested' OR (
+      ${table.acceptanceCriterion} IS NOT NULL AND ${table.acceptanceCriterion} ~ '[^[:space:]]'
+    )
+  )`),
+]);
+
+export const projectRequirementQuestions = pgTable('project_requirement_questions', {
+  projectId: uuid('project_id').notNull(),
+  requirementId: integer('requirement_id').notNull(),
+  questionId: uuid('question_id').notNull(),
+}, (table) => [
+  primaryKey({ columns: [table.projectId, table.requirementId, table.questionId], name: 'project_requirement_questions_pk' }),
+  foreignKey({ columns: [table.projectId, table.requirementId], foreignColumns: [projectRequirements.projectId, projectRequirements.id], name: 'project_requirement_questions_requirement_fk' }).onDelete('cascade'),
+  foreignKey({ columns: [table.projectId, table.questionId], foreignColumns: [projectQuestions.projectId, projectQuestions.id], name: 'project_requirement_questions_question_fk' }),
+]);

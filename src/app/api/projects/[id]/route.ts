@@ -1,0 +1,29 @@
+import { NextResponse } from 'next/server';
+import { readProject, updateProjectContext } from '../../../../features/discovery/repository.ts';
+import { parseProjectContextUpdateInput, projectIdFromRoute } from '../../../../features/discovery/web.ts';
+
+export const runtime = 'nodejs';
+export async function GET(_request: Request, context: { params: Promise<{ id?: string }> }) {
+  let id: string;
+  try { id = projectIdFromRoute((await context.params).id); }
+  catch { return NextResponse.json({ error: 'ID de proyecto no válido' }, { status: 400 }); }
+  try {
+    const project = await readProject(id);
+    return project ? NextResponse.json(project) : NextResponse.json({ error: 'No se encontró el proyecto' }, { status: 404 });
+  } catch { return NextResponse.json({ error: 'El almacenamiento de proyectos no está disponible' }, { status: 503 }); }
+}
+
+export async function PATCH(request: Request, context: { params: Promise<{ id?: string }> }) {
+  let id: string;
+  try { id = projectIdFromRoute((await context.params).id); }
+  catch { return NextResponse.json({ error: 'ID de proyecto no válido' }, { status: 400 }); }
+  let input;
+  try { input = parseProjectContextUpdateInput(await request.json()); }
+  catch (error) {
+    return NextResponse.json({ error: error instanceof SyntaxError ? 'El cuerpo de la solicitud no contiene JSON válido' : error instanceof Error ? error.message : 'Datos del contexto no válidos' }, { status: 400 });
+  }
+  try {
+    const updated = await updateProjectContext(id, input);
+    return updated ? new NextResponse(null, { status: 204 }) : NextResponse.json({ error: 'No se encontró el proyecto' }, { status: 404 });
+  } catch { return NextResponse.json({ error: 'No se pudo actualizar el contexto del proyecto' }, { status: 503 }); }
+}
