@@ -381,3 +381,102 @@ async function assertProjectSource(projectId: string, sourceId: string, db = get
     .where(and(eq(projectSources.projectId, projectId), eq(projectSources.id, sourceId))).limit(1);
   if (!source) throw new Error('No se encontró una fuente de este proyecto');
 }
+
+export async function seedExampleProject() {
+  const db = getDatabase();
+  return db.transaction(async (tx) => {
+    const projectId = randomUUID();
+    const [savedProject] = await tx.insert(projects).values({
+      id: projectId,
+      name: 'Préstamo de equipos de laboratorio',
+      problem: 'Los estudiantes necesitan una forma predecible de reservar cámaras y micrófonos compartidos del laboratorio para planificar sus entregas académicas sin choques de horario.',
+      affectedPeople: ['Estudiantes de medios audiovisuales', 'Personal técnico del laboratorio', 'Docentes de taller'],
+    }).returning({ id: projects.id, name: projects.name });
+
+    const [policySource, interviewSource] = await tx.insert(projectSources).values([
+      {
+        projectId,
+        title: 'Reglamento de préstamo del laboratorio',
+        url: 'https://campus.ejemplo.edu/laboratorio/politica-prestamo',
+      },
+      {
+        projectId,
+        title: 'Notas de entrevista con personal técnico',
+        url: 'https://campus.ejemplo.edu/laboratorio/entrevista-staff',
+      },
+    ]).returning({ id: projectSources.id });
+
+    const openQuestionId = randomUUID();
+    const resolvedQuestionId = randomUUID();
+    await tx.insert(projectQuestions).values([
+      {
+        id: openQuestionId,
+        projectId,
+        prompt: '¿Puede un estudiante modificar una reserva ya aprobada sin cancelar primero?',
+        status: 'open',
+      },
+      {
+        id: resolvedQuestionId,
+        projectId,
+        prompt: '¿Las reservas se confirman de inmediato o requieren aprobación del laboratorio?',
+        status: 'resolved',
+        answer: 'El personal confirmó que las solicitudes quedan pendientes de aprobación técnica antes del retiro.',
+        resolvedAt: new Date(),
+      },
+    ]);
+
+    await tx.insert(projectNotes).values([
+      {
+        projectId,
+        body: 'El reglamento exige devolver el equipo antes de las 18:00 del mismo día hábil.',
+        sourceId: policySource!.id,
+      },
+      {
+        projectId,
+        body: 'Pendiente validar con coordinación cómo manejar cambios de fecha sobre reservas ya aprobadas.',
+        sourceId: interviewSource!.id,
+        questionId: openQuestionId,
+      },
+    ]);
+
+    const [req1, req2] = await tx.insert(projectRequirements).values([
+      {
+        projectId,
+        statement: 'Un estudiante puede solicitar el préstamo de una cámara para una fecha disponible.',
+        sourceId: policySource!.id,
+        acceptanceCriterion: 'Dado un equipo disponible y una fecha válida, cuando el estudiante envía la solicitud, entonces el sistema registra el pedido como pendiente de aprobación del laboratorio.',
+        criterionReviewState: 'reviewed',
+        criterionReviewRevision: 1,
+        priority: 'must',
+        priorityRationale: 'Es el flujo principal del sistema; sin solicitudes ordenadas persisten los choques de equipos.',
+      },
+      {
+        projectId,
+        statement: 'El personal técnico puede aprobar o rechazar solicitudes con un motivo visible para el estudiante.',
+        sourceId: interviewSource!.id,
+        acceptanceCriterion: 'Dada una solicitud pendiente, cuando el técnico la rechaza indicando un motivo, entonces el estudiante ve el estado y la razón en su historial.',
+        criterionReviewState: 'pending',
+        criterionReviewRevision: 1,
+        priority: 'should',
+        priorityRationale: 'Reduce correos manuales y aclara por qué se reprograma un préstamo.',
+      },
+      {
+        projectId,
+        statement: 'Un estudiante puede reprogramar una reserva existente antes de la hora de retiro.',
+        sourceId: null,
+        acceptanceCriterion: null,
+        criterionReviewState: 'not_requested',
+        criterionReviewRevision: 0,
+        priority: null,
+        priorityRationale: null,
+      },
+    ]).returning({ id: projectRequirements.id });
+
+    await tx.insert(projectRequirementQuestions).values([
+      { projectId, requirementId: req1!.id, questionId: resolvedQuestionId },
+      { projectId, requirementId: req2!.id, questionId: openQuestionId },
+    ]);
+
+    return savedProject!;
+  });
+}

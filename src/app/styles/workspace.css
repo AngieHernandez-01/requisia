@@ -572,6 +572,13 @@
   font-size: 14px;
 }
 
+.example-project-action {
+  margin-top: 8px;
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+}
+
 .workflow-steps {
   list-style: none;
   margin: 18px 0 0;

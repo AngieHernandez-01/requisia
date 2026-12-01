@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useRef, useState } from 'react';
 import { matchesProjectName } from '../features/discovery/project-search.ts';
+import { ExampleProjectButton } from './projects/example-project-button.tsx';
 import { EmptyState } from './ui/empty-state.tsx';
 
 interface ProjectListItem {
@@ -73,6 +74,7 @@ export function ProjectList({ projects }: { readonly projects: readonly ProjectL
               title="Aún no hay proyectos"
               description="Los proyectos que guardes aparecerán aquí."
             >
+              <ExampleProjectButton />
               <ol className="workflow-steps" aria-label="Flujo de trabajo en Requisia">
                 <li><span>1</span> Define problema y contexto</li>
                 <li><span>2</span> Registra fuentes, notas y preguntas</li>
