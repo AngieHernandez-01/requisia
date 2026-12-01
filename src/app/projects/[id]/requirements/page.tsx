@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { CriterionReviewForm, RequirementForm, RequirementPriorityForm, RequirementQuestionLinksForm } from '../../../../components/requirements/requirement-forms.tsx';
 import { displayRequirementId, priorityLabel, requirementCompletenessLabel } from '../../../../features/discovery/export.ts';
-import { listOpenProjectQuestions, listProjectRequirements, listProjectSources, readProject } from '../../../../features/discovery/repository.ts';
+import { listProjectQuestions, listProjectRequirements, listProjectSources, readProject } from '../../../../features/discovery/repository.ts';
 import { projectIdFromRoute, type CriterionReviewState, type RequirementPriorityCategory } from '../../../../features/discovery/web.ts';
 
 export const dynamic = 'force-dynamic';
@@ -12,7 +12,7 @@ export default async function RequirementsPage({ params }: { params: Promise<{ i
   try { id = projectIdFromRoute((await params).id); } catch { notFound(); }
   const project = await readProject(id);
   if (!project) notFound();
-  const [sources, requirements, questions] = await Promise.all([listProjectSources(id), listProjectRequirements(id), listOpenProjectQuestions(id)]);
+  const [sources, requirements, questions] = await Promise.all([listProjectSources(id), listProjectRequirements(id), listProjectQuestions(id)]);
 
   return (
     <main className="shell detail-shell requirements-shell">

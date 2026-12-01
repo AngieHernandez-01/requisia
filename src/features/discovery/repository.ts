@@ -109,23 +109,57 @@ export async function listProjectNotes(projectId: string) {
 
 export async function saveProjectNote(projectId: string, input: ProjectNoteInput) {
   const db = getDatabase();
-  if (input.sourceId) {
-    const [source] = await db.select({ id: projectSources.id }).from(projectSources)
-      .where(sql`${projectSources.projectId} = ${projectId} AND ${projectSources.id} = ${input.sourceId}`).limit(1);
-    if (!source) throw new Error('No se encontró una fuente de este proyecto');
+  return db.transaction(async (tx) => {
+    if (input.sourceId) {
+      await assertProjectSource(projectId, input.sourceId, tx);
+    }
+    if (input.questionId) {
+      const [question] = await tx.select({ id: projectQuestions.id }).from(projectQuestions)
+        .where(and(eq(projectQuestions.projectId, projectId), eq(projectQuestions.id, input.questionId))).limit(1);
+      if (!question) throw new Error('No se encontró una pregunta de este proyecto');
+    }
+    const [note] = await tx.insert(projectNotes).values({
+      projectId,
+      body: input.body,
+      sourceId: input.sourceId ?? null,
+      questionId: input.questionId ?? null,
+    }).returning({ id: projectNotes.id, body: projectNotes.body, sourceId: projectNotes.sourceId, questionId: projectNotes.questionId });
+    return note!;
+  });
+}
+
+type QuestionLink = { id: string; prompt: string; status: 'open' | 'resolved' };
+
+async function loadRequirementQuestionLinks(
+  db: Pick<ReturnType<typeof getDatabase>, 'select'>,
+  projectId: string,
+  requirementIds: readonly number[],
+): Promise<Map<number, QuestionLink[]>> {
+  const byRequirement = new Map<number, QuestionLink[]>();
+  if (!requirementIds.length) return byRequirement;
+
+  const links = await db.select({
+    requirementId: projectRequirementQuestions.requirementId,
+    id: projectQuestions.id,
+    prompt: projectQuestions.prompt,
+    status: projectQuestions.status,
+  }).from(projectRequirementQuestions)
+    .innerJoin(projectQuestions, and(
+      eq(projectRequirementQuestions.projectId, projectQuestions.projectId),
+      eq(projectRequirementQuestions.questionId, projectQuestions.id),
+    ))
+    .where(and(
+      eq(projectRequirementQuestions.projectId, projectId),
+      inArray(projectRequirementQuestions.requirementId, [...requirementIds]),
+    ))
+    .orderBy(asc(projectQuestions.createdAt), asc(projectQuestions.id));
+
+  for (const link of links) {
+    const questionLinks = byRequirement.get(link.requirementId) ?? [];
+    questionLinks.push({ id: link.id, prompt: link.prompt, status: link.status as 'open' | 'resolved' });
+    byRequirement.set(link.requirementId, questionLinks);
   }
-  if (input.questionId) {
-    const [question] = await db.select({ id: projectQuestions.id }).from(projectQuestions)
-      .where(sql`${projectQuestions.projectId} = ${projectId} AND ${projectQuestions.id} = ${input.questionId}`).limit(1);
-    if (!question) throw new Error('No se encontró una pregunta de este proyecto');
-  }
-  const [note] = await db.insert(projectNotes).values({
-    projectId,
-    body: input.body,
-    sourceId: input.sourceId ?? null,
-    questionId: input.questionId ?? null,
-  }).returning({ id: projectNotes.id, body: projectNotes.body, sourceId: projectNotes.sourceId, questionId: projectNotes.questionId });
-  return note!;
+  return byRequirement;
 }
 
 export async function listProjectRequirements(projectId: string) {
@@ -146,25 +180,7 @@ export async function listProjectRequirements(projectId: string) {
     .leftJoin(projectSources, and(eq(projectRequirements.projectId, projectSources.projectId), eq(projectRequirements.sourceId, projectSources.id)))
     .where(eq(projectRequirements.projectId, projectId))
     .orderBy(asc(projectRequirements.createdAt), asc(projectRequirements.id));
-  if (!requirements.length) return requirements.map((requirement) => ({ ...requirement, questionLinks: [] as Array<{ id: string; prompt: string; status: string }> }));
-  const links = await db.select({
-    requirementId: projectRequirementQuestions.requirementId,
-    id: projectQuestions.id,
-    prompt: projectQuestions.prompt,
-    status: projectQuestions.status,
-  }).from(projectRequirementQuestions)
-    .innerJoin(projectQuestions, and(
-      eq(projectRequirementQuestions.projectId, projectQuestions.projectId),
-      eq(projectRequirementQuestions.questionId, projectQuestions.id),
-    ))
-    .where(and(eq(projectRequirementQuestions.projectId, projectId), inArray(projectRequirementQuestions.requirementId, requirements.map(({ id }) => id))))
-    .orderBy(asc(projectQuestions.createdAt), asc(projectQuestions.id));
-  const byRequirement = new Map<number, Array<{ id: string; prompt: string; status: string }>>();
-  for (const link of links) {
-    const questionLinks = byRequirement.get(link.requirementId) ?? [];
-    questionLinks.push({ id: link.id, prompt: link.prompt, status: link.status as 'open' | 'resolved' });
-    byRequirement.set(link.requirementId, questionLinks);
-  }
+  const byRequirement = await loadRequirementQuestionLinks(db, projectId, requirements.map(({ id }) => id));
   return requirements.map((requirement) => ({ ...requirement, questionLinks: byRequirement.get(requirement.id) ?? [] }));
 }
 
@@ -208,27 +224,7 @@ export async function readProjectExportReport(projectId: string) {
         .orderBy(asc(projectRequirements.createdAt), asc(projectRequirements.id)),
     ]);
 
-    const links = rawRequirements.length ? await tx.select({
-      requirementId: projectRequirementQuestions.requirementId,
-      id: projectQuestions.id,
-      prompt: projectQuestions.prompt,
-      status: projectQuestions.status,
-    }).from(projectRequirementQuestions)
-      .innerJoin(projectQuestions, and(
-        eq(projectRequirementQuestions.projectId, projectQuestions.projectId),
-        eq(projectRequirementQuestions.questionId, projectQuestions.id),
-      ))
-      .where(and(
-        eq(projectRequirementQuestions.projectId, projectId),
-        inArray(projectRequirementQuestions.requirementId, rawRequirements.map(({ id }) => id)),
-      ))
-      .orderBy(asc(projectQuestions.createdAt), asc(projectQuestions.id)) : [];
-    const byRequirement = new Map<number, Array<{ id: string; prompt: string; status: string }>>();
-    for (const link of links) {
-      const linked = byRequirement.get(link.requirementId) ?? [];
-      linked.push({ id: link.id, prompt: link.prompt, status: link.status as 'open' | 'resolved' });
-      byRequirement.set(link.requirementId, linked);
-    }
+    const byRequirement = await loadRequirementQuestionLinks(tx, projectId, rawRequirements.map(({ id }) => id));
 
     return {
       ...project,
@@ -242,7 +238,7 @@ export async function readProjectExportReport(projectId: string) {
   }, { isolationLevel: 'repeatable read', accessMode: 'read only' });
 }
 
-export async function listOpenProjectQuestions(projectId: string) {
+export async function listProjectQuestions(projectId: string) {
   const questions = await getDatabase().select({ id: projectQuestions.id, prompt: projectQuestions.prompt, status: projectQuestions.status })
     .from(projectQuestions)
     .where(eq(projectQuestions.projectId, projectId))
@@ -300,21 +296,23 @@ export async function saveRequirementPriority(projectId: string, requirementId: 
 
 export async function saveProjectRequirement(projectId: string, input: RequirementInput) {
   const db = getDatabase();
-  const [project] = await db.select({ id: projects.id }).from(projects).where(eq(projects.id, projectId)).limit(1);
-  if (!project) return undefined;
-  if (input.sourceId) await assertProjectSource(projectId, input.sourceId);
-  const [requirement] = await db.insert(projectRequirements).values({
-    projectId,
-    statement: input.statement,
-    sourceId: input.sourceId ?? null,
-    acceptanceCriterion: input.acceptanceCriterion ?? null,
-  }).returning({
-    id: projectRequirements.id,
-    statement: projectRequirements.statement,
-    sourceId: projectRequirements.sourceId,
-    acceptanceCriterion: projectRequirements.acceptanceCriterion,
+  return db.transaction(async (tx) => {
+    const [project] = await tx.select({ id: projects.id }).from(projects).where(eq(projects.id, projectId)).limit(1);
+    if (!project) return undefined;
+    if (input.sourceId) await assertProjectSource(projectId, input.sourceId, tx);
+    const [requirement] = await tx.insert(projectRequirements).values({
+      projectId,
+      statement: input.statement,
+      sourceId: input.sourceId ?? null,
+      acceptanceCriterion: input.acceptanceCriterion ?? null,
+    }).returning({
+      id: projectRequirements.id,
+      statement: projectRequirements.statement,
+      sourceId: projectRequirements.sourceId,
+      acceptanceCriterion: projectRequirements.acceptanceCriterion,
+    });
+    return requirement!;
   });
-  return requirement!;
 }
 
 export async function updateProjectRequirement(
