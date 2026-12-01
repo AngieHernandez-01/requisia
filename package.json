@@ -23,7 +23,7 @@
     "dev": "next dev --hostname 127.0.0.1",
     "start": "next start --hostname 127.0.0.1",
     "build": "next build",
-    "test": "node --test src/features/discovery/*.test.ts",
+    "test": "node --test src/features/discovery/*.test.ts src/app/api/*.test.ts",
     "typecheck": "tsc --noEmit",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "node --env-file-if-exists=.env ./node_modules/drizzle-kit/bin.cjs migrate",

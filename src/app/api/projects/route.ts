@@ -1,4 +1,4 @@
-import { NextResponse } from 'next/server';
+import { NextResponse } from 'next/server.js';
 import { listProjects, saveProject } from '../../../features/discovery/repository.ts';
 import { parseProjectInput } from '../../../features/discovery/web.ts';
 

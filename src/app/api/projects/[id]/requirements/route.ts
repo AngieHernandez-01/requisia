@@ -1,4 +1,4 @@
-import { NextResponse } from 'next/server';
+import { NextResponse } from 'next/server.js';
 import { saveProjectRequirement } from '../../../../../features/discovery/repository.ts';
 import { parseRequirementInput, projectIdFromRoute } from '../../../../../features/discovery/web.ts';
 

@@ -1,0 +1,121 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { GET as getProjects, POST as postProject } from './projects/route.ts';
+import { GET as getProject, PATCH as patchProject } from './projects/[id]/route.ts';
+import { POST as resolveQuestion } from './projects/[id]/questions/[questionId]/resolution/route.ts';
+import { POST as postRequirement } from './projects/[id]/requirements/route.ts';
+import { PUT as putPriority } from './projects/[id]/requirements/[requirementId]/priority/route.ts';
+
+const VALID_UUID = 'f47ac10b-58cc-4372-a567-0e02b2c3d479';
+const SECOND_UUID = '550e8400-e29b-41d4-a716-446655440000';
+
+function jsonRequest(body: unknown, method = 'POST'): Request {
+  return new Request('http://127.0.0.1/api/test', {
+    method,
+    headers: { 'content-type': 'application/json' },
+    body: typeof body === 'string' ? body : JSON.stringify(body),
+  });
+}
+
+async function withNoDatabaseUrl(fn: () => Promise<void>) {
+  const previous = process.env.DATABASE_URL;
+  delete process.env.DATABASE_URL;
+  try {
+    await fn();
+  } finally {
+    if (previous !== undefined) process.env.DATABASE_URL = previous;
+  }
+}
+
+test('POST /api/projects rejects malformed JSON and blank names with 400', async () => {
+  const malformed = await postProject(jsonRequest('{broken json'));
+  assert.equal(malformed.status, 400);
+  assert.match((await malformed.json()).error, /JSON válido/);
+
+  const blank = await postProject(jsonRequest({ name: '   ' }));
+  assert.equal(blank.status, 400);
+  assert.match((await blank.json()).error, /nombre del proyecto/i);
+});
+
+test('GET and POST /api/projects return 503 when storage is unavailable', async () => {
+  await withNoDatabaseUrl(async () => {
+    const listResponse = await getProjects();
+    assert.equal(listResponse.status, 503);
+
+    const createResponse = await postProject(jsonRequest({ name: 'Proyecto válido' }));
+    assert.equal(createResponse.status, 503);
+  });
+});
+
+test('GET and PATCH /api/projects/[id] reject invalid UUIDs, malformed JSON, and empty patches with 400', async () => {
+  const badGet = await getProject(new Request('http://127.0.0.1/api/projects/bad'), {
+    params: Promise.resolve({ id: 'not-a-uuid' }),
+  });
+  assert.equal(badGet.status, 400);
+
+  const badPatchId = await patchProject(jsonRequest({ problem: 'x' }, 'PATCH'), {
+    params: Promise.resolve({ id: 'not-a-uuid' }),
+  });
+  assert.equal(badPatchId.status, 400);
+
+  const badPatchJson = await patchProject(jsonRequest('{broken', 'PATCH'), {
+    params: Promise.resolve({ id: VALID_UUID }),
+  });
+  assert.equal(badPatchJson.status, 400);
+
+  const emptyPatch = await patchProject(jsonRequest({ name: 'ignored' }, 'PATCH'), {
+    params: Promise.resolve({ id: VALID_UUID }),
+  });
+  assert.equal(emptyPatch.status, 400);
+});
+
+test('POST /api/projects/[id]/questions/[questionId]/resolution validates IDs, JSON, and answer', async () => {
+  const badProjectId = await resolveQuestion(jsonRequest({ answer: 'Sí' }), {
+    params: Promise.resolve({ id: 'bad', questionId: SECOND_UUID }),
+  });
+  assert.equal(badProjectId.status, 400);
+
+  const badQuestionId = await resolveQuestion(jsonRequest({ answer: 'Sí' }), {
+    params: Promise.resolve({ id: VALID_UUID, questionId: 'bad' }),
+  });
+  assert.equal(badQuestionId.status, 400);
+
+  const badJson = await resolveQuestion(jsonRequest('{broken'), {
+    params: Promise.resolve({ id: VALID_UUID, questionId: SECOND_UUID }),
+  });
+  assert.equal(badJson.status, 400);
+
+  const blankAnswer = await resolveQuestion(jsonRequest({ answer: '   ' }), {
+    params: Promise.resolve({ id: VALID_UUID, questionId: SECOND_UUID }),
+  });
+  assert.equal(blankAnswer.status, 400);
+});
+
+test('POST /api/projects/[id]/requirements validates route ID and statement', async () => {
+  const badId = await postRequirement(jsonRequest({ statement: 'Debe guardar datos.' }), {
+    params: Promise.resolve({ id: 'bad' }),
+  });
+  assert.equal(badId.status, 400);
+
+  const blankStatement = await postRequirement(jsonRequest({ statement: '   ' }), {
+    params: Promise.resolve({ id: VALID_UUID }),
+  });
+  assert.equal(blankStatement.status, 400);
+});
+
+test('PUT /api/projects/[id]/requirements/[requirementId]/priority validates IDs, category, and rationale', async () => {
+  const badReqId = await putPriority(jsonRequest({ category: 'must', rationale: 'Core' }, 'PUT'), {
+    params: Promise.resolve({ id: VALID_UUID, requirementId: '0' }),
+  });
+  assert.equal(badReqId.status, 400);
+
+  const badCategory = await putPriority(jsonRequest({ category: 'later', rationale: 'Core' }, 'PUT'), {
+    params: Promise.resolve({ id: VALID_UUID, requirementId: '1' }),
+  });
+  assert.equal(badCategory.status, 400);
+
+  const blankRationale = await putPriority(jsonRequest({ category: 'must', rationale: '   ' }, 'PUT'), {
+    params: Promise.resolve({ id: VALID_UUID, requirementId: '1' }),
+  });
+  assert.equal(blankRationale.status, 400);
+});

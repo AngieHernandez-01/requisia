@@ -1,4 +1,4 @@
-import { NextResponse } from 'next/server';
+import { NextResponse } from 'next/server.js';
 import { confirmCriterionReview } from '../../../../../../../features/discovery/repository.ts';
 import { parseCriterionReviewInput, projectIdFromRoute, requirementIdFromRoute } from '../../../../../../../features/discovery/web.ts';
 
