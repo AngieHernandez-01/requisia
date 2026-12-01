@@ -1,27 +1,41 @@
 # Implemented architecture
 
-This vertical slice connects the framework-independent discovery domain to a local Next.js application and PostgreSQL persistence. The scope is intentionally limited to project context and unanswered questions; there is no authentication, public hosting, notes, requirements, AI, or PDF export.
+Requisia V1 is a local, unauthenticated Next.js App Router workspace backed by PostgreSQL 18 and Drizzle ORM. It implements the full V1 discovery-to-specification workflow: project context, sources, notes, open and resolved questions, traceable requirement drafts, MoSCoW prioritization with rationale, explicit criterion review after declared meaning changes, project search, and printable A4 PDF export.
+
+Authentication, multi-user isolation, public hosting, AI generation, and external integrations remain out of scope for V1.
 
 ## Request and data flow
 
 ```text
-Next.js pages and API routes
-              ↓
-      discovery repository
-              ↓
-    createProject / addQuestion
-              ↓
-      Drizzle + PostgreSQL
+Next.js App Router pages & client forms (src/app/, src/components/)
+                          ↓
+            Next.js Route Handlers (src/app/api/)
+                          ↓
+     Input validation & domain rules (web.ts, domain.ts, export.ts)
+                          ↓
+        Transactional repository (repository.ts, database.ts)
+                          ↓
+          Drizzle ORM + PostgreSQL 18 (schema.ts, drizzle/)
 ```
 
-- `src/features/discovery/domain.ts` remains framework- and database-independent.
-- `web.ts` validates and normalizes input, including UUID route IDs.
-- `repository.ts` applies the existing domain constructors and persists records with Drizzle.
-- Next.js route handlers expose project list/create, project read, and open-question create. Database work remains on the server.
-- `schema.ts` and the generated migration define UUID-backed projects and questions. Questions belong to exactly one project through a foreign key and remain explicitly `open`.
+### Layers
 
-Project and question ordering is deterministic by creation timestamp then UUID. Empty context stays absent instead of being filled with guessed values. Invalid project IDs are rejected before any question write; a missing project returns not found.
+- **Domain & validation (`src/features/discovery/`):**
+  - `domain.ts`: framework- and database-independent project and question constructors.
+  - `web.ts`: strict input parsers and route ID validators (UUIDs, positive 32-bit requirement IDs, safe HTTP(S) URLs without embedded credentials, MoSCoW categories, criterion review transitions).
+  - `export.ts`: pure presentation helpers shared by the requirements workspace and the printable report (`displayRequirementId`, `requirementCompletenessLabel`, `priorityLabel`, `reviewStateLabel`).
+  - `project-search.ts`: case- and diacritic-insensitive project name filtering.
+- **Persistence (`database.ts`, `schema.ts`, `repository.ts`, `drizzle/`):**
+  - `database.ts` caches the `pg` connection pool on `globalThis` in development to prevent connection leaks across Hot Reload.
+  - `schema.ts` enforces project isolation at the database level via composite foreign keys (`(project_id, source_id)`, `(project_id, question_id)`, `(project_id, requirement_id)`) and `CHECK` constraints for question resolution states, MoSCoW priority/rationale pairs, and criterion review invariants.
+  - `repository.ts` uses transactions (`FOR UPDATE` row locks on requirement edits and question-link replacements, and `REPEATABLE READ` + `READ ONLY` for consistent PDF report snapshots).
+- **UI & styling (`src/components/`, `src/app/styles/`):**
+  - Reusable client primitives in `src/components/ui/`: `useFormMutation` (standardized `fetch`, pending state, accessible focus-on-error, and `router.refresh()`), `FormError`, `FormSuccess`, `SubmitButton`, `DisclosureSection`, and `EmptyState`.
+  - Domain-scoped form modules under `src/components/projects/`, `src/components/questions/`, `src/components/evidence/`, and `src/components/requirements/`.
+  - Modular CSS under `src/app/styles/` (`tokens.css`, `workspace.css`, `export.css`, `print.css`) imported in deterministic cascade order by `src/app/styles.css`.
 
-## Local environment
+## Local environment and CI
 
-Docker Compose uses PostgreSQL 18, binds its published port to `127.0.0.1`, and mounts a named volume at `/var/lib/postgresql`. Credentials are provided through an ignored `.env` file copied from `.env.example`. No external fonts, image assets, telemetry, or remote services are used by this slice.
+- Docker Compose runs **only PostgreSQL 18**, bound to `127.0.0.1`, with a named volume at `/var/lib/postgresql`. Credentials live in an ignored `.env` file copied from `.env.example`.
+- No external fonts, image assets, telemetry, or remote services are used by the application.
+- `.github/workflows/ci.yml` runs `npm test` (unit + API route tests), `npm run typecheck`, and `npm run build` on pushes and pull requests targeting `test` and `main`.
