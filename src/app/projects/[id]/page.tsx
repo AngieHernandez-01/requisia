@@ -3,6 +3,7 @@ import { notFound } from 'next/navigation';
 import { ProjectNoteForm, ProjectSourceForm } from '../../../components/evidence/evidence-forms.tsx';
 import { ProjectContextForm } from '../../../components/projects/project-forms.tsx';
 import { QuestionForm, QuestionResolutionForm } from '../../../components/questions/question-forms.tsx';
+import { ProjectTabs } from '../../../components/ui/project-tabs.tsx';
 import { listProjectNotes, listProjectSources, readProject } from '../../../features/discovery/repository.ts';
 import { projectIdFromRoute } from '../../../features/discovery/web.ts';
 
@@ -24,17 +25,39 @@ export default async function ProjectPage({ params }: { params: Promise<{ id?: s
 
   return (
     <main className="shell detail-shell">
-      <Link href="/#projects" className="back-link">Todos los proyectos</Link>
+      <Link href="/#projects" className="back-link">← Todos los proyectos</Link>
       <section className="intro detail-intro" aria-labelledby="page-title">
-        <p className="eyebrow">LEVANTAMIENTO</p>
-        <h1 id="page-title" className="detail-title">{project.name}</h1>
-        <Link href={`/projects/${project.id}/requirements`} className="requirements-link">Ver requisitos del proyecto</Link>
+        <div className="detail-intro-header">
+          <div>
+            <p className="eyebrow">LEVANTAMIENTO</p>
+            <h1 id="page-title" className="detail-title">{project.name}</h1>
+          </div>
+          <ProjectTabs projectId={project.id} active="discovery" />
+        </div>
+        <dl className="kpi-strip" aria-label="Resumen del proyecto">
+          <div className="kpi-card">
+            <dt>Preguntas abiertas</dt>
+            <dd className={openQuestions.length > 0 ? 'kpi-warning' : ''}>{openQuestions.length}</dd>
+          </div>
+          <div className="kpi-card">
+            <dt>Resueltas</dt>
+            <dd className={resolvedQuestions.length > 0 ? 'kpi-success' : ''}>{resolvedQuestions.length}</dd>
+          </div>
+          <div className="kpi-card">
+            <dt>Fuentes</dt>
+            <dd>{sources.length}</dd>
+          </div>
+          <div className="kpi-card">
+            <dt>Notas</dt>
+            <dd>{notes.length}</dd>
+          </div>
+        </dl>
       </section>
       <div className="detail-grid">
         <section className="panel questions-panel" aria-labelledby="questions-heading">
           <div className="section-heading">
             <h2 id="questions-heading">Preguntas</h2>
-            <span>{openQuestions.length} {openQuestions.length === 1 ? 'pregunta' : 'preguntas'}</span>
+            <span className="count-pill">{openQuestions.length} {openQuestions.length === 1 ? 'pregunta' : 'preguntas'}</span>
           </div>
           <section aria-labelledby="open-questions-heading">
             <h3 id="open-questions-heading" className="question-group-heading">Preguntas abiertas</h3>
@@ -45,7 +68,7 @@ export default async function ProjectPage({ params }: { params: Promise<{ id?: s
                     <span className="question-dot" aria-hidden="true" />
                     <div>
                       <p>{question.prompt}</p>
-                      <small>ABIERTA · SIN RESPUESTA</small>
+                      <small className="badge badge-warning">ABIERTA · SIN RESPUESTA</small>
                       <QuestionResolutionForm projectId={project.id} questionId={question.id} />
                     </div>
                   </li>
@@ -59,7 +82,7 @@ export default async function ProjectPage({ params }: { params: Promise<{ id?: s
           <section className="resolved-questions" aria-labelledby="resolved-questions-heading">
             <div className="section-heading">
               <h3 id="resolved-questions-heading">Preguntas resueltas</h3>
-              <span>{resolvedQuestions.length}</span>
+              <span className="count-pill">{resolvedQuestions.length}</span>
             </div>
             {resolvedQuestions.length ? (
               <ul className="question-list resolved-question-list">
@@ -68,7 +91,7 @@ export default async function ProjectPage({ params }: { params: Promise<{ id?: s
                     <span className="question-dot resolved" aria-hidden="true" />
                     <div>
                       <p>{question.prompt}</p>
-                      <small>RESUELTA</small>
+                      <small className="badge badge-success">RESUELTA</small>
                       <p className="question-answer">{question.answer}</p>
                     </div>
                   </li>
@@ -97,7 +120,7 @@ export default async function ProjectPage({ params }: { params: Promise<{ id?: s
           <section className="sources-section" aria-labelledby="sources-heading">
             <div className="section-heading">
               <h2 id="sources-heading">Fuentes</h2>
-              <span>{sources.length} {sources.length === 1 ? 'fuente' : 'fuentes'}</span>
+              <span className="count-pill">{sources.length} {sources.length === 1 ? 'fuente' : 'fuentes'}</span>
             </div>
             {sources.length ? (
               <ul className="source-list">
@@ -116,7 +139,7 @@ export default async function ProjectPage({ params }: { params: Promise<{ id?: s
       <section className="panel notes-panel" aria-labelledby="notes-heading">
         <div className="section-heading">
           <h2 id="notes-heading">Notas</h2>
-          <span>{notes.length} {notes.length === 1 ? 'nota' : 'notas'}</span>
+          <span className="count-pill">{notes.length} {notes.length === 1 ? 'nota' : 'notas'}</span>
         </div>
         {notes.length ? (
           <ul className="note-list">

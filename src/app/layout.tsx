@@ -1,22 +1,44 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { ThemeToggle } from '../components/ui/theme-toggle.tsx';
 import './styles.css';
 
 export const metadata: Metadata = {
-  title: 'Requisia · Descubrimiento',
-  description: 'Registra el contexto del proyecto y las preguntas abiertas.',
+  title: 'Requisia · Gestión de requisitos',
+  description: 'Organiza el levantamiento, la evidencia, los requisitos trazables y la priorización MoSCoW.',
 };
+
+const themeInitScript = `
+(function() {
+  try {
+    var saved = window.localStorage.getItem('requisia-theme');
+    if (saved === 'dark' || saved === 'light') {
+      document.documentElement.dataset.theme = saved;
+    } else {
+      document.documentElement.dataset.theme = 'light';
+    }
+  } catch (e) {
+    document.documentElement.dataset.theme = 'light';
+  }
+})();
+`;
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="es">
+    <html lang="es" suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
+      </head>
       <body>
         <header className="topbar">
           <Link href="/" className="brand" aria-label="Requisia, inicio">
             <span className="brand-mark" aria-hidden="true">R</span>
             <span>Requisia</span>
           </Link>
-          <Link href="/#projects" className="topbar-link">Tus proyectos</Link>
+          <div className="topbar-actions">
+            <Link href="/#projects" className="topbar-link">Tus proyectos</Link>
+            <ThemeToggle />
+          </div>
         </header>
         {children}
       </body>

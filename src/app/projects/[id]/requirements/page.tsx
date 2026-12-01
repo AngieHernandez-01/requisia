@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { CriterionReviewForm, RequirementForm, RequirementPriorityForm, RequirementQuestionLinksForm } from '../../../../components/requirements/requirement-forms.tsx';
+import { ProjectTabs } from '../../../../components/ui/project-tabs.tsx';
 import { displayRequirementId, priorityLabel, requirementCompletenessLabel } from '../../../../features/discovery/export.ts';
 import { listProjectQuestions, listProjectRequirements, listProjectSources, readProject } from '../../../../features/discovery/repository.ts';
 import { projectIdFromRoute, type CriterionReviewState, type RequirementPriorityCategory } from '../../../../features/discovery/web.ts';
@@ -14,21 +15,49 @@ export default async function RequirementsPage({ params }: { params: Promise<{ i
   if (!project) notFound();
   const [sources, requirements, questions] = await Promise.all([listProjectSources(id), listProjectRequirements(id), listProjectQuestions(id)]);
 
+  const incompleteCount = requirements.filter((req) => !req.sourceId || !req.acceptanceCriterion).length;
+  const unprioritizedCount = requirements.filter((req) => !req.priority).length;
+  const pendingReviewCount = requirements.filter((req) => req.criterionReviewState === 'pending').length;
+
   return (
     <main className="shell detail-shell requirements-shell">
-      <Link href={`/projects/${id}`} className="back-link">Volver al levantamiento</Link>
+      <Link href={`/projects/${id}`} className="back-link">← Volver al levantamiento</Link>
       <section className="intro detail-intro" aria-labelledby="page-title">
-        <p className="eyebrow">REQUISITOS · {project.name}</p>
-        <h1 id="page-title" className="detail-title">Borradores de requisitos</h1>
-        <p className="lead">Convierte evidencia en requisitos editables. Los campos faltantes quedan señalados; un borrador no representa aprobación.</p>
-        <Link href="#new-requirement" className="requirements-link">Nuevo requisito</Link>
-        <Link href={`/projects/${id}/requirements/export`} className="requirements-link">Exportar PDF</Link>
+        <div className="detail-intro-header">
+          <div>
+            <p className="eyebrow">REQUISITOS · {project.name}</p>
+            <h1 id="page-title" className="detail-title">Borradores de requisitos</h1>
+            <p className="lead">Convierte evidencia en requisitos editables. Los campos faltantes quedan señalados; un borrador no representa aprobación.</p>
+          </div>
+          <div className="detail-intro-actions">
+            <ProjectTabs projectId={id} active="requirements" />
+            <Link href="#new-requirement" className="primary-button create-link">Nuevo requisito</Link>
+          </div>
+        </div>
+        <dl className="kpi-strip" aria-label="Resumen de requisitos">
+          <div className="kpi-card">
+            <dt>Total requisitos</dt>
+            <dd>{requirements.length}</dd>
+          </div>
+          <div className="kpi-card">
+            <dt>Incompletos</dt>
+            <dd className={incompleteCount > 0 ? 'kpi-warning' : ''}>{incompleteCount}</dd>
+          </div>
+          <div className="kpi-card">
+            <dt>Sin priorizar</dt>
+            <dd>{unprioritizedCount}</dd>
+          </div>
+          <div className="kpi-card">
+            <dt>Revisión pendiente</dt>
+            <dd className={pendingReviewCount > 0 ? 'kpi-error' : ''}>{pendingReviewCount}</dd>
+          </div>
+        </dl>
       </section>
 
       <section className="panel requirements-panel" aria-labelledby="requirements-heading">
         <div className="section-heading">
           <h2 id="requirements-heading">Requisitos del proyecto</h2>
-          <span>{requirements.length} {requirements.length === 1 ? 'requisito' : 'requisitos'}</span>
+          <span className="count-pill">{requirements.length} {requirements.length === 1 ? 'requisito' : 'requisitos'}</span>
         </div>
         {requirements.length ? (
           <ul className="requirement-list">
@@ -40,7 +69,7 @@ export default async function RequirementsPage({ params }: { params: Promise<{ i
               return (
                 <li key={requirement.id} className="requirement-item" id={`requirement-${requirement.id}`}>
                   <div className="requirement-heading">
-                    <strong>{displayRequirementId(requirement.id)}</strong>
+                    <strong className="req-id-badge">{displayRequirementId(requirement.id)}</strong>
                     <span className={isIncomplete ? 'requirement-status incomplete' : 'requirement-status'}>
                       {requirementCompletenessLabel({
                         hasSource: Boolean(requirement.sourceId),
@@ -49,9 +78,9 @@ export default async function RequirementsPage({ params }: { params: Promise<{ i
                     </span>
                   </div>
                   <p className="requirement-statement">{requirement.statement}</p>
-                  <p className="requirement-priority">
+                  <p className="requirement-priority" data-priority={requirement.priority ?? 'none'}>
                     <strong>Prioridad:</strong>{' '}
-                    <span>{priorityLabel(priority)}</span>
+                    <span className="priority-badge">{priorityLabel(priority)}</span>
                   </p>
                   {requirement.priorityRationale && <p className="priority-rationale"><strong>Justificación:</strong> {requirement.priorityRationale}</p>}
                   <dl className="requirement-evidence">
@@ -66,7 +95,7 @@ export default async function RequirementsPage({ params }: { params: Promise<{ i
                       <dd>
                         {requirement.acceptanceCriterion || <span className="muted">Falta definir el criterio</span>}
                         {requirement.questionLinks.length > 0 && (
-                            <ul className="requirement-question-links" aria-label="Preguntas vinculadas">
+                          <ul className="requirement-question-links" aria-label="Preguntas vinculadas">
                             {requirement.questionLinks.map((question) => (
                               <li key={question.id}><Link href={`/projects/${id}#question-${question.id}`}>{question.prompt} · {question.status === 'open' ? 'abierta' : 'resuelta'}</Link></li>
                             ))}
@@ -81,12 +110,14 @@ export default async function RequirementsPage({ params }: { params: Promise<{ i
                     acceptanceCriterion: requirement.acceptanceCriterion,
                     state: requirement.criterionReviewState as CriterionReviewState,
                   }} />
-                  <RequirementQuestionLinksForm projectId={id} requirement={requirement} questions={questions} />
-                  <details className="requirement-edit">
-                    <summary>Editar {displayRequirementId(requirement.id)}</summary>
-                    <RequirementForm projectId={id} sources={sources} requirement={requirement} />
-                  </details>
-                  <RequirementPriorityForm projectId={id} requirement={requirement} />
+                  <div className="requirement-actions-stack">
+                    <RequirementQuestionLinksForm projectId={id} requirement={requirement} questions={questions} />
+                    <details className="requirement-edit">
+                      <summary>Editar {displayRequirementId(requirement.id)}</summary>
+                      <RequirementForm projectId={id} sources={sources} requirement={requirement} />
+                    </details>
+                    <RequirementPriorityForm projectId={id} requirement={requirement} />
+                  </div>
                 </li>
               );
             })}
