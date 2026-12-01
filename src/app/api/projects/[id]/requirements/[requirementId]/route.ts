@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server.js';
-import { updateProjectRequirement } from '../../../../../../features/discovery/repository.ts';
+import { deleteProjectRequirement, updateProjectRequirement } from '../../../../../../features/discovery/repository.ts';
 import { parseRequirementInput, projectIdFromRoute, requirementIdFromRoute } from '../../../../../../features/discovery/web.ts';
 
 export const runtime = 'nodejs';
@@ -33,5 +33,25 @@ export async function PATCH(request: Request, context: { params: Promise<{ id?: 
       return NextResponse.json({ error: error.message }, { status: 400 });
     }
     return NextResponse.json({ error: 'El almacenamiento de requisitos no está disponible' }, { status: 503 });
+  }
+}
+
+export async function DELETE(_request: Request, context: { params: Promise<{ id?: string; requirementId?: string }> }) {
+  let projectId: string;
+  let requirementId: number;
+  try {
+    const params = await context.params;
+    projectId = projectIdFromRoute(params.id);
+    requirementId = requirementIdFromRoute(params.requirementId);
+  } catch (error) {
+    return NextResponse.json({ error: error instanceof Error ? error.message : 'ID no válido' }, { status: 400 });
+  }
+  try {
+    const deleted = await deleteProjectRequirement(projectId, requirementId);
+    return deleted
+      ? new NextResponse(null, { status: 204 })
+      : NextResponse.json({ error: 'No se encontró el requisito en este proyecto' }, { status: 404 });
+  } catch {
+    return NextResponse.json({ error: 'No se pudo eliminar el requisito' }, { status: 503 });
   }
 }

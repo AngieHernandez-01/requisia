@@ -382,6 +382,81 @@
   cursor: not-allowed;
 }
 
+.danger-ghost-button,
+.danger-button {
+  min-height: 36px;
+  padding: 0 11px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border-radius: var(--radius-sm);
+  font: 600 12.5px/1 var(--sans);
+  cursor: pointer;
+  transition: background 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+
+.danger-ghost-button {
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--muted);
+}
+
+.danger-ghost-button:hover:not(:disabled) {
+  border-color: var(--error-border);
+  background: var(--error-soft);
+  color: var(--error);
+}
+
+.danger-button {
+  border: 1px solid var(--error-border);
+  background: var(--error-soft);
+  color: var(--error);
+}
+
+.danger-button:hover:not(:disabled) {
+  background: var(--error);
+  color: #ffffff;
+}
+
+.inline-delete-control,
+.inline-item-action {
+  display: grid;
+  gap: 6px;
+}
+
+.confirm-delete-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.item-actions-row {
+  margin-top: 10px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.item-edit-disclosure {
+  flex: 1 1 200px;
+}
+
+.danger-zone {
+  margin-top: 22px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+
+.requirement-card-footer {
+  padding-top: 6px;
+  border-top: 1px solid var(--line);
+  display: flex;
+  justify-content: flex-end;
+}
+
 /* ==========================================================================
    Home — Search & Project List
    ========================================================================== */

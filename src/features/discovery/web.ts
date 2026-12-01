@@ -245,6 +245,16 @@ export function questionIdFromRoute(value: string | undefined): string {
   return value.toLowerCase();
 }
 
+export function sourceIdFromRoute(value: string | undefined): string {
+  if (value === undefined || !uuidPattern.test(value)) throw new Error('ID de fuente no válido');
+  return value.toLowerCase();
+}
+
+export function noteIdFromRoute(value: string | undefined): string {
+  if (value === undefined || !uuidPattern.test(value)) throw new Error('ID de nota no válido');
+  return value.toLowerCase();
+}
+
 export function parseProjectSourceInput(value: unknown): ProjectSourceInput {
   if (value === null || typeof value !== 'object' || Array.isArray(value)) throw new Error('Datos de la fuente no válidos');
   const input = value as Record<string, unknown>;

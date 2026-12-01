@@ -1,9 +1,13 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { GET as getProjects, POST as postProject } from './projects/route.ts';
-import { GET as getProject, PATCH as patchProject } from './projects/[id]/route.ts';
-import { POST as resolveQuestion } from './projects/[id]/questions/[questionId]/resolution/route.ts';
+import { GET as getProject, PATCH as patchProject, DELETE as deleteProjectRoute } from './projects/[id]/route.ts';
+import { POST as resolveQuestion, DELETE as reopenQuestion } from './projects/[id]/questions/[questionId]/resolution/route.ts';
+import { PATCH as patchQuestion, DELETE as deleteQuestionRoute } from './projects/[id]/questions/[questionId]/route.ts';
+import { PATCH as patchSource, DELETE as deleteSourceRoute } from './projects/[id]/sources/[sourceId]/route.ts';
+import { PATCH as patchNote, DELETE as deleteNoteRoute } from './projects/[id]/notes/[noteId]/route.ts';
 import { POST as postRequirement } from './projects/[id]/requirements/route.ts';
+import { DELETE as deleteRequirementRoute } from './projects/[id]/requirements/[requirementId]/route.ts';
 import { PUT as putPriority } from './projects/[id]/requirements/[requirementId]/priority/route.ts';
 
 const VALID_UUID = 'f47ac10b-58cc-4372-a567-0e02b2c3d479';
@@ -118,4 +122,42 @@ test('PUT /api/projects/[id]/requirements/[requirementId]/priority validates IDs
     params: Promise.resolve({ id: VALID_UUID, requirementId: '1' }),
   });
   assert.equal(blankRationale.status, 400);
+});
+
+test('CRUD DELETE/PATCH and reopen endpoints validate IDs and payloads with 400', async () => {
+  assert.equal((await deleteProjectRoute(new Request('http://127.0.0.1/api/projects/bad'), {
+    params: Promise.resolve({ id: 'bad' }),
+  })).status, 400);
+
+  assert.equal((await reopenQuestion(new Request('http://127.0.0.1/api/test'), {
+    params: Promise.resolve({ id: VALID_UUID, questionId: 'bad' }),
+  })).status, 400);
+
+  assert.equal((await patchQuestion(jsonRequest({ prompt: '  ' }, 'PATCH'), {
+    params: Promise.resolve({ id: VALID_UUID, questionId: SECOND_UUID }),
+  })).status, 400);
+
+  assert.equal((await deleteQuestionRoute(new Request('http://127.0.0.1/api/test'), {
+    params: Promise.resolve({ id: 'bad', questionId: SECOND_UUID }),
+  })).status, 400);
+
+  assert.equal((await patchSource(jsonRequest({ title: 'Guía', url: 'javascript:alert(1)' }, 'PATCH'), {
+    params: Promise.resolve({ id: VALID_UUID, sourceId: SECOND_UUID }),
+  })).status, 400);
+
+  assert.equal((await deleteSourceRoute(new Request('http://127.0.0.1/api/test'), {
+    params: Promise.resolve({ id: VALID_UUID, sourceId: 'bad' }),
+  })).status, 400);
+
+  assert.equal((await patchNote(jsonRequest({ body: ' ' }, 'PATCH'), {
+    params: Promise.resolve({ id: VALID_UUID, noteId: SECOND_UUID }),
+  })).status, 400);
+
+  assert.equal((await deleteNoteRoute(new Request('http://127.0.0.1/api/test'), {
+    params: Promise.resolve({ id: VALID_UUID, noteId: 'bad' }),
+  })).status, 400);
+
+  assert.equal((await deleteRequirementRoute(new Request('http://127.0.0.1/api/test'), {
+    params: Promise.resolve({ id: VALID_UUID, requirementId: '0' }),
+  })).status, 400);
 });

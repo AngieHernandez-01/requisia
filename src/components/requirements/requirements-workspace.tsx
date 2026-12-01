@@ -17,6 +17,7 @@ import {
   type RequirementStatusFilter,
 } from '../../features/discovery/requirement-filters.ts';
 import type { CriterionReviewState, RequirementKind, RequirementPriorityCategory } from '../../features/discovery/web.ts';
+import { ConfirmDeleteButton } from '../ui/confirm-delete-button.tsx';
 import { LayoutGridIcon, TableIcon } from '../ui/icons.tsx';
 import {
   CriterionReviewForm,
@@ -296,6 +297,15 @@ export function RequirementsWorkspace({
                     <RequirementForm projectId={projectId} sources={sources} requirement={requirement} />
                   </details>
                   <RequirementPriorityForm projectId={projectId} requirement={requirement} />
+                </div>
+                <div className="requirement-card-footer">
+                  <ConfirmDeleteButton
+                    url={`/api/projects/${projectId}/requirements/${requirement.id}`}
+                    label={`Eliminar ${displayRequirementId(requirement.id)}`}
+                    confirmLabel="Confirmar eliminación"
+                    toastMessage={`${displayRequirementId(requirement.id)} eliminado.`}
+                    fallbackError="No se pudo eliminar el requisito."
+                  />
                 </div>
               </li>
             );

@@ -388,6 +388,128 @@ async function assertProjectSource(projectId: string, sourceId: string, db = get
   if (!source) throw new Error('No se encontró una fuente de este proyecto');
 }
 
+export async function deleteProject(projectId: string) {
+  const [deleted] = await getDatabase().delete(projects)
+    .where(eq(projects.id, projectId))
+    .returning({ id: projects.id });
+  return deleted;
+}
+
+export async function reopenProjectQuestion(projectId: string, questionId: string) {
+  const db = getDatabase();
+  return db.transaction(async (tx) => {
+    const [reopened] = await tx.update(projectQuestions)
+      .set({ status: 'open', answer: null, resolvedAt: null })
+      .where(and(
+        eq(projectQuestions.projectId, projectId),
+        eq(projectQuestions.id, questionId),
+        eq(projectQuestions.status, 'resolved'),
+      ))
+      .returning({ id: projectQuestions.id, prompt: projectQuestions.prompt, status: projectQuestions.status });
+    if (reopened) return { result: 'reopened' as const, question: reopened };
+    const [existing] = await tx.select({ id: projectQuestions.id }).from(projectQuestions)
+      .where(and(eq(projectQuestions.projectId, projectId), eq(projectQuestions.id, questionId))).limit(1);
+    return existing ? { result: 'already_open' as const } : { result: 'missing' as const };
+  });
+}
+
+export async function updateProjectQuestion(projectId: string, questionId: string, prompt: string) {
+  const [updated] = await getDatabase().update(projectQuestions)
+    .set({ prompt })
+    .where(and(eq(projectQuestions.projectId, projectId), eq(projectQuestions.id, questionId)))
+    .returning({ id: projectQuestions.id, prompt: projectQuestions.prompt, status: projectQuestions.status });
+  return updated;
+}
+
+export async function deleteProjectQuestion(projectId: string, questionId: string) {
+  const db = getDatabase();
+  return db.transaction(async (tx) => {
+    const [existing] = await tx.select({ id: projectQuestions.id }).from(projectQuestions)
+      .where(and(eq(projectQuestions.projectId, projectId), eq(projectQuestions.id, questionId))).limit(1);
+    if (!existing) return { result: 'missing' as const };
+
+    const [noteRef, reqRef] = await Promise.all([
+      tx.select({ id: projectNotes.id }).from(projectNotes)
+        .where(and(eq(projectNotes.projectId, projectId), eq(projectNotes.questionId, questionId))).limit(1),
+      tx.select({ requirementId: projectRequirementQuestions.requirementId }).from(projectRequirementQuestions)
+        .where(and(eq(projectRequirementQuestions.projectId, projectId), eq(projectRequirementQuestions.questionId, questionId))).limit(1),
+    ]);
+    if (noteRef.length > 0 || reqRef.length > 0) {
+      return { result: 'in_use' as const };
+    }
+
+    await tx.delete(projectQuestions)
+      .where(and(eq(projectQuestions.projectId, projectId), eq(projectQuestions.id, questionId)));
+    return { result: 'deleted' as const };
+  });
+}
+
+export async function updateProjectSource(projectId: string, sourceId: string, input: ProjectSourceInput) {
+  const [updated] = await getDatabase().update(projectSources)
+    .set({ title: input.title, url: input.url })
+    .where(and(eq(projectSources.projectId, projectId), eq(projectSources.id, sourceId)))
+    .returning({ id: projectSources.id, title: projectSources.title, url: projectSources.url });
+  return updated;
+}
+
+export async function deleteProjectSource(projectId: string, sourceId: string) {
+  const db = getDatabase();
+  return db.transaction(async (tx) => {
+    const [existing] = await tx.select({ id: projectSources.id }).from(projectSources)
+      .where(and(eq(projectSources.projectId, projectId), eq(projectSources.id, sourceId))).limit(1);
+    if (!existing) return { result: 'missing' as const };
+
+    const [noteRef, reqRef] = await Promise.all([
+      tx.select({ id: projectNotes.id }).from(projectNotes)
+        .where(and(eq(projectNotes.projectId, projectId), eq(projectNotes.sourceId, sourceId))).limit(1),
+      tx.select({ id: projectRequirements.id }).from(projectRequirements)
+        .where(and(eq(projectRequirements.projectId, projectId), eq(projectRequirements.sourceId, sourceId))).limit(1),
+    ]);
+    if (noteRef.length > 0 || reqRef.length > 0) {
+      return { result: 'in_use' as const };
+    }
+
+    await tx.delete(projectSources)
+      .where(and(eq(projectSources.projectId, projectId), eq(projectSources.id, sourceId)));
+    return { result: 'deleted' as const };
+  });
+}
+
+export async function updateProjectNote(projectId: string, noteId: string, input: ProjectNoteInput) {
+  const db = getDatabase();
+  return db.transaction(async (tx) => {
+    if (input.sourceId) await assertProjectSource(projectId, input.sourceId, tx);
+    if (input.questionId) {
+      const [question] = await tx.select({ id: projectQuestions.id }).from(projectQuestions)
+        .where(and(eq(projectQuestions.projectId, projectId), eq(projectQuestions.id, input.questionId))).limit(1);
+      if (!question) throw new Error('No se encontró una pregunta de este proyecto');
+    }
+    const [updated] = await tx.update(projectNotes)
+      .set({
+        body: input.body,
+        sourceId: input.sourceId ?? null,
+        questionId: input.questionId ?? null,
+      })
+      .where(and(eq(projectNotes.projectId, projectId), eq(projectNotes.id, noteId)))
+      .returning({ id: projectNotes.id, body: projectNotes.body, sourceId: projectNotes.sourceId, questionId: projectNotes.questionId });
+    return updated;
+  });
+}
+
+export async function deleteProjectNote(projectId: string, noteId: string) {
+  const [deleted] = await getDatabase().delete(projectNotes)
+    .where(and(eq(projectNotes.projectId, projectId), eq(projectNotes.id, noteId)))
+    .returning({ id: projectNotes.id });
+  return deleted;
+}
+
+export async function deleteProjectRequirement(projectId: string, requirementId: number) {
+  const [deleted] = await getDatabase().delete(projectRequirements)
+    .where(and(eq(projectRequirements.projectId, projectId), eq(projectRequirements.id, requirementId)))
+    .returning({ id: projectRequirements.id });
+  return deleted;
+}
+
 export async function seedExampleProject() {
   const db = getDatabase();
   return db.transaction(async (tx) => {

@@ -131,3 +131,107 @@ export function ProjectNoteForm({
     </form>
   );
 }
+
+export function ProjectSourceEditForm({
+  projectId,
+  source,
+}: {
+  readonly projectId: string;
+  readonly source: { id: string; title: string; url: string };
+}) {
+  const router = useRouter();
+  const detailsRef = useRef<HTMLDetailsElement>(null);
+  const { pending, error, errorRef, mutate } = useFormMutation();
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const data = new FormData(event.currentTarget);
+    await mutate({
+      url: `/api/projects/${projectId}/sources/${source.id}`,
+      method: 'PATCH',
+      body: { title: data.get('title'), url: data.get('url') },
+      fallbackError: 'No se pudo actualizar la fuente.',
+      toastMessage: 'Fuente actualizada.',
+      onSuccess: () => {
+        if (detailsRef.current) detailsRef.current.open = false;
+        router.refresh();
+      },
+    });
+  }
+
+  return (
+    <DisclosureSection className="item-edit-disclosure" summary="Editar fuente" detailsRef={detailsRef}>
+      <form className="source-form" onSubmit={submit}>
+        <label htmlFor={`source-title-${source.id}`}>Título</label>
+        <input id={`source-title-${source.id}`} name="title" required maxLength={160} defaultValue={source.title} />
+        <label htmlFor={`source-url-${source.id}`}>URL HTTP o HTTPS</label>
+        <input id={`source-url-${source.id}`} name="url" type="url" required maxLength={2048} defaultValue={source.url} />
+        <FormError error={error} errorRef={errorRef} />
+        <SubmitButton pending={pending} label="Guardar cambios" />
+      </form>
+    </DisclosureSection>
+  );
+}
+
+export function ProjectNoteEditForm({
+  projectId,
+  note,
+  sources,
+  questions,
+}: {
+  readonly projectId: string;
+  readonly note: { id: string; body: string; sourceId: string | null; questionId: string | null };
+  readonly sources: readonly { id: string; title: string; url: string }[];
+  readonly questions: readonly { id: string; prompt: string; status: 'open' | 'resolved' }[];
+}) {
+  const router = useRouter();
+  const detailsRef = useRef<HTMLDetailsElement>(null);
+  const { pending, error, errorRef, mutate } = useFormMutation();
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const data = new FormData(event.currentTarget);
+    const sourceId = String(data.get('sourceId') ?? '');
+    const questionId = String(data.get('questionId') ?? '');
+    await mutate({
+      url: `/api/projects/${projectId}/notes/${note.id}`,
+      method: 'PATCH',
+      body: {
+        body: data.get('body'),
+        ...(sourceId ? { sourceId } : {}),
+        ...(questionId ? { questionId } : {}),
+      },
+      fallbackError: 'No se pudo actualizar la nota.',
+      toastMessage: 'Nota actualizada.',
+      onSuccess: () => {
+        if (detailsRef.current) detailsRef.current.open = false;
+        router.refresh();
+      },
+    });
+  }
+
+  return (
+    <DisclosureSection className="item-edit-disclosure" summary="Editar nota" detailsRef={detailsRef}>
+      <form className="source-form" onSubmit={submit}>
+        <label htmlFor={`note-body-${note.id}`}>Contenido de la nota</label>
+        <textarea id={`note-body-${note.id}`} name="body" rows={3} required maxLength={5000} defaultValue={note.body} />
+        <label htmlFor={`note-source-${note.id}`}>Fuente relacionada <span>Opcional</span></label>
+        <select id={`note-source-${note.id}`} name="sourceId" defaultValue={note.sourceId ?? ''}>
+          <option value="">Sin fuente</option>
+          {sources.map((source) => <option key={source.id} value={source.id}>{source.title}</option>)}
+        </select>
+        <label htmlFor={`note-question-${note.id}`}>Pregunta relacionada <span>Opcional</span></label>
+        <select id={`note-question-${note.id}`} name="questionId" defaultValue={note.questionId ?? ''}>
+          <option value="">Sin pregunta</option>
+          {questions.map((question) => (
+            <option key={question.id} value={question.id}>
+              {question.prompt} · {question.status === 'open' ? 'abierta' : 'resuelta'}
+            </option>
+          ))}
+        </select>
+        <FormError error={error} errorRef={errorRef} />
+        <SubmitButton pending={pending} label="Guardar cambios" />
+      </form>
+    </DisclosureSection>
+  );
+}

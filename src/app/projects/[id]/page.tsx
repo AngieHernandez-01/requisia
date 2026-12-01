@@ -1,8 +1,9 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { ProjectNoteForm, ProjectSourceForm } from '../../../components/evidence/evidence-forms.tsx';
+import { ProjectNoteEditForm, ProjectNoteForm, ProjectSourceEditForm, ProjectSourceForm } from '../../../components/evidence/evidence-forms.tsx';
 import { ProjectContextForm } from '../../../components/projects/project-forms.tsx';
-import { QuestionForm, QuestionResolutionForm } from '../../../components/questions/question-forms.tsx';
+import { QuestionEditForm, QuestionForm, QuestionResolutionForm, ReopenQuestionButton } from '../../../components/questions/question-forms.tsx';
+import { ConfirmDeleteButton } from '../../../components/ui/confirm-delete-button.tsx';
 import { ProjectTabs } from '../../../components/ui/project-tabs.tsx';
 import { ProgressBar } from '../../../components/ui/progress-bar.tsx';
 import { listProjectNotes, listProjectSources, readProject } from '../../../features/discovery/repository.ts';
@@ -79,6 +80,16 @@ export default async function ProjectPage({ params }: { params: Promise<{ id?: s
                       <p>{question.prompt}</p>
                       <small className="badge badge-warning">ABIERTA · SIN RESPUESTA</small>
                       <QuestionResolutionForm projectId={project.id} questionId={question.id} />
+                      <div className="item-actions-row">
+                        <QuestionEditForm projectId={project.id} question={question} />
+                        <ConfirmDeleteButton
+                          url={`/api/projects/${project.id}/questions/${question.id}`}
+                          label="Eliminar"
+                          confirmLabel="Confirmar"
+                          toastMessage="Pregunta eliminada."
+                          fallbackError="No se pudo eliminar la pregunta."
+                        />
+                      </div>
                     </div>
                   </li>
                 ))}
@@ -102,6 +113,16 @@ export default async function ProjectPage({ params }: { params: Promise<{ id?: s
                       <p>{question.prompt}</p>
                       <small className="badge badge-success">RESUELTA</small>
                       <p className="question-answer">{question.answer}</p>
+                      <div className="item-actions-row">
+                        <ReopenQuestionButton projectId={project.id} questionId={question.id} />
+                        <ConfirmDeleteButton
+                          url={`/api/projects/${project.id}/questions/${question.id}`}
+                          label="Eliminar"
+                          confirmLabel="Confirmar"
+                          toastMessage="Pregunta eliminada."
+                          fallbackError="No se pudo eliminar la pregunta."
+                        />
+                      </div>
                     </div>
                   </li>
                 ))}
@@ -137,11 +158,31 @@ export default async function ProjectPage({ params }: { params: Promise<{ id?: s
                   <li key={source.id} id={`source-${source.id}`}>
                     <a href={source.url} target="_blank" rel="noopener noreferrer">{source.title}</a>
                     <small>Se abre en otra pestaña</small>
+                    <div className="item-actions-row">
+                      <ProjectSourceEditForm projectId={project.id} source={source} />
+                      <ConfirmDeleteButton
+                        url={`/api/projects/${project.id}/sources/${source.id}`}
+                        label="Eliminar"
+                        confirmLabel="Confirmar"
+                        toastMessage="Fuente eliminada."
+                        fallbackError="No se pudo eliminar la fuente."
+                      />
+                    </div>
                   </li>
                 ))}
               </ul>
             ) : <p className="empty-sources">Aún no hay fuentes guardadas.</p>}
             <ProjectSourceForm projectId={project.id} />
+          </section>
+          <section className="danger-zone" aria-label="Eliminar proyecto">
+            <ConfirmDeleteButton
+              url={`/api/projects/${project.id}`}
+              label="Eliminar este proyecto"
+              confirmLabel="Sí, eliminar proyecto"
+              toastMessage="Proyecto eliminado."
+              fallbackError="No se pudo eliminar el proyecto."
+              redirectTo="/"
+            />
           </section>
         </section>
       </div>
@@ -158,6 +199,16 @@ export default async function ProjectPage({ params }: { params: Promise<{ id?: s
                 <div className="note-links">
                   {note.sourceId && <Link href={`/projects/${project.id}#source-${note.sourceId}`}>Ir a la fuente vinculada</Link>}
                   {note.questionId && <Link href={`/projects/${project.id}#question-${note.questionId}`}>Ir a la pregunta vinculada</Link>}
+                </div>
+                <div className="item-actions-row">
+                  <ProjectNoteEditForm projectId={project.id} note={note} sources={sources} questions={project.questions} />
+                  <ConfirmDeleteButton
+                    url={`/api/projects/${project.id}/notes/${note.id}`}
+                    label="Eliminar"
+                    confirmLabel="Confirmar"
+                    toastMessage="Nota eliminada."
+                    fallbackError="No se pudo eliminar la nota."
+                  />
                 </div>
               </li>
             ))}

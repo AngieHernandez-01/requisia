@@ -4,6 +4,7 @@ import { useRouter } from 'next/navigation';
 import { useRef, type FormEvent } from 'react';
 import { DisclosureSection } from '../ui/disclosure-section.tsx';
 import { FormError, SubmitButton } from '../ui/form-feedback.tsx';
+import { RotateCcwIcon } from '../ui/icons.tsx';
 import { useFormMutation } from '../ui/use-form-mutation.ts';
 
 export function QuestionForm({ projectId }: { readonly projectId: string }) {
@@ -86,6 +87,76 @@ export function QuestionResolutionForm({
         <textarea id={`question-answer-${questionId}`} name="answer" rows={2} required maxLength={5000} />
         <FormError error={error} errorRef={errorRef} />
         <SubmitButton pending={pending} label="Guardar y resolver" />
+      </form>
+    </DisclosureSection>
+  );
+}
+
+export function ReopenQuestionButton({
+  projectId,
+  questionId,
+}: {
+  readonly projectId: string;
+  readonly questionId: string;
+}) {
+  const router = useRouter();
+  const { pending, error, errorRef, mutate } = useFormMutation();
+
+  async function reopen() {
+    await mutate({
+      url: `/api/projects/${projectId}/questions/${questionId}/resolution`,
+      method: 'DELETE',
+      fallbackError: 'No se pudo reabrir la pregunta.',
+      toastMessage: 'Pregunta reabierta.',
+      onSuccess: () => router.refresh(),
+    });
+  }
+
+  return (
+    <div className="inline-item-action">
+      <button type="button" className="secondary-button compact-button" onClick={reopen} disabled={pending}>
+        <RotateCcwIcon size={14} />
+        <span>{pending ? 'Reabriendo…' : 'Reabrir pregunta'}</span>
+      </button>
+      <FormError error={error} errorRef={errorRef} />
+    </div>
+  );
+}
+
+export function QuestionEditForm({
+  projectId,
+  question,
+}: {
+  readonly projectId: string;
+  readonly question: { id: string; prompt: string };
+}) {
+  const router = useRouter();
+  const detailsRef = useRef<HTMLDetailsElement>(null);
+  const { pending, error, errorRef, mutate } = useFormMutation();
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const prompt = new FormData(event.currentTarget).get('prompt');
+    await mutate({
+      url: `/api/projects/${projectId}/questions/${question.id}`,
+      method: 'PATCH',
+      body: { prompt },
+      fallbackError: 'No se pudo actualizar la pregunta.',
+      toastMessage: 'Pregunta actualizada.',
+      onSuccess: () => {
+        if (detailsRef.current) detailsRef.current.open = false;
+        router.refresh();
+      },
+    });
+  }
+
+  return (
+    <DisclosureSection className="item-edit-disclosure" summary="Editar pregunta" detailsRef={detailsRef}>
+      <form className="question-resolution-form" onSubmit={submit}>
+        <label htmlFor={`edit-question-${question.id}`}>Enunciado de la pregunta</label>
+        <textarea id={`edit-question-${question.id}`} name="prompt" rows={2} required maxLength={1000} defaultValue={question.prompt} />
+        <FormError error={error} errorRef={errorRef} />
+        <SubmitButton pending={pending} label="Guardar pregunta" />
       </form>
     </DisclosureSection>
   );
