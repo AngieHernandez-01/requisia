@@ -1,0 +1,192 @@
+.export-shell {
+  width: min(100%, 900px);
+  margin: 0 auto;
+  padding: 18px 16px 48px;
+}
+
+.export-navigation,
+.print-report-controls {
+  margin-bottom: 14px;
+}
+
+.export-navigation {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+}
+
+.print-report-controls p {
+  margin: 6px 0 0;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.export-report {
+  min-width: 0;
+  padding: clamp(20px, 5vw, 48px);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  overflow-wrap: anywhere;
+}
+
+.export-header {
+  padding-bottom: 22px;
+  border-bottom: 2px solid var(--line);
+}
+
+.export-kicker {
+  margin: 0 0 10px;
+  color: var(--accent);
+  font: 650 12px/1.4 var(--mono);
+  letter-spacing: .08em;
+}
+
+.export-header h1 {
+  margin: 0;
+  font-size: clamp(28px, 7vw, 42px);
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+
+.export-subtitle,
+.export-muted {
+  color: var(--muted);
+}
+
+.export-meta,
+.export-fields {
+  display: grid;
+  gap: 10px;
+  margin: 20px 0 0;
+}
+
+.export-meta > div,
+.export-fields > div {
+  min-width: 0;
+}
+
+.export-meta dt,
+.export-fields dt {
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.export-meta dd,
+.export-fields dd {
+  margin: 2px 0 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.export-section {
+  margin-top: 26px;
+  break-inside: avoid-page;
+}
+
+.export-section h2 {
+  margin: 0 0 12px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--line);
+  font-size: 21px;
+}
+
+.export-section h3 {
+  margin: 14px 0 4px;
+  font-size: 16px;
+}
+
+.export-section > p,
+.export-requirement p {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.export-requirement {
+  margin-top: 16px;
+  padding: 16px 0;
+  border-top: 1px solid var(--line);
+  break-inside: avoid-page;
+}
+
+.export-requirement-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+}
+
+.export-requirement-heading h3,
+.export-requirement-heading p {
+  margin: 0;
+}
+
+.export-requirement-heading h3 {
+  font: 700 15px/1.5 var(--mono);
+}
+
+.export-state {
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.export-state-incomplete,
+.export-missing {
+  color: var(--error);
+}
+
+.export-statement {
+  margin: 10px 0 12px;
+  font-size: 17px;
+  font-weight: 600;
+}
+
+.export-fields {
+  gap: 12px;
+  margin-top: 0;
+}
+
+.export-fields a,
+.export-reference-section a {
+  color: var(--accent);
+  overflow-wrap: anywhere;
+}
+
+.export-url,
+.export-rationale {
+  display: block;
+  margin-top: 3px;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
+.export-linked-questions {
+  margin: 0;
+  padding-inline-start: 20px;
+}
+
+.export-reference-section li {
+  margin: 8px 0;
+  break-inside: avoid;
+  overflow-wrap: anywhere;
+}
+
+.export-reference-section > ol > li > p {
+  margin: 3px 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.export-footer {
+  margin-top: 28px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 13px;
+}
+
+@media (max-width: 420px) {
+  .export-shell { padding-inline: 10px; }
+  .export-report { padding: 18px 14px; }
+}

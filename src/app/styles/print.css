@@ -1,0 +1,74 @@
+@page {
+  size: A4;
+  margin: 18mm 17mm;
+}
+
+@media print {
+  :root {
+    color-scheme: light;
+    --ink: #16202b;
+    --muted: #465564;
+    --line: #cbd3da;
+    --accent: #174f67;
+    --error: #8b2f24;
+  }
+
+  html,
+  body,
+  body:has(.export-report) {
+    min-width: 0;
+    background: #fff !important;
+    color: #16202b !important;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+
+  body:has(.export-report) > .topbar,
+  body:has(.export-report) .export-navigation,
+  body:has(.export-report) .print-report-controls {
+    display: none !important;
+  }
+
+  .export-shell {
+    width: 100%;
+    max-width: none;
+    margin: 0;
+    padding: 0;
+  }
+
+  .export-report {
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: #fff;
+    color: #16202b;
+    font-size: 11pt;
+    line-height: 1.45;
+  }
+
+  .export-report h1 { font-size: 25pt; }
+  .export-section h2 { font-size: 15pt; }
+  .export-statement { font-size: 12pt; }
+  .export-section,
+  .export-requirement { break-inside: auto; }
+
+  .export-section h2,
+  .export-requirement-heading,
+  .export-meta dt,
+  .export-fields dt { break-after: avoid-page; }
+
+  .export-requirement-heading { break-inside: avoid-page; }
+
+  .export-meta,
+  .export-fields { display: block; }
+
+  .export-meta > div + div,
+  .export-fields > div + div { margin-top: 8px; }
+
+  .export-report p,
+  .export-report dd { orphans: 3; widows: 3; }
+  .export-reference-section li { break-inside: avoid; }
+  .export-fields a,
+  .export-reference-section a { color: #174f67; text-decoration: underline; }
+  .export-footer { color: #465564; }
+}
