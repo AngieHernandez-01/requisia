@@ -6,17 +6,33 @@ import { DisclosureSection } from '../ui/disclosure-section.tsx';
 import { FormError, SubmitButton } from '../ui/form-feedback.tsx';
 import { useFormMutation } from '../ui/use-form-mutation.ts';
 
+const BDD_TEMPLATE = 'Dado [contexto inicial],\ncuando [acción del usuario],\nentonces [resultado verificable].';
+
 export function RequirementForm({
   projectId,
   sources,
   requirement,
+  onSaved,
 }: {
   readonly projectId: string;
   readonly sources: readonly { id: string; title: string }[];
-  readonly requirement?: { id: number; statement: string; sourceId: string | null; acceptanceCriterion: string | null };
+  readonly requirement?: { id: number; statement: string; kind?: string; sourceId: string | null; acceptanceCriterion: string | null };
+  readonly onSaved?: () => void;
 }) {
   const router = useRouter();
+  const criterionRef = useRef<HTMLTextAreaElement>(null);
   const { pending, error, errorRef, mutate } = useFormMutation();
+
+  function insertBddTemplate() {
+    const field = criterionRef.current;
+    if (!field) return;
+    if (!field.value.trim()) {
+      field.value = BDD_TEMPLATE;
+    } else if (!field.value.includes('Dado ')) {
+      field.value = `${field.value.trimEnd()}\n\n${BDD_TEMPLATE}`;
+    }
+    field.focus();
+  }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -29,11 +45,13 @@ export function RequirementForm({
       method: requirement ? 'PATCH' : 'POST',
       body: {
         statement: data.get('statement'),
+        kind: data.get('kind') || 'functional',
         sourceId: sourceId || null,
         acceptanceCriterion: data.get('acceptanceCriterion'),
         meaningChanged: data.get('meaningChanged') === 'on',
       },
       fallbackError: 'No se pudo guardar el requisito.',
+      toastMessage: requirement ? 'Requisito actualizado.' : 'Borrador de requisito guardado.',
       onSuccess: () => {
         if (!requirement) {
           form.reset();
@@ -43,6 +61,7 @@ export function RequirementForm({
           const parentDetails = form.closest('details');
           if (parentDetails) parentDetails.open = false;
         }
+        onSaved?.();
         router.refresh();
       },
     });
@@ -61,6 +80,11 @@ export function RequirementForm({
         defaultValue={requirement?.statement ?? ''}
         placeholder="Describe lo que el sistema debe hacer"
       />
+      <label htmlFor={`${prefix}-kind`}>Tipo de requisito</label>
+      <select id={`${prefix}-kind`} name="kind" defaultValue={requirement?.kind ?? 'functional'}>
+        <option value="functional">Funcional (FR) · comportamiento del sistema</option>
+        <option value="non_functional">No funcional (NFR) · rendimiento, seguridad, usabilidad</option>
+      </select>
       <label htmlFor={`${prefix}-source`}>Fuente de este proyecto <span>Opcional</span></label>
       <select id={`${prefix}-source`} name="sourceId" defaultValue={requirement?.sourceId ?? ''}>
         <option value="">Sin fuente</option>
@@ -68,8 +92,14 @@ export function RequirementForm({
           <option key={source.id} value={source.id}>{source.title}</option>
         ))}
       </select>
-      <label htmlFor={`${prefix}-criterion`}>Criterio de aceptación <span>Opcional</span></label>
+      <div className="field-label-row">
+        <label htmlFor={`${prefix}-criterion`}>Criterio de aceptación <span>Opcional</span></label>
+        <button type="button" className="ghost-action" onClick={insertBddTemplate}>
+          Insertar plantilla Dado / Cuando / Entonces
+        </button>
+      </div>
       <textarea
+        ref={criterionRef}
         id={`${prefix}-criterion`}
         name="acceptanceCriterion"
         rows={3}

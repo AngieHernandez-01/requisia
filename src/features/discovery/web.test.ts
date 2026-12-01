@@ -71,26 +71,29 @@ test('rejects unsafe or unsupported project source links', () => {
 
 test('validates requirement drafts and explicitly identifies missing source and criterion', () => {
   assert.deepEqual(parseRequirementInput({ statement: '  El sistema conserva los cambios.  ' }), {
-    statement: 'El sistema conserva los cambios.', meaningChanged: false,
+    statement: 'El sistema conserva los cambios.', kind: 'functional', meaningChanged: false,
   });
   assert.deepEqual(parseRequirementInput({
     statement: ' Mostrar evidencia ',
+    kind: 'non_functional',
     sourceId: 'f47ac10b-58cc-4372-a567-0e02b2c3d479',
     acceptanceCriterion: ' Dado un cambio, cuando se guarda, entonces persiste. ',
   }), {
     statement: 'Mostrar evidencia',
+    kind: 'non_functional',
     sourceId: 'f47ac10b-58cc-4372-a567-0e02b2c3d479',
     acceptanceCriterion: 'Dado un cambio, cuando se guarda, entonces persiste.',
     meaningChanged: false,
   });
   assert.deepEqual(parseRequirementInput({ statement: 'Requirement', acceptanceCriterion: 'Criterion' }), {
-    statement: 'Requirement', acceptanceCriterion: 'Criterion', meaningChanged: false,
+    statement: 'Requirement', kind: 'functional', acceptanceCriterion: 'Criterion', meaningChanged: false,
   });
   assert.deepEqual(parseRequirementInput({ statement: 'Requirement', sourceId: 'f47ac10b-58cc-4372-a567-0e02b2c3d479' }), {
-    statement: 'Requirement', sourceId: 'f47ac10b-58cc-4372-a567-0e02b2c3d479', meaningChanged: false,
+    statement: 'Requirement', kind: 'functional', sourceId: 'f47ac10b-58cc-4372-a567-0e02b2c3d479', meaningChanged: false,
   });
   assert.throws(() => parseRequirementInput({ statement: ' ' }), /requisito/i);
   assert.throws(() => parseRequirementInput({ statement: 'x'.repeat(5001) }), /requisito/i);
+  assert.throws(() => parseRequirementInput({ statement: 'Valid', kind: 'invalid' }), /tipo de requisito/i);
   assert.throws(() => parseRequirementInput({ statement: 'Valid', sourceId: 'not-a-uuid' }), /fuente/i);
   assert.throws(() => parseRequirementInput({ statement: 'Valid', acceptanceCriterion: {} }), /criterio/i);
 });

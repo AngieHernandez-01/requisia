@@ -50,6 +50,7 @@ export const projectRequirements = pgTable('project_requirements', {
   id: integer('id').generatedAlwaysAsIdentity().primaryKey(),
   projectId: uuid('project_id').notNull().references(() => projects.id, { onDelete: 'cascade' }),
   statement: text('statement').notNull(),
+  kind: text('kind').default('functional').notNull(),
   sourceId: uuid('source_id'),
   acceptanceCriterion: text('acceptance_criterion'),
   criterionReviewState: text('criterion_review_state').default('not_requested').notNull(),
@@ -68,6 +69,7 @@ export const projectRequirements = pgTable('project_requirements', {
       AND ${table.priority} IN ('must', 'should', 'could', 'wont')
       AND ${table.priorityRationale} ~ '[^[:space:]]')
   )`),
+  check('project_requirements_kind_valid', sql`${table.kind} IN ('functional', 'non_functional')`),
   check('project_requirements_criterion_review_state_valid', sql`${table.criterionReviewState} IN ('not_requested', 'pending', 'reviewed')`),
   check('project_requirements_criterion_review_revision_nonnegative', sql`${table.criterionReviewRevision} >= 0`),
   check('project_requirements_criterion_review_requires_criterion', sql`(

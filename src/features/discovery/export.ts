@@ -1,7 +1,15 @@
-import type { CriterionReviewState, RequirementPriorityCategory } from './web.ts';
+import type { CriterionReviewState, RequirementKind, RequirementPriorityCategory } from './web.ts';
 
 export function displayRequirementId(id: number): string {
   return `REQ-${String(id).padStart(3, '0')}`;
+}
+
+export function requirementKindLabel(kind: RequirementKind): string {
+  return kind === 'non_functional' ? 'No funcional (NFR)' : 'Funcional (FR)';
+}
+
+export function requirementKindShortLabel(kind: RequirementKind): string {
+  return kind === 'non_functional' ? 'NFR' : 'FR';
 }
 
 export function requirementCompletenessLabel(input: { hasSource: boolean; hasCriterion: boolean }): string {

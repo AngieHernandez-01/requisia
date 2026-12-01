@@ -1,0 +1,2 @@
+ALTER TABLE "project_requirements" ADD COLUMN "kind" text DEFAULT 'functional' NOT NULL;--> statement-breakpoint
+ALTER TABLE "project_requirements" ADD CONSTRAINT "project_requirements_kind_valid" CHECK ("project_requirements"."kind" IN ('functional', 'non_functional'));

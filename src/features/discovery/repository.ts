@@ -167,6 +167,7 @@ export async function listProjectRequirements(projectId: string) {
   const requirements = await db.select({
     id: projectRequirements.id,
     statement: projectRequirements.statement,
+    kind: projectRequirements.kind,
     sourceId: projectRequirements.sourceId,
     sourceTitle: projectSources.title,
     acceptanceCriterion: projectRequirements.acceptanceCriterion,
@@ -207,6 +208,7 @@ export async function readProjectExportReport(projectId: string) {
       tx.select({
         id: projectRequirements.id,
         statement: projectRequirements.statement,
+        kind: projectRequirements.kind,
         sourceId: projectRequirements.sourceId,
         sourceTitle: projectSources.title,
         sourceUrl: projectSources.url,
@@ -303,11 +305,13 @@ export async function saveProjectRequirement(projectId: string, input: Requireme
     const [requirement] = await tx.insert(projectRequirements).values({
       projectId,
       statement: input.statement,
+      kind: input.kind,
       sourceId: input.sourceId ?? null,
       acceptanceCriterion: input.acceptanceCriterion ?? null,
     }).returning({
       id: projectRequirements.id,
       statement: projectRequirements.statement,
+      kind: projectRequirements.kind,
       sourceId: projectRequirements.sourceId,
       acceptanceCriterion: projectRequirements.acceptanceCriterion,
     });
@@ -319,7 +323,7 @@ export async function updateProjectRequirement(
   projectId: string,
   requirementId: number,
   input: RequirementInput,
-  fields: { readonly sourceId: boolean; readonly acceptanceCriterion: boolean },
+  fields: { readonly kind?: boolean; readonly sourceId: boolean; readonly acceptanceCriterion: boolean },
 ) {
   const db = getDatabase();
   return db.transaction(async (tx) => {
@@ -344,12 +348,14 @@ export async function updateProjectRequirement(
       updatedAt: new Date(),
       criterionReviewState: review.state,
       criterionReviewRevision: review.revision,
+      ...(fields.kind ? { kind: input.kind } : {}),
       ...(fields.sourceId ? { sourceId: input.sourceId ?? null } : {}),
       ...(fields.acceptanceCriterion ? { acceptanceCriterion: input.acceptanceCriterion ?? null } : {}),
     }).where(and(eq(projectRequirements.projectId, projectId), eq(projectRequirements.id, requirementId)))
       .returning({
         id: projectRequirements.id,
         statement: projectRequirements.statement,
+        kind: projectRequirements.kind,
         sourceId: projectRequirements.sourceId,
         acceptanceCriterion: projectRequirements.acceptanceCriterion,
       });
@@ -463,12 +469,24 @@ export async function seedExampleProject() {
       {
         projectId,
         statement: 'Un estudiante puede reprogramar una reserva existente antes de la hora de retiro.',
+        kind: 'functional',
         sourceId: null,
         acceptanceCriterion: null,
         criterionReviewState: 'not_requested',
         criterionReviewRevision: 0,
         priority: null,
         priorityRationale: null,
+      },
+      {
+        projectId,
+        statement: 'La consulta de disponibilidad de equipos debe responder en menos de 2 segundos para 50 estudiantes simultáneos.',
+        kind: 'non_functional',
+        sourceId: policySource!.id,
+        acceptanceCriterion: 'Dado un pico de 50 consultas simultáneas de disponibilidad, cuando un estudiante filtra por fecha, entonces el calendario responde en menos de 2 segundos.',
+        criterionReviewState: 'not_requested',
+        criterionReviewRevision: 0,
+        priority: 'could',
+        priorityRationale: 'Mejora la experiencia en semanas de entregas finales sin bloquear el flujo mínimo.',
       },
     ]).returning({ id: projectRequirements.id });
 

@@ -20,8 +20,11 @@ export interface ProjectNoteInput {
   readonly questionId?: string;
 }
 
+export type RequirementKind = 'functional' | 'non_functional';
+
 export interface RequirementInput {
   readonly statement: string;
+  readonly kind: RequirementKind;
   readonly sourceId?: string;
   readonly acceptanceCriterion?: string;
   readonly meaningChanged: boolean;
@@ -76,10 +79,15 @@ export function parseRequirementInput(value: unknown): RequirementInput {
     throw new Error('El criterio de aceptación debe tener hasta 5000 caracteres');
   }
   const acceptanceCriterion = typeof criterion === 'string' && criterion.trim() ? criterion.trim() : undefined;
+  const rawKind = input.kind === undefined || input.kind === null || input.kind === '' ? 'functional' : input.kind;
+  if (rawKind !== 'functional' && rawKind !== 'non_functional') {
+    throw new Error('El tipo de requisito debe ser funcional o no funcional');
+  }
   const meaningChanged = input.meaningChanged === undefined ? false : input.meaningChanged;
   if (typeof meaningChanged !== 'boolean') throw new Error('La declaración de cambio de significado no es válida');
   return {
     statement: input.statement.trim(),
+    kind: rawKind,
     ...(sourceId ? { sourceId } : {}),
     ...(acceptanceCriterion ? { acceptanceCriterion } : {}),
     meaningChanged,

@@ -57,6 +57,13 @@
       "when": 1796144945885,
       "tag": "0007_question_resolution",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1796167302857,
+      "tag": "0008_requirement_kind",
+      "breakpoints": true
     }
   ]
 }

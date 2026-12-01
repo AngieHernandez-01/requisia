@@ -1,9 +1,9 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { PrintReportButton } from '../../../../../components/print-report-button.tsx';
-import { displayRequirementId, priorityLabel, questionAnchorId, requirementCompletenessLabel, reviewStateLabel } from '../../../../../features/discovery/export.ts';
+import { displayRequirementId, priorityLabel, questionAnchorId, requirementCompletenessLabel, requirementKindLabel, reviewStateLabel } from '../../../../../features/discovery/export.ts';
 import { readProjectExportReport } from '../../../../../features/discovery/repository.ts';
-import { projectIdFromRoute, type CriterionReviewState, type RequirementPriorityCategory } from '../../../../../features/discovery/web.ts';
+import { projectIdFromRoute, type CriterionReviewState, type RequirementKind, type RequirementPriorityCategory } from '../../../../../features/discovery/web.ts';
 
 export const dynamic = 'force-dynamic';
 
@@ -58,6 +58,7 @@ export default async function RequirementsExportPage({ params }: { params: Promi
                 </header>
                 <p className="export-statement">{requirement.statement}</p>
                 <dl className="export-fields">
+                  <div><dt>Tipo</dt><dd>{requirementKindLabel((requirement.kind ?? 'functional') as RequirementKind)}</dd></div>
                   <div><dt>Fuente</dt><dd>{source ? <><a href={source.url}>{source.title}</a><span className="export-url">{source.url}</span></> : <span className="export-missing">Falta una fuente de este proyecto</span>}</dd></div>
                   <div><dt>Criterio de aceptación</dt><dd>{requirement.acceptanceCriterion || <span className="export-missing">Falta definir el criterio</span>}</dd></div>
                   <div><dt>Estado de revisión del criterio</dt><dd>{reviewStateLabel(requirement.criterionReviewState as CriterionReviewState)}{requirement.criterionReviewState === 'pending' && ` · revisión ${requirement.criterionReviewRevision}`}</dd></div>
