@@ -1,0 +1,307 @@
+'use client';
+
+import Link from 'next/link';
+import { useState } from 'react';
+import {
+  displayRequirementId,
+  priorityLabel,
+  requirementCompletenessLabel,
+  requirementKindLabel,
+  requirementKindShortLabel,
+  reviewStateLabel,
+} from '../../features/discovery/export.ts';
+import {
+  matchesRequirementFilters,
+  type RequirementKindFilter,
+  type RequirementPriorityFilter,
+  type RequirementStatusFilter,
+} from '../../features/discovery/requirement-filters.ts';
+import type { CriterionReviewState, RequirementKind, RequirementPriorityCategory } from '../../features/discovery/web.ts';
+import { LayoutGridIcon, TableIcon } from '../ui/icons.tsx';
+import {
+  CriterionReviewForm,
+  RequirementForm,
+  RequirementPriorityForm,
+  RequirementQuestionLinksForm,
+} from './requirement-forms.tsx';
+
+export interface WorkspaceRequirement {
+  readonly id: number;
+  readonly statement: string;
+  readonly kind: string;
+  readonly sourceId: string | null;
+  readonly sourceTitle: string | null;
+  readonly acceptanceCriterion: string | null;
+  readonly criterionReviewState: string;
+  readonly criterionReviewRevision: number;
+  readonly priority: string | null;
+  readonly priorityRationale: string | null;
+  readonly questionLinks: readonly { id: string; prompt: string; status: 'open' | 'resolved' }[];
+}
+
+export function RequirementsWorkspace({
+  projectId,
+  requirements,
+  sources,
+  questions,
+}: {
+  readonly projectId: string;
+  readonly requirements: readonly WorkspaceRequirement[];
+  readonly sources: readonly { id: string; title: string }[];
+  readonly questions: readonly { id: string; prompt: string; status: 'open' | 'resolved' }[];
+}) {
+  const [view, setView] = useState<'cards' | 'matrix'>('cards');
+  const [statusFilter, setStatusFilter] = useState<RequirementStatusFilter>('all');
+  const [priorityFilter, setPriorityFilter] = useState<RequirementPriorityFilter>('all');
+  const [kindFilter, setKindFilter] = useState<RequirementKindFilter>('all');
+
+  const filtered = requirements.filter((requirement) =>
+    matchesRequirementFilters(requirement, {
+      status: statusFilter,
+      priority: priorityFilter,
+      kind: kindFilter,
+    }),
+  );
+
+  const hasActiveFilters = statusFilter !== 'all' || priorityFilter !== 'all' || kindFilter !== 'all';
+
+  function resetFilters() {
+    setStatusFilter('all');
+    setPriorityFilter('all');
+    setKindFilter('all');
+  }
+
+  return (
+    <section className="panel requirements-panel" aria-labelledby="requirements-heading">
+      <div className="section-heading">
+        <h2 id="requirements-heading">Requisitos del proyecto</h2>
+        <span className="count-pill">
+          {hasActiveFilters ? `${filtered.length} de ${requirements.length}` : `${requirements.length} ${requirements.length === 1 ? 'requisito' : 'requisitos'}`}
+        </span>
+      </div>
+
+      {requirements.length > 0 && (
+        <div className="requirements-toolbar">
+          <div className="filter-controls" role="group" aria-label="Filtrar requisitos">
+            <select
+              aria-label="Filtrar por estado"
+              value={statusFilter}
+              onChange={(event) => setStatusFilter(event.target.value as RequirementStatusFilter)}
+            >
+              <option value="all">Estado: todos</option>
+              <option value="incomplete">Solo incompletos</option>
+              <option value="complete">Campos completos</option>
+              <option value="pending_review">Revisión pendiente</option>
+            </select>
+
+            <select
+              aria-label="Filtrar por prioridad MoSCoW"
+              value={priorityFilter}
+              onChange={(event) => setPriorityFilter(event.target.value as RequirementPriorityFilter)}
+            >
+              <option value="all">Prioridad: todas</option>
+              <option value="must">Must</option>
+              <option value="should">Should</option>
+              <option value="could">Could</option>
+              <option value="wont">Won&apos;t</option>
+              <option value="none">Sin priorizar</option>
+            </select>
+
+            <select
+              aria-label="Filtrar por tipo"
+              value={kindFilter}
+              onChange={(event) => setKindFilter(event.target.value as RequirementKindFilter)}
+            >
+              <option value="all">Tipo: FR y NFR</option>
+              <option value="functional">Funcionales (FR)</option>
+              <option value="non_functional">No funcionales (NFR)</option>
+            </select>
+
+            {hasActiveFilters && (
+              <button type="button" className="secondary-button compact-button" onClick={resetFilters}>
+                Limpiar filtros
+              </button>
+            )}
+          </div>
+
+          <div className="view-toggle" role="group" aria-label="Cambiar vista de requisitos">
+            <button
+              type="button"
+              className={`view-toggle-btn${view === 'cards' ? ' is-active' : ''}`}
+              aria-pressed={view === 'cards'}
+              onClick={() => setView('cards')}
+            >
+              <LayoutGridIcon size={15} />
+              <span>Tarjetas</span>
+            </button>
+            <button
+              type="button"
+              className={`view-toggle-btn${view === 'matrix' ? ' is-active' : ''}`}
+              aria-pressed={view === 'matrix'}
+              onClick={() => setView('matrix')}
+            >
+              <TableIcon size={15} />
+              <span>Matriz RTM</span>
+            </button>
+          </div>
+        </div>
+      )}
+
+      {requirements.length === 0 ? (
+        <p className="empty-requirements">
+          Aún no hay requisitos. Empieza con un enunciado; puedes añadir la evidencia y el criterio después.
+        </p>
+      ) : filtered.length === 0 ? (
+        <div className="empty-state">
+          <h2>Ningún requisito coincide con estos filtros</h2>
+          <p>Ajusta o limpia los filtros para volver a ver todos los requisitos guardados.</p>
+        </div>
+      ) : view === 'matrix' ? (
+        <div className="rtm-table-wrap">
+          <table className="rtm-table">
+            <thead>
+              <tr>
+                <th scope="col">ID</th>
+                <th scope="col">Tipo</th>
+                <th scope="col">Requisito</th>
+                <th scope="col">Fuente</th>
+                <th scope="col">Preguntas</th>
+                <th scope="col">Prioridad</th>
+                <th scope="col">Revisión de criterio</th>
+                <th scope="col">Estado</th>
+              </tr>
+            </thead>
+            <tbody>
+              {filtered.map((requirement) => {
+                const isIncomplete = !requirement.sourceId || !requirement.acceptanceCriterion;
+                const kind = (requirement.kind || 'functional') as RequirementKind;
+                const priority = requirement.priority
+                  ? { category: requirement.priority as RequirementPriorityCategory, rationale: requirement.priorityRationale ?? '' }
+                  : undefined;
+                return (
+                  <tr key={requirement.id}>
+                    <td><strong className="req-id-badge">{displayRequirementId(requirement.id)}</strong></td>
+                    <td>
+                      <span className={`kind-badge kind-${kind}`} title={requirementKindLabel(kind)}>
+                        {requirementKindShortLabel(kind)}
+                      </span>
+                    </td>
+                    <td className="rtm-statement-cell">{requirement.statement}</td>
+                    <td>
+                      {requirement.sourceId && requirement.sourceTitle
+                        ? <Link href={`/projects/${projectId}#source-${requirement.sourceId}`}>{requirement.sourceTitle}</Link>
+                        : <span className="rtm-missing">Falta fuente</span>}
+                    </td>
+                    <td>
+                      {requirement.questionLinks.length > 0 ? (
+                        <ul className="rtm-question-list">
+                          {requirement.questionLinks.map((question) => (
+                            <li key={question.id}>
+                              <Link href={`/projects/${projectId}#question-${question.id}`}>
+                                {question.prompt} ({question.status === 'open' ? 'abierta' : 'resuelta'})
+                              </Link>
+                            </li>
+                          ))}
+                        </ul>
+                      ) : <span className="muted">—</span>}
+                    </td>
+                    <td>
+                      <span className="requirement-priority" data-priority={requirement.priority ?? 'none'}>
+                        <span className="priority-badge">{priorityLabel(priority)}</span>
+                      </span>
+                    </td>
+                    <td>
+                      {requirement.acceptanceCriterion ? (
+                        <span className={`criterion-review-status ${requirement.criterionReviewState === 'pending' ? 'pending' : requirement.criterionReviewState === 'reviewed' ? 'reviewed' : ''}`}>
+                          {reviewStateLabel(requirement.criterionReviewState as CriterionReviewState)}
+                        </span>
+                      ) : <span className="rtm-missing">Falta criterio</span>}
+                    </td>
+                    <td>
+                      <span className={isIncomplete ? 'requirement-status incomplete' : 'requirement-status'}>
+                        {isIncomplete ? 'Incompleto' : 'Completo'}
+                      </span>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      ) : (
+        <ul className="requirement-list">
+          {filtered.map((requirement) => {
+            const isIncomplete = !requirement.sourceId || !requirement.acceptanceCriterion;
+            const kind = (requirement.kind || 'functional') as RequirementKind;
+            const priority = requirement.priority
+              ? { category: requirement.priority as RequirementPriorityCategory, rationale: requirement.priorityRationale ?? '' }
+              : undefined;
+            return (
+              <li key={requirement.id} className="requirement-item" id={`requirement-${requirement.id}`}>
+                <div className="requirement-heading">
+                  <div className="requirement-heading-badges">
+                    <strong className="req-id-badge">{displayRequirementId(requirement.id)}</strong>
+                    <span className={`kind-badge kind-${kind}`}>{requirementKindLabel(kind)}</span>
+                  </div>
+                  <span className={isIncomplete ? 'requirement-status incomplete' : 'requirement-status'}>
+                    {requirementCompletenessLabel({
+                      hasSource: Boolean(requirement.sourceId),
+                      hasCriterion: Boolean(requirement.acceptanceCriterion),
+                    })}
+                  </span>
+                </div>
+                <p className="requirement-statement">{requirement.statement}</p>
+                <p className="requirement-priority" data-priority={requirement.priority ?? 'none'}>
+                  <strong>Prioridad:</strong>{' '}
+                  <span className="priority-badge">{priorityLabel(priority)}</span>
+                </p>
+                {requirement.priorityRationale && (
+                  <p className="priority-rationale"><strong>Justificación:</strong> {requirement.priorityRationale}</p>
+                )}
+                <dl className="requirement-evidence">
+                  <div>
+                    <dt>Fuente</dt>
+                    <dd>{requirement.sourceId && requirement.sourceTitle
+                      ? <Link href={`/projects/${projectId}#source-${requirement.sourceId}`}>{requirement.sourceTitle}</Link>
+                      : <span className="muted">Falta una fuente de este proyecto</span>}</dd>
+                  </div>
+                  <div>
+                    <dt>Criterio de aceptación</dt>
+                    <dd>
+                      {requirement.acceptanceCriterion || <span className="muted">Falta definir el criterio</span>}
+                      {requirement.questionLinks.length > 0 && (
+                        <ul className="requirement-question-links" aria-label="Preguntas vinculadas">
+                          {requirement.questionLinks.map((question) => (
+                            <li key={question.id}>
+                              <Link href={`/projects/${projectId}#question-${question.id}`}>
+                                {question.prompt} · {question.status === 'open' ? 'abierta' : 'resuelta'}
+                              </Link>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </dd>
+                  </div>
+                </dl>
+                <CriterionReviewForm projectId={projectId} requirement={{
+                  id: requirement.id,
+                  revision: requirement.criterionReviewRevision,
+                  acceptanceCriterion: requirement.acceptanceCriterion,
+                  state: requirement.criterionReviewState as CriterionReviewState,
+                }} />
+                <div className="requirement-actions-grid">
+                  <RequirementQuestionLinksForm projectId={projectId} requirement={requirement} questions={questions} />
+                  <details className="requirement-edit">
+                    <summary>Editar {displayRequirementId(requirement.id)}</summary>
+                    <RequirementForm projectId={projectId} sources={sources} requirement={requirement} />
+                  </details>
+                  <RequirementPriorityForm projectId={projectId} requirement={requirement} />
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </section>
+  );
+}
