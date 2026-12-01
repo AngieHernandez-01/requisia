@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { CompassIcon, FileTextIcon, ListChecksIcon } from './icons.tsx';
 
 export type ProjectTabKey = 'discovery' | 'requirements' | 'export';
 
@@ -16,21 +17,24 @@ export function ProjectTabs({
         className={`project-tab${active === 'discovery' ? ' is-active' : ''}`}
         aria-current={active === 'discovery' ? 'page' : undefined}
       >
-        Levantamiento
+        <CompassIcon size={15} />
+        <span>Levantamiento</span>
       </Link>
       <Link
         href={`/projects/${projectId}/requirements`}
         className={`project-tab${active === 'requirements' ? ' is-active' : ''}`}
         aria-current={active === 'requirements' ? 'page' : undefined}
       >
-        Ver requisitos del proyecto
+        <ListChecksIcon size={15} />
+        <span>Ver requisitos del proyecto</span>
       </Link>
       <Link
         href={`/projects/${projectId}/requirements/export`}
         className={`project-tab${active === 'export' ? ' is-active' : ''}`}
         aria-current={active === 'export' ? 'page' : undefined}
       >
-        Exportar PDF
+        <FileTextIcon size={15} />
+        <span>Exportar PDF</span>
       </Link>
     </nav>
   );

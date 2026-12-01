@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { CriterionReviewForm, RequirementForm, RequirementPriorityForm, RequirementQuestionLinksForm } from '../../../../components/requirements/requirement-forms.tsx';
 import { ProjectTabs } from '../../../../components/ui/project-tabs.tsx';
+import { ProgressBar } from '../../../../components/ui/progress-bar.tsx';
 import { displayRequirementId, priorityLabel, requirementCompletenessLabel } from '../../../../features/discovery/export.ts';
 import { listProjectQuestions, listProjectRequirements, listProjectSources, readProject } from '../../../../features/discovery/repository.ts';
 import { projectIdFromRoute, type CriterionReviewState, type RequirementPriorityCategory } from '../../../../features/discovery/web.ts';
@@ -52,6 +53,14 @@ export default async function RequirementsPage({ params }: { params: Promise<{ i
             <dd className={pendingReviewCount > 0 ? 'kpi-error' : ''}>{pendingReviewCount}</dd>
           </div>
         </dl>
+        {requirements.length > 0 && (
+          <ProgressBar
+            label="Madurez de requisitos (con fuente, criterio y prioridad)"
+            value={requirements.filter((req) => Boolean(req.sourceId && req.acceptanceCriterion && req.priority)).length}
+            total={requirements.length}
+            detail={`${requirements.filter((req) => Boolean(req.sourceId && req.acceptanceCriterion && req.priority)).length} de ${requirements.length} listos`}
+          />
+        )}
       </section>
 
       <section className="panel requirements-panel" aria-labelledby="requirements-heading">

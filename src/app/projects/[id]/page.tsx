@@ -4,6 +4,7 @@ import { ProjectNoteForm, ProjectSourceForm } from '../../../components/evidence
 import { ProjectContextForm } from '../../../components/projects/project-forms.tsx';
 import { QuestionForm, QuestionResolutionForm } from '../../../components/questions/question-forms.tsx';
 import { ProjectTabs } from '../../../components/ui/project-tabs.tsx';
+import { ProgressBar } from '../../../components/ui/progress-bar.tsx';
 import { listProjectNotes, listProjectSources, readProject } from '../../../features/discovery/repository.ts';
 import { projectIdFromRoute } from '../../../features/discovery/web.ts';
 
@@ -52,6 +53,14 @@ export default async function ProjectPage({ params }: { params: Promise<{ id?: s
             <dd>{notes.length}</dd>
           </div>
         </dl>
+        {project.questions.length > 0 && (
+          <ProgressBar
+            label="Resolución de preguntas"
+            value={resolvedQuestions.length}
+            total={project.questions.length}
+            detail={`${resolvedQuestions.length} de ${project.questions.length} resueltas`}
+          />
+        )}
       </section>
       <div className="detail-grid">
         <section className="panel questions-panel" aria-labelledby="questions-heading">

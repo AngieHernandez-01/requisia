@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { ThemeToggle } from '../components/ui/theme-toggle.tsx';
+import { ToastViewport } from '../components/ui/toast.tsx';
 import './styles.css';
 
 export const metadata: Metadata = {
@@ -41,6 +42,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
           </div>
         </header>
         {children}
+        <ToastViewport />
       </body>
     </html>
   );

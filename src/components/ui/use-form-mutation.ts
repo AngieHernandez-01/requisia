@@ -1,13 +1,15 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { showToast } from './toast.tsx';
 
 export interface MutationRequestOptions<TResult> {
   readonly url: string;
   readonly method: 'POST' | 'PATCH' | 'PUT' | 'DELETE';
-  readonly body: unknown;
+  readonly body?: unknown;
   readonly fallbackError: string;
   readonly successMessage?: string;
+  readonly toastMessage?: string;
   readonly keepPendingOnSuccess?: boolean;
   readonly onSuccess?: (result: TResult | undefined) => void;
 }
@@ -31,10 +33,10 @@ export function useFormMutation() {
     let succeeded = false;
 
     try {
+      const hasBody = options.body !== undefined;
       const response = await fetch(options.url, {
         method: options.method,
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify(options.body),
+        ...(hasBody ? { headers: { 'content-type': 'application/json' }, body: JSON.stringify(options.body) } : {}),
       });
 
       let result: (TResult & { error?: string }) | undefined;
@@ -52,6 +54,7 @@ export function useFormMutation() {
 
       succeeded = true;
       if (options.successMessage) setSuccess(options.successMessage);
+      if (options.toastMessage) showToast(options.toastMessage, 'success');
       options.onSuccess?.(result);
       return true;
     } catch {
