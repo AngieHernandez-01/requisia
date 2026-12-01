@@ -28,15 +28,10 @@
   min-height: 44px;
 }
 
-.brand-mark {
-  display: grid;
-  place-items: center;
-  width: 28px;
-  height: 28px;
+.brand-logo {
+  flex: 0 0 auto;
+  display: block;
   border-radius: 8px;
-  background: var(--accent);
-  color: var(--accent-ink);
-  font: 700 14px/1 var(--sans);
   box-shadow: var(--shadow-xs);
 }
 

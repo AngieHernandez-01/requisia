@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { BrandLogo } from '../components/ui/brand-logo.tsx';
 import { ThemeToggle } from '../components/ui/theme-toggle.tsx';
 import { ToastViewport } from '../components/ui/toast.tsx';
 import './styles.css';
@@ -33,7 +34,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
       <body>
         <header className="topbar">
           <Link href="/" className="brand" aria-label="Requisia, inicio">
-            <span className="brand-mark" aria-hidden="true">R</span>
+            <BrandLogo size={30} />
             <span>Requisia</span>
           </Link>
           <div className="topbar-actions">
