@@ -2,21 +2,28 @@ import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { Pool } from 'pg';
 import * as schema from './schema.ts';
 
-let pool: Pool | undefined;
-let database: NodePgDatabase<typeof schema> | undefined;
+interface DatabaseState {
+  pool?: Pool;
+  database?: NodePgDatabase<typeof schema>;
+}
+
+const globalForDb = globalThis as typeof globalThis & { __requisiaDb?: DatabaseState };
+const state: DatabaseState = process.env.NODE_ENV === 'production'
+  ? {}
+  : (globalForDb.__requisiaDb ??= {});
 
 export function getDatabase(): NodePgDatabase<typeof schema> {
   const connectionString = process.env.DATABASE_URL;
   if (!connectionString) throw new Error('DATABASE_URL is required');
-  if (!database) {
-    pool = new Pool({ connectionString, max: 5, idleTimeoutMillis: 10_000 });
-    database = drizzle(pool, { schema });
+  if (!state.database) {
+    state.pool = new Pool({ connectionString, max: 5, idleTimeoutMillis: 10_000 });
+    state.database = drizzle(state.pool, { schema });
   }
-  return database;
+  return state.database;
 }
 
 export async function closeDatabase(): Promise<void> {
-  if (pool) await pool.end();
-  pool = undefined;
-  database = undefined;
+  if (state.pool) await state.pool.end();
+  state.pool = undefined;
+  state.database = undefined;
 }
