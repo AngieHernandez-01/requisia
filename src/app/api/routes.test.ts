@@ -9,6 +9,7 @@ import { PATCH as patchNote, DELETE as deleteNoteRoute } from './projects/[id]/n
 import { POST as postRequirement } from './projects/[id]/requirements/route.ts';
 import { DELETE as deleteRequirementRoute } from './projects/[id]/requirements/[requirementId]/route.ts';
 import { PUT as putPriority } from './projects/[id]/requirements/[requirementId]/priority/route.ts';
+import { GET as getExportRoute } from './projects/[id]/export/route.ts';
 
 const VALID_UUID = 'f47ac10b-58cc-4372-a567-0e02b2c3d479';
 const SECOND_UUID = '550e8400-e29b-41d4-a716-446655440000';
@@ -159,5 +160,15 @@ test('CRUD DELETE/PATCH and reopen endpoints validate IDs and payloads with 400'
 
   assert.equal((await deleteRequirementRoute(new Request('http://127.0.0.1/api/test'), {
     params: Promise.resolve({ id: VALID_UUID, requirementId: '0' }),
+  })).status, 400);
+});
+
+test('GET /api/projects/[id]/export rejects invalid IDs and unsupported formats with 400', async () => {
+  assert.equal((await getExportRoute(new Request('http://127.0.0.1/api/projects/bad/export?format=md'), {
+    params: Promise.resolve({ id: 'bad' }),
+  })).status, 400);
+
+  assert.equal((await getExportRoute(new Request(`http://127.0.0.1/api/projects/${VALID_UUID}/export?format=xml`), {
+    params: Promise.resolve({ id: VALID_UUID }),
   })).status, 400);
 });

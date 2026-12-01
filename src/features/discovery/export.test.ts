@@ -29,3 +29,47 @@ test('preserves the separate criterion review states', () => {
   assert.equal(reviewStateLabel('pending'), 'Pendiente de revisión');
   assert.equal(reviewStateLabel('reviewed'), 'Criterio revisado explícitamente');
 });
+
+import { buildMarkdownReport, buildTraceabilityCsv, projectSlug, requirementKindLabel } from './export.ts';
+
+test('exports project slug, Markdown report, and RFC 4180 CSV with UTF-8 BOM', () => {
+  assert.equal(projectSlug('Préstamo de Cámaras — Lab 1!'), 'prestamo-de-camaras-lab-1');
+  assert.equal(requirementKindLabel('functional'), 'Funcional (FR)');
+  assert.equal(requirementKindLabel('non_functional'), 'No funcional (NFR)');
+
+  const sample = {
+    id: 'f47ac10b-58cc-4372-a567-0e02b2c3d479',
+    name: 'Préstamo de equipos',
+    problem: 'Evitar choques, "dobles reservas", y retrasos.',
+    affectedPeople: ['Estudiantes', 'Técnicos'],
+    sources: [{ id: 's1', title: 'Política', url: 'https://example.test/pol' }],
+    questions: [
+      { id: 'q1', prompt: '¿Se puede editar?', status: 'open', answer: null, resolvedAt: null },
+      { id: 'q2', prompt: '¿Requiere aprobación?', status: 'resolved', answer: 'Sí, del técnico.', resolvedAt: new Date() },
+    ],
+    requirements: [{
+      id: 1,
+      statement: 'Reservar cámara, "sin conflictos".',
+      kind: 'non_functional',
+      sourceId: 's1',
+      sourceTitle: 'Política',
+      sourceUrl: 'https://example.test/pol',
+      acceptanceCriterion: 'Responde en < 2s.',
+      criterionReviewState: 'reviewed',
+      criterionReviewRevision: 1,
+      priority: 'must',
+      priorityRationale: 'Flujo principal.',
+      questionLinks: [{ id: 'q1', prompt: '¿Se puede editar?', status: 'open' }],
+    }],
+  };
+
+  const md = buildMarkdownReport(sample);
+  assert.match(md, /# Préstamo de equipos/);
+  assert.match(md, /### REQ-001 · NFR/);
+  assert.match(md, /- \[ \] ¿Se puede editar\?/);
+  assert.match(md, /- \[x\] \*\*¿Requiere aprobación\?\*\* — Sí, del técnico\./);
+
+  const csv = buildTraceabilityCsv(sample);
+  assert.equal(csv.startsWith('\uFEFF'), true);
+  assert.match(csv, /REQ-001,No funcional \(NFR\),"Reservar cámara, ""sin conflictos""\."/);
+});

@@ -19,6 +19,8 @@ export default async function RequirementsExportPage({ params }: { params: Promi
       <nav className="export-navigation" aria-label="Navegación del informe">
         <Link href={`/projects/${id}/requirements`}>Volver a requisitos</Link>
         <Link href={`/projects/${id}#project-context`}>Editar contexto del proyecto</Link>
+        <a href={`/api/projects/${id}/export?format=md`} download>Descargar Markdown (.md)</a>
+        <a href={`/api/projects/${id}/export?format=csv`} download>Descargar Matriz (.csv)</a>
       </nav>
       <PrintReportButton />
       <article className="export-report" aria-labelledby="report-title">
