@@ -208,7 +208,17 @@ export function RequirementsWorkspace({
                     </td>
                     <td>
                       <span className="requirement-priority" data-priority={requirement.priority ?? 'none'}>
-                        <span className="priority-badge">{priorityLabel(priority)}</span>
+                        <span className="priority-badge" title={priorityLabel(priority)}>
+                          {requirement.priority === 'must'
+                            ? 'Must'
+                            : requirement.priority === 'should'
+                              ? 'Should'
+                              : requirement.priority === 'could'
+                                ? 'Could'
+                                : requirement.priority === 'wont'
+                                  ? "Won't"
+                                  : 'Sin priorizar'}
+                        </span>
                       </span>
                     </td>
                     <td>

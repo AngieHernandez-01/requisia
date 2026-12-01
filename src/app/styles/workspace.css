@@ -957,6 +957,7 @@
   border: 1px solid var(--accent-border);
   color: var(--accent);
   font: 700 12.5px/1.3 var(--mono);
+  white-space: nowrap;
 }
 
 .requirement-status {
@@ -1279,6 +1280,12 @@
 
 .rtm-table a:hover {
   text-decoration: underline;
+}
+
+.rtm-table .priority-badge,
+.rtm-table .requirement-status,
+.rtm-table .criterion-review-status {
+  white-space: nowrap;
 }
 
 .rtm-missing {
