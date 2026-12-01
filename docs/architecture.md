@@ -1,6 +1,6 @@
 # Implemented architecture
 
-Requisia V1 is a local, unauthenticated Next.js App Router workspace backed by PostgreSQL 18 and Drizzle ORM. It implements the full V1 discovery-to-specification workflow: project context, sources, notes, open and resolved questions, traceable requirement drafts, MoSCoW prioritization with rationale, explicit criterion review after declared meaning changes, project search, and printable A4 PDF export.
+Requisia is a local, unauthenticated Next.js App Router workspace backed by PostgreSQL 18 and Drizzle ORM. It implements the discovery-to-specification workflow: project context, one-click example seeding, sources, notes, open/resolved/reopenable questions, FR/NFR traceable requirement drafts with BDD criterion template, MoSCoW prioritization with rationale, explicit criterion review after declared meaning changes, filterable Cards and RTM table views, safe CRUD with referential protection, and printable A4 PDF, Markdown (`.md`), and CSV (`.csv`) exports.
 
 Authentication, multi-user isolation, public hosting, AI generation, and external integrations remain out of scope for V1.
 

@@ -1,6 +1,6 @@
 # Project status
 
-**State: V1 verified and published on `test`; active refactoring in progress on `test`.** All V1 functional requirements (FR-01 through FR-07), question resolution, project context editing, and accent-insensitive project search are implemented and verified locally. Recent refactors modularized the UI forms, CSS layers, repository queries, and added API route tests plus GitHub Actions CI.
+**State: V1.5 workspace complete and verified locally on `test` (not pushed yet).** All V1 functional requirements (FR-01 through FR-07) plus the redesigned light/dark workspace, one-click example project, FR/NFR classification with BDD criterion template, Requirements Traceability Matrix (RTM) view with filters, safe CRUD + resolved question reopening, and Markdown/CSV exports are implemented and verified locally.
 
 ## Evidence
 
@@ -21,7 +21,7 @@
 | Criterion review | Declared meaning changes set review pending; edits to a pending criterion require review of its current revision. Explicit confirmation is separate from requirement approval. |
 | PDF export | Dedicated A4 print report from a `REPEATABLE READ` snapshot preserving requirement IDs, links, priorities, criteria, and incomplete/open/pending labels. |
 | Persistence | Additive migrations (`drizzle/0000`–`0007`), `globalThis` pool caching in dev, transactional writes, and database-level `CHECK` + composite FK invariants. |
-| Unit & API tests | `npm test` — 32 unit cases passed (domain, validation, export, search, and API route handlers). |
+| Unit & API tests | `npm test` — 36 unit cases passed (domain, validation, requirement filters, export MD/CSV, search, and API route handlers). |
 | Typecheck | `npm run typecheck` — passed. |
 | Production build | `npm run build` — passed with Next.js TypeScript compiler API enabled (`experimental.useTypeScriptCli: false`). |
 | CI | `.github/workflows/ci.yml` configured to run `npm test`, `npm run typecheck`, and `npm run build` on `test` and `main`. |
