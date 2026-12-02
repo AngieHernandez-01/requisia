@@ -7,7 +7,7 @@ export const runtime = 'nodejs';
 export async function PUT(request: Request, context: { params: Promise<{ id?: string; requirementId?: string }> }) {
   let projectId: string;
   let requirementId: number;
-  let input;
+  let input: ReturnType<typeof parseRequirementPriorityInput>;
   try {
     const params = await context.params;
     projectId = projectIdFromRoute(params.id);

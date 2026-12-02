@@ -8,7 +8,7 @@ export async function GET() {
   catch { return NextResponse.json({ error: 'El almacenamiento de proyectos no está disponible' }, { status: 503 }); }
 }
 export async function POST(request: Request) {
-  let input;
+  let input: ReturnType<typeof parseProjectInput>;
   try { input = parseProjectInput(await request.json()); }
   catch (error) { return NextResponse.json({ error: error instanceof SyntaxError ? 'El cuerpo de la solicitud no contiene JSON válido' : error instanceof Error ? error.message : 'Datos del proyecto no válidos' }, { status: 400 }); }
   try { return NextResponse.json(await saveProject(input), { status: 201 }); }

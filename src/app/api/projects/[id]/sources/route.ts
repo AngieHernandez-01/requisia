@@ -18,7 +18,7 @@ export async function POST(request: Request, context: { params: Promise<{ id?: s
   let id: string;
   try { id = projectIdFromRoute((await context.params).id); }
   catch { return NextResponse.json({ error: 'ID de proyecto no válido' }, { status: 400 }); }
-  let input;
+  let input: ReturnType<typeof parseProjectSourceInput>;
   try { input = parseProjectSourceInput(await request.json()); }
   catch (error) {
     return NextResponse.json({ error: error instanceof SyntaxError ? 'El cuerpo de la solicitud no contiene JSON válido' : error instanceof Error ? error.message : 'Datos de la fuente no válidos' }, { status: 400 });

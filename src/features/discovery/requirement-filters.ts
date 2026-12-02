@@ -43,7 +43,7 @@ export function matchesRequirementFilters(
     return false;
   }
 
-  if (filters.query && filters.query.trim()) {
+  if (filters.query?.trim()) {
     const num = requirement.codeNumber ?? requirement.id;
     const reqCode = num !== undefined ? `REQ-${String(num).padStart(3, '0')}` : '';
     const haystack = `${reqCode} ${requirement.statement ?? ''} ${requirement.acceptanceCriterion ?? ''}`;

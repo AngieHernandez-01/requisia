@@ -7,7 +7,7 @@ export const runtime = 'nodejs';
 export async function PATCH(request: Request, context: { params: Promise<{ id?: string; noteId?: string }> }) {
   let projectId: string;
   let noteId: string;
-  let input;
+  let input: ReturnType<typeof parseProjectNoteInput>;
   try {
     const params = await context.params;
     projectId = projectIdFromRoute(params.id);

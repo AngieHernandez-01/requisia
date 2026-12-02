@@ -8,9 +8,14 @@ interface DatabaseState {
 }
 
 const globalForDb = globalThis as typeof globalThis & { __requisiaDb?: DatabaseState };
-const state: DatabaseState = process.env.NODE_ENV === 'production'
-  ? {}
-  : (globalForDb.__requisiaDb ??= {});
+function getState(): DatabaseState {
+  if (process.env.NODE_ENV === 'production') return {};
+  if (!globalForDb.__requisiaDb) {
+    globalForDb.__requisiaDb = {};
+  }
+  return globalForDb.__requisiaDb;
+}
+const state: DatabaseState = getState();
 
 function resolvePoolMax(): number {
   const parsed = Number(process.env.PG_POOL_MAX);

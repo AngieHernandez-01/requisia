@@ -17,7 +17,7 @@ export async function PATCH(request: Request, context: { params: Promise<{ id?: 
   let id: string;
   try { id = projectIdFromRoute((await context.params).id); }
   catch { return NextResponse.json({ error: 'ID de proyecto no válido' }, { status: 400 }); }
-  let input;
+  let input: ReturnType<typeof parseProjectContextUpdateInput>;
   try { input = parseProjectContextUpdateInput(await request.json()); }
   catch (error) {
     return NextResponse.json({ error: error instanceof SyntaxError ? 'El cuerpo de la solicitud no contiene JSON válido' : error instanceof Error ? error.message : 'Datos del contexto no válidos' }, { status: 400 });

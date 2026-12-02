@@ -8,7 +8,7 @@ export async function POST(request: Request, context: { params: Promise<{ id?: s
   let id: string;
   try { id = projectIdFromRoute((await context.params).id); }
   catch { return NextResponse.json({ error: 'ID de proyecto no válido' }, { status: 400 }); }
-  let input;
+  let input: ReturnType<typeof parseProjectNoteInput>;
   try { input = parseProjectNoteInput(await request.json()); }
   catch (error) {
     return NextResponse.json({ error: error instanceof SyntaxError ? 'El cuerpo de la solicitud no contiene JSON válido' : error instanceof Error ? error.message : 'Datos de la nota no válidos' }, { status: 400 });

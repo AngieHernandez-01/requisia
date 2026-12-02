@@ -6,7 +6,7 @@ export const runtime = 'nodejs';
 
 export async function POST(request: Request, context: { params: Promise<{ id?: string }> }) {
   let projectId: string;
-  let input;
+  let input: ReturnType<typeof parseRequirementInput>;
   try {
     projectId = projectIdFromRoute((await context.params).id);
     input = parseRequirementInput(await request.json());
