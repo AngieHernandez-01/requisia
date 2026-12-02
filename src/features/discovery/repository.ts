@@ -217,35 +217,33 @@ export async function readProjectExportReport(projectId: string) {
     }).from(projects).where(eq(projects.id, projectId)).limit(1);
     if (!project) return undefined;
 
-    const [sources, questions, rawRequirements] = await Promise.all([
-      tx.select({ id: projectSources.id, title: projectSources.title, url: projectSources.url })
-        .from(projectSources).where(eq(projectSources.projectId, projectId))
-        .orderBy(asc(projectSources.createdAt), asc(projectSources.id)),
-      tx.select({ id: projectQuestions.id, prompt: projectQuestions.prompt, status: projectQuestions.status, answer: projectQuestions.answer, resolvedAt: projectQuestions.resolvedAt })
-        .from(projectQuestions)
-        .where(eq(projectQuestions.projectId, projectId))
-        .orderBy(asc(projectQuestions.createdAt), asc(projectQuestions.id)),
-      tx.select({
-        id: projectRequirements.id,
-        codeNumber: projectRequirements.codeNumber,
-        statement: projectRequirements.statement,
-        kind: projectRequirements.kind,
-        sourceId: projectRequirements.sourceId,
-        sourceTitle: projectSources.title,
-        sourceUrl: projectSources.url,
-        acceptanceCriterion: projectRequirements.acceptanceCriterion,
-        criterionReviewState: projectRequirements.criterionReviewState,
-        criterionReviewRevision: projectRequirements.criterionReviewRevision,
-        priority: projectRequirements.priority,
-        priorityRationale: projectRequirements.priorityRationale,
-      }).from(projectRequirements)
-        .leftJoin(projectSources, and(
-          eq(projectRequirements.projectId, projectSources.projectId),
-          eq(projectRequirements.sourceId, projectSources.id),
-        ))
-        .where(eq(projectRequirements.projectId, projectId))
-        .orderBy(asc(projectRequirements.createdAt), asc(projectRequirements.id)),
-    ]);
+    const sources = await tx.select({ id: projectSources.id, title: projectSources.title, url: projectSources.url })
+      .from(projectSources).where(eq(projectSources.projectId, projectId))
+      .orderBy(asc(projectSources.createdAt), asc(projectSources.id));
+    const questions = await tx.select({ id: projectQuestions.id, prompt: projectQuestions.prompt, status: projectQuestions.status, answer: projectQuestions.answer, resolvedAt: projectQuestions.resolvedAt })
+      .from(projectQuestions)
+      .where(eq(projectQuestions.projectId, projectId))
+      .orderBy(asc(projectQuestions.createdAt), asc(projectQuestions.id));
+    const rawRequirements = await tx.select({
+      id: projectRequirements.id,
+      codeNumber: projectRequirements.codeNumber,
+      statement: projectRequirements.statement,
+      kind: projectRequirements.kind,
+      sourceId: projectRequirements.sourceId,
+      sourceTitle: projectSources.title,
+      sourceUrl: projectSources.url,
+      acceptanceCriterion: projectRequirements.acceptanceCriterion,
+      criterionReviewState: projectRequirements.criterionReviewState,
+      criterionReviewRevision: projectRequirements.criterionReviewRevision,
+      priority: projectRequirements.priority,
+      priorityRationale: projectRequirements.priorityRationale,
+    }).from(projectRequirements)
+      .leftJoin(projectSources, and(
+        eq(projectRequirements.projectId, projectSources.projectId),
+        eq(projectRequirements.sourceId, projectSources.id),
+      ))
+      .where(eq(projectRequirements.projectId, projectId))
+      .orderBy(asc(projectRequirements.createdAt), asc(projectRequirements.id));
 
     const byRequirement = await loadRequirementQuestionLinks(tx, projectId, rawRequirements.map(({ id }) => id));
 
@@ -455,12 +453,10 @@ export async function deleteProjectQuestion(projectId: string, questionId: strin
       .where(and(eq(projectQuestions.projectId, projectId), eq(projectQuestions.id, questionId))).limit(1);
     if (!existing) return { result: 'missing' as const };
 
-    const [noteRef, reqRef] = await Promise.all([
-      tx.select({ id: projectNotes.id }).from(projectNotes)
-        .where(and(eq(projectNotes.projectId, projectId), eq(projectNotes.questionId, questionId))).limit(1),
-      tx.select({ requirementId: projectRequirementQuestions.requirementId }).from(projectRequirementQuestions)
-        .where(and(eq(projectRequirementQuestions.projectId, projectId), eq(projectRequirementQuestions.questionId, questionId))).limit(1),
-    ]);
+    const noteRef = await tx.select({ id: projectNotes.id }).from(projectNotes)
+      .where(and(eq(projectNotes.projectId, projectId), eq(projectNotes.questionId, questionId))).limit(1);
+    const reqRef = await tx.select({ requirementId: projectRequirementQuestions.requirementId }).from(projectRequirementQuestions)
+      .where(and(eq(projectRequirementQuestions.projectId, projectId), eq(projectRequirementQuestions.questionId, questionId))).limit(1);
     if (noteRef.length > 0 || reqRef.length > 0) {
       return { result: 'in_use' as const };
     }
@@ -486,12 +482,10 @@ export async function deleteProjectSource(projectId: string, sourceId: string) {
       .where(and(eq(projectSources.projectId, projectId), eq(projectSources.id, sourceId))).limit(1);
     if (!existing) return { result: 'missing' as const };
 
-    const [noteRef, reqRef] = await Promise.all([
-      tx.select({ id: projectNotes.id }).from(projectNotes)
-        .where(and(eq(projectNotes.projectId, projectId), eq(projectNotes.sourceId, sourceId))).limit(1),
-      tx.select({ id: projectRequirements.id }).from(projectRequirements)
-        .where(and(eq(projectRequirements.projectId, projectId), eq(projectRequirements.sourceId, sourceId))).limit(1),
-    ]);
+    const noteRef = await tx.select({ id: projectNotes.id }).from(projectNotes)
+      .where(and(eq(projectNotes.projectId, projectId), eq(projectNotes.sourceId, sourceId))).limit(1);
+    const reqRef = await tx.select({ id: projectRequirements.id }).from(projectRequirements)
+      .where(and(eq(projectRequirements.projectId, projectId), eq(projectRequirements.sourceId, sourceId))).limit(1);
     if (noteRef.length > 0 || reqRef.length > 0) {
       return { result: 'in_use' as const };
     }
