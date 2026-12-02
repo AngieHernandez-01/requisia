@@ -1,7 +1,7 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useRef, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
 import { DisclosureSection } from '../ui/disclosure-section.tsx';
 import { FormError, SubmitButton } from '../ui/form-feedback.tsx';
 import { RotateCcwIcon } from '../ui/icons.tsx';
@@ -132,6 +132,7 @@ export function QuestionEditForm({
 }) {
   const router = useRouter();
   const detailsRef = useRef<HTMLDetailsElement>(null);
+  const [isOpen, setIsOpen] = useState(false);
   const { pending, error, errorRef, mutate } = useFormMutation();
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -145,19 +146,27 @@ export function QuestionEditForm({
       toastMessage: 'Pregunta actualizada.',
       onSuccess: () => {
         if (detailsRef.current) detailsRef.current.open = false;
+        setIsOpen(false);
         router.refresh();
       },
     });
   }
 
   return (
-    <DisclosureSection className="item-edit-disclosure" summary="Editar pregunta" detailsRef={detailsRef}>
-      <form className="question-resolution-form" onSubmit={submit}>
-        <label htmlFor={`edit-question-${question.id}`}>Enunciado de la pregunta</label>
-        <textarea id={`edit-question-${question.id}`} name="prompt" rows={2} required maxLength={1000} defaultValue={question.prompt} />
-        <FormError error={error} errorRef={errorRef} />
-        <SubmitButton pending={pending} label="Guardar pregunta" />
-      </form>
-    </DisclosureSection>
+    <details
+      ref={detailsRef}
+      className="item-edit-disclosure"
+      onToggle={(event) => setIsOpen(event.currentTarget.open)}
+    >
+      <summary>Editar pregunta</summary>
+      {isOpen && (
+        <form className="question-resolution-form" onSubmit={submit}>
+          <label htmlFor={`edit-question-${question.id}`}>Enunciado de la pregunta</label>
+          <textarea id={`edit-question-${question.id}`} name="prompt" rows={2} required maxLength={1000} defaultValue={question.prompt} />
+          <FormError error={error} errorRef={errorRef} />
+          <SubmitButton pending={pending} label="Guardar pregunta" />
+        </form>
+      )}
+    </details>
   );
 }

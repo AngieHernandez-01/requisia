@@ -1,7 +1,7 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useRef, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
 import { DisclosureSection } from '../ui/disclosure-section.tsx';
 import { FormError, FormSuccess, SubmitButton } from '../ui/form-feedback.tsx';
 import { useFormMutation } from '../ui/use-form-mutation.ts';
@@ -145,6 +145,7 @@ export function ProjectRenameForm({
 }) {
   const router = useRouter();
   const detailsRef = useRef<HTMLDetailsElement>(null);
+  const [isOpen, setIsOpen] = useState(false);
   const { pending, error, errorRef, mutate } = useFormMutation();
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -158,25 +159,33 @@ export function ProjectRenameForm({
       toastMessage: 'Nombre del proyecto actualizado.',
       onSuccess: () => {
         if (detailsRef.current) detailsRef.current.open = false;
+        setIsOpen(false);
         router.refresh();
       },
     });
   }
 
   return (
-    <DisclosureSection className="item-edit-disclosure" summary="Renombrar proyecto" detailsRef={detailsRef}>
-      <form className="context-edit-form" onSubmit={submit}>
-        <label htmlFor={`project-rename-${projectId}`}>Nombre del proyecto</label>
-        <input
-          id={`project-rename-${projectId}`}
-          name="name"
-          required
-          maxLength={120}
-          defaultValue={name}
-        />
-        <FormError error={error} errorRef={errorRef} />
-        <SubmitButton pending={pending} label="Guardar nombre" />
-      </form>
-    </DisclosureSection>
+    <details
+      ref={detailsRef}
+      className="item-edit-disclosure"
+      onToggle={(event) => setIsOpen(event.currentTarget.open)}
+    >
+      <summary>Renombrar proyecto</summary>
+      {isOpen && (
+        <form className="context-edit-form" onSubmit={submit}>
+          <label htmlFor={`project-rename-${projectId}`}>Nombre del proyecto</label>
+          <input
+            id={`project-rename-${projectId}`}
+            name="name"
+            required
+            maxLength={120}
+            defaultValue={name}
+          />
+          <FormError error={error} errorRef={errorRef} />
+          <SubmitButton pending={pending} label="Guardar nombre" />
+        </form>
+      )}
+    </details>
   );
 }

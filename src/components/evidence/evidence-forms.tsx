@@ -1,7 +1,7 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useRef, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
 import { DisclosureSection } from '../ui/disclosure-section.tsx';
 import { FormError, SubmitButton } from '../ui/form-feedback.tsx';
 import { useFormMutation } from '../ui/use-form-mutation.ts';
@@ -141,6 +141,7 @@ export function ProjectSourceEditForm({
 }) {
   const router = useRouter();
   const detailsRef = useRef<HTMLDetailsElement>(null);
+  const [isOpen, setIsOpen] = useState(false);
   const { pending, error, errorRef, mutate } = useFormMutation();
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -154,22 +155,30 @@ export function ProjectSourceEditForm({
       toastMessage: 'Fuente actualizada.',
       onSuccess: () => {
         if (detailsRef.current) detailsRef.current.open = false;
+        setIsOpen(false);
         router.refresh();
       },
     });
   }
 
   return (
-    <DisclosureSection className="item-edit-disclosure" summary="Editar fuente" detailsRef={detailsRef}>
-      <form className="source-form" onSubmit={submit}>
-        <label htmlFor={`source-title-${source.id}`}>Título</label>
-        <input id={`source-title-${source.id}`} name="title" required maxLength={160} defaultValue={source.title} />
-        <label htmlFor={`source-url-${source.id}`}>URL HTTP o HTTPS</label>
-        <input id={`source-url-${source.id}`} name="url" type="url" required maxLength={2048} defaultValue={source.url} />
-        <FormError error={error} errorRef={errorRef} />
-        <SubmitButton pending={pending} label="Guardar cambios" />
-      </form>
-    </DisclosureSection>
+    <details
+      ref={detailsRef}
+      className="item-edit-disclosure"
+      onToggle={(event) => setIsOpen(event.currentTarget.open)}
+    >
+      <summary>Editar fuente</summary>
+      {isOpen && (
+        <form className="source-form" onSubmit={submit}>
+          <label htmlFor={`source-title-${source.id}`}>Título</label>
+          <input id={`source-title-${source.id}`} name="title" required maxLength={160} defaultValue={source.title} />
+          <label htmlFor={`source-url-${source.id}`}>URL HTTP o HTTPS</label>
+          <input id={`source-url-${source.id}`} name="url" type="url" required maxLength={2048} defaultValue={source.url} />
+          <FormError error={error} errorRef={errorRef} />
+          <SubmitButton pending={pending} label="Guardar cambios" />
+        </form>
+      )}
+    </details>
   );
 }
 
@@ -186,6 +195,7 @@ export function ProjectNoteEditForm({
 }) {
   const router = useRouter();
   const detailsRef = useRef<HTMLDetailsElement>(null);
+  const [isOpen, setIsOpen] = useState(false);
   const { pending, error, errorRef, mutate } = useFormMutation();
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -205,33 +215,41 @@ export function ProjectNoteEditForm({
       toastMessage: 'Nota actualizada.',
       onSuccess: () => {
         if (detailsRef.current) detailsRef.current.open = false;
+        setIsOpen(false);
         router.refresh();
       },
     });
   }
 
   return (
-    <DisclosureSection className="item-edit-disclosure" summary="Editar nota" detailsRef={detailsRef}>
-      <form className="source-form" onSubmit={submit}>
-        <label htmlFor={`note-body-${note.id}`}>Contenido de la nota</label>
-        <textarea id={`note-body-${note.id}`} name="body" rows={3} required maxLength={5000} defaultValue={note.body} />
-        <label htmlFor={`note-source-${note.id}`}>Fuente relacionada <span>Opcional</span></label>
-        <select id={`note-source-${note.id}`} name="sourceId" defaultValue={note.sourceId ?? ''}>
-          <option value="">Sin fuente</option>
-          {sources.map((source) => <option key={source.id} value={source.id}>{source.title}</option>)}
-        </select>
-        <label htmlFor={`note-question-${note.id}`}>Pregunta relacionada <span>Opcional</span></label>
-        <select id={`note-question-${note.id}`} name="questionId" defaultValue={note.questionId ?? ''}>
-          <option value="">Sin pregunta</option>
-          {questions.map((question) => (
-            <option key={question.id} value={question.id}>
-              {question.prompt} · {question.status === 'open' ? 'abierta' : 'resuelta'}
-            </option>
-          ))}
-        </select>
-        <FormError error={error} errorRef={errorRef} />
-        <SubmitButton pending={pending} label="Guardar cambios" />
-      </form>
-    </DisclosureSection>
+    <details
+      ref={detailsRef}
+      className="item-edit-disclosure"
+      onToggle={(event) => setIsOpen(event.currentTarget.open)}
+    >
+      <summary>Editar nota</summary>
+      {isOpen && (
+        <form className="source-form" onSubmit={submit}>
+          <label htmlFor={`note-body-${note.id}`}>Contenido de la nota</label>
+          <textarea id={`note-body-${note.id}`} name="body" rows={3} required maxLength={5000} defaultValue={note.body} />
+          <label htmlFor={`note-source-${note.id}`}>Fuente relacionada <span>Opcional</span></label>
+          <select id={`note-source-${note.id}`} name="sourceId" defaultValue={note.sourceId ?? ''}>
+            <option value="">Sin fuente</option>
+            {sources.map((source) => <option key={source.id} value={source.id}>{source.title}</option>)}
+          </select>
+          <label htmlFor={`note-question-${note.id}`}>Pregunta relacionada <span>Opcional</span></label>
+          <select id={`note-question-${note.id}`} name="questionId" defaultValue={note.questionId ?? ''}>
+            <option value="">Sin pregunta</option>
+            {questions.map((question) => (
+              <option key={question.id} value={question.id}>
+                {question.prompt} · {question.status === 'open' ? 'abierta' : 'resuelta'}
+              </option>
+            ))}
+          </select>
+          <FormError error={error} errorRef={errorRef} />
+          <SubmitButton pending={pending} label="Guardar cambios" />
+        </form>
+      )}
+    </details>
   );
 }
