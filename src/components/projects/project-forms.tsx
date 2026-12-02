@@ -78,10 +78,14 @@ export function ProjectContextForm({
   projectId,
   problem,
   affectedPeople,
+  assumptions,
+  constraints,
 }: {
   readonly projectId: string;
   readonly problem: string | null;
   readonly affectedPeople: readonly string[] | null;
+  readonly assumptions?: readonly string[] | null;
+  readonly constraints?: readonly string[] | null;
 }) {
   const router = useRouter();
   const { pending, error, success, errorRef, mutate } = useFormMutation();
@@ -91,6 +95,8 @@ export function ProjectContextForm({
     const data = new FormData(event.currentTarget);
     const nextProblem = String(data.get('problem') ?? '').trim();
     const nextPeople = parseAffectedPeople(data.get('affectedPeople'));
+    const nextAssumptions = parseAffectedPeople(data.get('assumptions'));
+    const nextConstraints = parseAffectedPeople(data.get('constraints'));
 
     await mutate({
       url: `/api/projects/${projectId}`,
@@ -98,6 +104,8 @@ export function ProjectContextForm({
       body: {
         problem: nextProblem || null,
         affectedPeople: nextPeople.length ? nextPeople : null,
+        assumptions: nextAssumptions.length ? nextAssumptions : null,
+        constraints: nextConstraints.length ? nextConstraints : null,
       },
       fallbackError: 'No se pudo actualizar el contexto.',
       successMessage: 'Contexto guardado.',
@@ -125,8 +133,26 @@ export function ProjectContextForm({
           defaultValue={affectedPeople?.join('\n') ?? ''}
           placeholder="Ej. Estudiantes y docentes"
         />
+        <label htmlFor={`context-assumptions-${projectId}`}>Supuestos <span>Opcional · ISO 29148</span></label>
+        <textarea
+          id={`context-assumptions-${projectId}`}
+          name="assumptions"
+          rows={2}
+          maxLength={4800}
+          defaultValue={assumptions?.join('\n') ?? ''}
+          placeholder="Ej. El estudiante ya tiene correo institucional activo (uno por línea)"
+        />
+        <label htmlFor={`context-constraints-${projectId}`}>Restricciones <span>Opcional · ISO 29148</span></label>
+        <textarea
+          id={`context-constraints-${projectId}`}
+          name="constraints"
+          rows={2}
+          maxLength={4800}
+          defaultValue={constraints?.join('\n') ?? ''}
+          placeholder="Ej. Debe cumplir la política de préstamo del laboratorio (una por línea)"
+        />
         <p className="field-hint">
-          Ambos campos son opcionales. Para quitar un dato, deja vacío su campo. Puedes incluir hasta 20 grupos, uno por línea.
+          Todos los campos son opcionales. Para quitar un dato, deja vacío su campo. Puedes incluir hasta 20 entradas por lista, una por línea.
         </p>
         <FormError error={error} errorRef={errorRef} />
         <FormSuccess message={success} />

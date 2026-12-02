@@ -167,3 +167,18 @@ test('validates plain-text project notes with optional source and open-question 
   assert.throws(() => parseProjectNoteInput({ body: 'Texto', sourceId: 'not-a-uuid' }), /fuente/i);
   assert.throws(() => parseProjectNoteInput({ body: 'Texto', questionId: 'not-a-uuid' }), /pregunta/i);
 });
+
+test('validates optional project assumptions and constraints in context updates', () => {
+  assert.deepEqual(
+    parseProjectContextUpdateInput({
+      assumptions: [' Cuenta institucional activa '],
+      constraints: [' Horario 08:00 a 18:00 '],
+    }),
+    {
+      assumptions: ['Cuenta institucional activa'],
+      constraints: ['Horario 08:00 a 18:00'],
+    },
+  );
+  assert.deepEqual(parseProjectContextUpdateInput({ assumptions: [] }), { assumptions: null });
+  assert.throws(() => parseProjectContextUpdateInput({ constraints: ['   '] }), /restricciones/i);
+});

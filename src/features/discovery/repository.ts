@@ -33,7 +33,12 @@ export async function saveProject(input: ProjectFormInput) {
   return saved!;
 }
 
-export async function readProject(id: string): Promise<(DiscoveryProject & { name: string; createdAt: Date }) | undefined> {
+export async function readProject(id: string): Promise<(DiscoveryProject & {
+  name: string;
+  createdAt: Date;
+  assumptions?: readonly string[];
+  constraints?: readonly string[];
+}) | undefined> {
   const db = getDatabase();
   const [row] = await db.select().from(projects).where(eq(projects.id, id)).limit(1);
   if (!row) return undefined;
@@ -43,6 +48,8 @@ export async function readProject(id: string): Promise<(DiscoveryProject & { nam
     ...createProject({ id: row.id, ...(row.problem === null ? {} : { problem: row.problem }), ...(row.affectedPeople === null ? {} : { affectedPeople: row.affectedPeople }) }),
     name: row.name,
     createdAt: row.createdAt,
+    ...(row.assumptions === null ? {} : { assumptions: [...row.assumptions] }),
+    ...(row.constraints === null ? {} : { constraints: [...row.constraints] }),
     questions: rows.map((question) => question.status === 'resolved' && question.answer && question.resolvedAt
       ? { id: question.id, prompt: question.prompt, status: 'resolved' as const, answer: question.answer, resolvedAt: question.resolvedAt.toISOString() }
       : { id: question.id, prompt: question.prompt, status: 'open' as const }),
@@ -59,6 +66,8 @@ export async function updateProjectContext(id: string, input: ProjectContextUpda
   const values = {
     ...(Object.hasOwn(input, 'problem') ? { problem: input.problem ?? null } : {}),
     ...(Object.hasOwn(input, 'affectedPeople') ? { affectedPeople: input.affectedPeople ? [...input.affectedPeople] : null } : {}),
+    ...(Object.hasOwn(input, 'assumptions') ? { assumptions: input.assumptions ? [...input.assumptions] : null } : {}),
+    ...(Object.hasOwn(input, 'constraints') ? { constraints: input.constraints ? [...input.constraints] : null } : {}),
   };
   const [updated] = await getDatabase().update(projects).set(values).where(eq(projects.id, id)).returning({ id: projects.id });
   return updated;
@@ -199,6 +208,8 @@ export async function readProjectExportReport(projectId: string) {
       name: projects.name,
       problem: projects.problem,
       affectedPeople: projects.affectedPeople,
+      assumptions: projects.assumptions,
+      constraints: projects.constraints,
       createdAt: projects.createdAt,
     }).from(projects).where(eq(projects.id, projectId)).limit(1);
     if (!project) return undefined;
@@ -525,6 +536,14 @@ export async function seedExampleProject() {
       name: 'Préstamo de equipos de laboratorio',
       problem: 'Los estudiantes necesitan una forma predecible de reservar cámaras y micrófonos compartidos del laboratorio para planificar sus entregas académicas sin choques de horario.',
       affectedPeople: ['Estudiantes de medios audiovisuales', 'Personal técnico del laboratorio', 'Docentes de taller'],
+      assumptions: [
+        'Los estudiantes ya cuentan con carné o correo institucional activo.',
+        'El laboratorio mantiene actualizado su inventario físico diario.',
+      ],
+      constraints: [
+        'Debe operar en navegadores de escritorio y móvil del campus sin instalar apps nativas.',
+        'Las devoluciones deben respetar el horario del laboratorio (08:00 a 18:00).',
+      ],
     }).returning({ id: projects.id, name: projects.name });
 
     const [policySource, interviewSource] = await tx.insert(projectSources).values([

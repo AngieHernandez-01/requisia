@@ -7,6 +7,8 @@ export interface ProjectFormInput {
 export interface ProjectContextUpdateInput {
   readonly problem?: string | null;
   readonly affectedPeople?: readonly string[] | null;
+  readonly assumptions?: readonly string[] | null;
+  readonly constraints?: readonly string[] | null;
 }
 
 export interface ProjectSourceInput {
@@ -199,12 +201,25 @@ export function parseProjectNameInput(value: unknown): { name: string } {
   return { name: name.trim() };
 }
 
+function parseNullableStringList(value: unknown, label: string, maxLength: number): string[] | null {
+  if (value === null) return null;
+  if (!Array.isArray(value) || value.length > 20 || value.some((entry) =>
+    typeof entry !== 'string' || entry.trim().length === 0 || entry.trim().length > maxLength)) {
+    throw new Error(`${label} debe incluir hasta 20 entradas no vacías de ${maxLength} caracteres o menos`);
+  }
+  return value.length ? value.map((entry: string) => entry.trim()) : null;
+}
+
 export function parseProjectContextUpdateInput(value: unknown): ProjectContextUpdateInput {
   if (value === null || typeof value !== 'object' || Array.isArray(value)) throw new Error('Datos del contexto no válidos');
   const input = value as Record<string, unknown>;
   const hasProblem = Object.hasOwn(input, 'problem');
   const hasAffectedPeople = Object.hasOwn(input, 'affectedPeople');
-  if (!hasProblem && !hasAffectedPeople) throw new Error('Incluye al menos un campo de contexto para actualizar');
+  const hasAssumptions = Object.hasOwn(input, 'assumptions');
+  const hasConstraints = Object.hasOwn(input, 'constraints');
+  if (!hasProblem && !hasAffectedPeople && !hasAssumptions && !hasConstraints) {
+    throw new Error('Incluye al menos un campo de contexto para actualizar');
+  }
 
   let problem: string | null | undefined;
   if (hasProblem) {
@@ -227,9 +242,14 @@ export function parseProjectContextUpdateInput(value: unknown): ProjectContextUp
     }
   }
 
+  const assumptions = hasAssumptions ? parseNullableStringList(input.assumptions, 'Los supuestos', 240) : undefined;
+  const constraints = hasConstraints ? parseNullableStringList(input.constraints, 'Las restricciones', 240) : undefined;
+
   return {
     ...(hasProblem ? { problem: problem ?? null } : {}),
     ...(hasAffectedPeople ? { affectedPeople: affectedPeople ?? null } : {}),
+    ...(hasAssumptions ? { assumptions: assumptions ?? null } : {}),
+    ...(hasConstraints ? { constraints: constraints ?? null } : {}),
   };
 }
 

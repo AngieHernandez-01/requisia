@@ -52,6 +52,8 @@ export interface ExportReportData {
   readonly name: string;
   readonly problem: string | null;
   readonly affectedPeople: readonly string[] | null;
+  readonly assumptions?: readonly string[] | null;
+  readonly constraints?: readonly string[] | null;
   readonly sources: readonly { id: string; title: string; url: string }[];
   readonly questions: readonly {
     id: string;
@@ -148,6 +150,12 @@ export function buildMarkdownReport(report: ExportReportData): string {
     ...(report.affectedPeople?.length
       ? report.affectedPeople.map((person) => `- ${person}`)
       : ['_Aún no definido._']),
+    ...(report.assumptions?.length
+      ? ['', '### Supuestos', ...report.assumptions.map((item) => `- ${item}`)]
+      : []),
+    ...(report.constraints?.length
+      ? ['', '### Restricciones', ...report.constraints.map((item) => `- ${item}`)]
+      : []),
     '',
     '## Requisitos',
     '',

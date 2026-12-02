@@ -6,6 +6,8 @@ export const projects = pgTable('projects', {
   name: text('name').notNull(),
   problem: text('problem'),
   affectedPeople: text('affected_people').array(),
+  assumptions: text('assumptions').array(),
+  constraints: text('constraints').array(),
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
 });
 

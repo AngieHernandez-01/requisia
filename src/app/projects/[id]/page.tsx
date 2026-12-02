@@ -134,7 +134,13 @@ export default async function ProjectPage({ params }: { params: Promise<{ id?: s
           <p className="eyebrow">CONTEXTO</p>
           <h2 id="context-heading">Lo que sabes hasta ahora</h2>
           <ProjectRenameForm projectId={project.id} name={project.name} />
-          <ProjectContextForm projectId={project.id} problem={project.problem ?? null} affectedPeople={project.affectedPeople ?? null} />
+          <ProjectContextForm
+            projectId={project.id}
+            problem={project.problem ?? null}
+            affectedPeople={project.affectedPeople ?? null}
+            assumptions={project.assumptions ?? null}
+            constraints={project.constraints ?? null}
+          />
           <details className="saved-context">
             <summary>Ver contexto del proyecto</summary>
             <div className="saved-context-content">
@@ -146,6 +152,22 @@ export default async function ProjectPage({ params }: { params: Promise<{ id?: s
                   {project.affectedPeople.map((person) => <li key={person}>{person}</li>)}
                 </ul>
               ) : <p className="muted">Aún no definido</p>}
+              {project.assumptions?.length ? (
+                <>
+                  <h3>Supuestos</h3>
+                  <ul className="context-bullet-list">
+                    {project.assumptions.map((item) => <li key={item}>{item}</li>)}
+                  </ul>
+                </>
+              ) : null}
+              {project.constraints?.length ? (
+                <>
+                  <h3>Restricciones</h3>
+                  <ul className="context-bullet-list">
+                    {project.constraints.map((item) => <li key={item}>{item}</li>)}
+                  </ul>
+                </>
+              ) : null}
             </div>
           </details>
           <section className="sources-section" aria-labelledby="sources-heading">
