@@ -1,4 +1,4 @@
-import type { Metadata } from 'next';
+import type { Metadata, Viewport } from 'next';
 import Link from 'next/link';
 import { BrandLogo } from '../components/ui/brand-logo.tsx';
 import { ThemeToggle } from '../components/ui/theme-toggle.tsx';
@@ -8,6 +8,19 @@ import './styles.css';
 export const metadata: Metadata = {
   title: 'Requisia · Gestión de requisitos',
   description: 'Organiza el levantamiento, la evidencia, los requisitos trazables y la priorización MoSCoW.',
+  applicationName: 'Requisia',
+  appleWebApp: {
+    capable: true,
+    title: 'Requisia',
+    statusBarStyle: 'default',
+  },
+};
+
+export const viewport: Viewport = {
+  themeColor: [
+    { media: '(prefers-color-scheme: light)', color: '#f6f7fb' },
+    { media: '(prefers-color-scheme: dark)', color: '#0c0f15' },
+  ],
 };
 
 const themeInitScript = `

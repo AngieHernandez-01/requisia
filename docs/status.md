@@ -21,7 +21,7 @@
 | Criterion review | Declared meaning changes set review pending; edits to a pending criterion require review of its current revision. Explicit confirmation is separate from requirement approval. |
 | PDF export | Dedicated A4 print report from a `REPEATABLE READ` snapshot preserving requirement IDs, links, priorities, criteria, and incomplete/open/pending labels. |
 | Persistence | Additive migrations (`drizzle/0000`–`0007`), `globalThis` pool caching in dev, transactional writes, and database-level `CHECK` + composite FK invariants. |
-| Unit & API tests | `npm test` — 36 unit cases passed (domain, validation, requirement filters, export MD/CSV, search, and API route handlers). |
+| Unit & API tests | `npm test` — 42 unit cases passed (domain, validation, ISO 29148 quality hints, requirement filters & MoSCoW 60% balance, export MD/CSV, search, and API route handlers). |
 | Typecheck | `npm run typecheck` — passed. |
 | Production build | `npm run build` — passed with Next.js TypeScript compiler API enabled (`experimental.useTypeScriptCli: false`). |
 | CI | `.github/workflows/ci.yml` configured to run `npm test`, `npm run typecheck`, and `npm run build` on `test` and `main`. |
