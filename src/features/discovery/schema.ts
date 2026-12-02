@@ -8,10 +8,12 @@ export const projects = pgTable('projects', {
   affectedPeople: text('affected_people').array(),
   assumptions: text('assumptions').array(),
   constraints: text('constraints').array(),
+  nextRequirementNumber: integer('next_requirement_number').default(1).notNull(),
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
 }, (table) => [
   index('projects_created_at_id_idx').on(table.createdAt, table.id),
+  check('projects_next_requirement_number_positive', sql`${table.nextRequirementNumber} >= 1`),
 ]);
 
 export const projectQuestions = pgTable('project_questions', {
@@ -63,6 +65,7 @@ export const projectNotes = pgTable('project_notes', {
 export const projectRequirements = pgTable('project_requirements', {
   id: integer('id').generatedAlwaysAsIdentity().primaryKey(),
   projectId: uuid('project_id').notNull().references(() => projects.id, { onDelete: 'cascade' }),
+  codeNumber: integer('code_number').notNull(),
   statement: text('statement').notNull(),
   kind: text('kind').default('functional').notNull(),
   sourceId: uuid('source_id'),
@@ -75,7 +78,9 @@ export const projectRequirements = pgTable('project_requirements', {
   updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
 }, (table) => [
   uniqueIndex('project_requirements_project_id_id_unique').on(table.projectId, table.id),
+  uniqueIndex('project_requirements_project_code_unique').on(table.projectId, table.codeNumber),
   index('project_requirements_project_source_idx').on(table.projectId, table.sourceId),
+  check('project_requirements_code_number_positive', sql`${table.codeNumber} >= 1`),
   foreignKey({ columns: [table.projectId, table.sourceId], foreignColumns: [projectSources.projectId, projectSources.id], name: 'project_requirements_project_source_fk' }),
   check('project_requirements_priority_pair_valid', sql`(
     (${table.priority} IS NULL AND ${table.priorityRationale} IS NULL)

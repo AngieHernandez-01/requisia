@@ -64,6 +64,7 @@ export interface ExportReportData {
   }[];
   readonly requirements: readonly {
     id: number;
+    codeNumber?: number;
     statement: string;
     kind: string;
     sourceId: string | null;
@@ -118,7 +119,7 @@ export function buildTraceabilityCsv(report: ExportReportData): string {
       .map((q) => `${q.prompt} (${q.status === 'open' ? 'abierta' : 'resuelta'})`)
       .join(' | ');
     return [
-      displayRequirementId(req.id),
+      displayRequirementId(req.codeNumber ?? req.id),
       requirementKindLabel(kind),
       req.statement,
       requirementCompletenessLabel({ hasSource: Boolean(req.sourceId), hasCriterion: Boolean(req.acceptanceCriterion) }),
@@ -170,7 +171,7 @@ export function buildMarkdownReport(report: ExportReportData): string {
         ? { category: req.priority as RequirementPriorityCategory, rationale: req.priorityRationale ?? '' }
         : undefined;
       lines.push(
-        `### ${displayRequirementId(req.id)} · ${requirementKindShortLabel(kind)}`,
+        `### ${displayRequirementId(req.codeNumber ?? req.id)} · ${requirementKindShortLabel(kind)}`,
         '',
         req.statement,
         '',
@@ -193,7 +194,7 @@ export function buildMarkdownReport(report: ExportReportData): string {
   if (outOfScope.length > 0) {
     lines.push("## Fuera de alcance en esta entrega (Won't)", '');
     for (const req of outOfScope) {
-      lines.push(`- **${displayRequirementId(req.id)}:** ${req.statement}${req.priorityRationale ? ` — ${req.priorityRationale}` : ''}`);
+      lines.push(`- **${displayRequirementId(req.codeNumber ?? req.id)}:** ${req.statement}${req.priorityRationale ? ` — ${req.priorityRationale}` : ''}`);
     }
     lines.push('');
   }

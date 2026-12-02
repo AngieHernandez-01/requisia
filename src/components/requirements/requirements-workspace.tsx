@@ -29,6 +29,7 @@ import {
 
 export interface WorkspaceRequirement {
   readonly id: number;
+  readonly codeNumber: number;
   readonly statement: string;
   readonly kind: string;
   readonly sourceId: string | null;
@@ -215,7 +216,7 @@ export function RequirementsWorkspace({
                   : undefined;
                 return (
                   <tr key={requirement.id}>
-                    <td><strong className="req-id-badge">{displayRequirementId(requirement.id)}</strong></td>
+                    <td><strong className="req-id-badge">{displayRequirementId(requirement.codeNumber)}</strong></td>
                     <td>
                       <span className={`kind-badge kind-${kind}`} title={requirementKindLabel(kind)}>
                         {requirementKindShortLabel(kind)}
@@ -285,7 +286,7 @@ export function RequirementsWorkspace({
               <li key={requirement.id} className="requirement-item" id={`requirement-${requirement.id}`}>
                 <div className="requirement-heading">
                   <div className="requirement-heading-badges">
-                    <strong className="req-id-badge">{displayRequirementId(requirement.id)}</strong>
+                    <strong className="req-id-badge">{displayRequirementId(requirement.codeNumber)}</strong>
                     <span className={`kind-badge kind-${kind}`}>{requirementKindLabel(kind)}</span>
                   </div>
                   <span className={isIncomplete ? 'requirement-status incomplete' : 'requirement-status'}>
@@ -337,7 +338,7 @@ export function RequirementsWorkspace({
                 <div className="requirement-actions-grid">
                   <RequirementQuestionLinksForm projectId={projectId} requirement={requirement} questions={questions} />
                   <details className="requirement-edit">
-                    <summary>Editar {displayRequirementId(requirement.id)}</summary>
+                    <summary>Editar {displayRequirementId(requirement.codeNumber)}</summary>
                     <RequirementForm projectId={projectId} sources={sources} requirement={requirement} />
                   </details>
                   <RequirementPriorityForm projectId={projectId} requirement={requirement} />
@@ -345,9 +346,9 @@ export function RequirementsWorkspace({
                 <div className="requirement-card-footer">
                   <ConfirmDeleteButton
                     url={`/api/projects/${projectId}/requirements/${requirement.id}`}
-                    label={`Eliminar ${displayRequirementId(requirement.id)}`}
+                    label={`Eliminar ${displayRequirementId(requirement.codeNumber)}`}
                     confirmLabel="Confirmar eliminación"
-                    toastMessage={`${displayRequirementId(requirement.id)} eliminado.`}
+                    toastMessage={`${displayRequirementId(requirement.codeNumber)} eliminado.`}
                     fallbackError="No se pudo eliminar el requisito."
                   />
                 </div>

@@ -78,6 +78,13 @@
       "when": 1796242416534,
       "tag": "0010_db_indexes_and_timestamps",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1796242966741,
+      "tag": "0011_per_project_requirement_codes",
+      "breakpoints": true
     }
   ]
 }

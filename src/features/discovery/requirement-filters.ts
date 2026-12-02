@@ -14,6 +14,7 @@ export interface RequirementFilterCriteria {
 
 export interface FilterableRequirement {
   readonly id?: number;
+  readonly codeNumber?: number;
   readonly statement?: string;
   readonly kind: string;
   readonly sourceId: string | null;
@@ -43,7 +44,8 @@ export function matchesRequirementFilters(
   }
 
   if (filters.query && filters.query.trim()) {
-    const reqCode = requirement.id !== undefined ? `REQ-${String(requirement.id).padStart(3, '0')}` : '';
+    const num = requirement.codeNumber ?? requirement.id;
+    const reqCode = num !== undefined ? `REQ-${String(num).padStart(3, '0')}` : '';
     const haystack = `${reqCode} ${requirement.statement ?? ''} ${requirement.acceptanceCriterion ?? ''}`;
     if (!matchesProjectName(haystack, filters.query)) return false;
   }

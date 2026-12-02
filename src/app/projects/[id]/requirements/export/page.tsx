@@ -90,7 +90,7 @@ export default async function RequirementsExportPage({ params }: { params: Promi
             return (
               <section className="export-requirement" key={requirement.id} aria-labelledby={`export-req-${requirement.id}`}>
                 <header className="export-requirement-heading">
-                  <h3 id={`export-req-${requirement.id}`}>{displayRequirementId(requirement.id)}</h3>
+                  <h3 id={`export-req-${requirement.id}`}>{displayRequirementId(requirement.codeNumber)}</h3>
                   <p className={source && requirement.acceptanceCriterion ? 'export-state' : 'export-state export-state-incomplete'}>
                     {requirementCompletenessLabel({ hasSource: Boolean(source), hasCriterion: Boolean(requirement.acceptanceCriterion) })}
                   </p>
@@ -115,7 +115,7 @@ export default async function RequirementsExportPage({ params }: { params: Promi
             <ul>
               {outOfScopeRequirements.map((req) => (
                 <li key={req.id}>
-                  <strong>{displayRequirementId(req.id)}:</strong> {req.statement}
+                  <strong>{displayRequirementId(req.codeNumber)}:</strong> {req.statement}
                   {req.priorityRationale ? ` — ${req.priorityRationale}` : ''}
                 </li>
               ))}

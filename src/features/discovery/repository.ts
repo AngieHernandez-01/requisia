@@ -182,6 +182,7 @@ export async function listProjectRequirements(projectId: string) {
   const db = getDatabase();
   const requirements = await db.select({
     id: projectRequirements.id,
+    codeNumber: projectRequirements.codeNumber,
     statement: projectRequirements.statement,
     kind: projectRequirements.kind,
     sourceId: projectRequirements.sourceId,
@@ -225,6 +226,7 @@ export async function readProjectExportReport(projectId: string) {
         .orderBy(asc(projectQuestions.createdAt), asc(projectQuestions.id)),
       tx.select({
         id: projectRequirements.id,
+        codeNumber: projectRequirements.codeNumber,
         statement: projectRequirements.statement,
         kind: projectRequirements.kind,
         sourceId: projectRequirements.sourceId,
@@ -317,17 +319,23 @@ export async function saveRequirementPriority(projectId: string, requirementId: 
 export async function saveProjectRequirement(projectId: string, input: RequirementInput) {
   const db = getDatabase();
   return db.transaction(async (tx) => {
-    const [project] = await tx.select({ id: projects.id }).from(projects).where(eq(projects.id, projectId)).limit(1);
-    if (!project) return undefined;
+    const [allocated] = await tx.update(projects)
+      .set({ nextRequirementNumber: sql`${projects.nextRequirementNumber} + 1` })
+      .where(eq(projects.id, projectId))
+      .returning({ nextRequirementNumber: projects.nextRequirementNumber });
+    if (!allocated) return undefined;
+    const codeNumber = allocated.nextRequirementNumber - 1;
     if (input.sourceId) await assertProjectSource(projectId, input.sourceId, tx);
     const [requirement] = await tx.insert(projectRequirements).values({
       projectId,
+      codeNumber,
       statement: input.statement,
       kind: input.kind,
       sourceId: input.sourceId ?? null,
       acceptanceCriterion: input.acceptanceCriterion ?? null,
     }).returning({
       id: projectRequirements.id,
+      codeNumber: projectRequirements.codeNumber,
       statement: projectRequirements.statement,
       kind: projectRequirements.kind,
       sourceId: projectRequirements.sourceId,
@@ -546,6 +554,7 @@ export async function seedExampleProject() {
         'Debe operar en navegadores de escritorio y móvil del campus sin instalar apps nativas.',
         'Las devoluciones deben respetar el horario del laboratorio (08:00 a 18:00).',
       ],
+      nextRequirementNumber: 5,
     }).returning({ id: projects.id, name: projects.name });
 
     const [policySource, interviewSource] = await tx.insert(projectSources).values([
@@ -597,6 +606,7 @@ export async function seedExampleProject() {
     const [req1, req2] = await tx.insert(projectRequirements).values([
       {
         projectId,
+        codeNumber: 1,
         statement: 'Un estudiante puede solicitar el préstamo de una cámara para una fecha disponible.',
         sourceId: policySource!.id,
         acceptanceCriterion: 'Dado un equipo disponible y una fecha válida, cuando el estudiante envía la solicitud, entonces el sistema registra el pedido como pendiente de aprobación del laboratorio.',
@@ -607,6 +617,7 @@ export async function seedExampleProject() {
       },
       {
         projectId,
+        codeNumber: 2,
         statement: 'El personal técnico puede aprobar o rechazar solicitudes con un motivo visible para el estudiante.',
         sourceId: interviewSource!.id,
         acceptanceCriterion: 'Dada una solicitud pendiente, cuando el técnico la rechaza indicando un motivo, entonces el estudiante ve el estado y la razón en su historial.',
@@ -617,6 +628,7 @@ export async function seedExampleProject() {
       },
       {
         projectId,
+        codeNumber: 3,
         statement: 'Un estudiante puede reprogramar una reserva existente antes de la hora de retiro.',
         kind: 'functional',
         sourceId: null,
@@ -628,6 +640,7 @@ export async function seedExampleProject() {
       },
       {
         projectId,
+        codeNumber: 4,
         statement: 'La consulta de disponibilidad de equipos debe responder en menos de 2 segundos para 50 estudiantes simultáneos.',
         kind: 'non_functional',
         sourceId: policySource!.id,
