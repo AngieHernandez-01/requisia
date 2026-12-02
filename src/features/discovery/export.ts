@@ -189,6 +189,15 @@ export function buildMarkdownReport(report: ExportReportData): string {
     }
   }
 
+  const outOfScope = report.requirements.filter((r) => r.priority === 'wont');
+  if (outOfScope.length > 0) {
+    lines.push("## Fuera de alcance en esta entrega (Won't)", '');
+    for (const req of outOfScope) {
+      lines.push(`- **${displayRequirementId(req.id)}:** ${req.statement}${req.priorityRationale ? ` — ${req.priorityRationale}` : ''}`);
+    }
+    lines.push('');
+  }
+
   lines.push('## Fuentes registradas', '');
   if (report.sources.length === 0) {
     lines.push('_Aún no hay fuentes guardadas._', '');

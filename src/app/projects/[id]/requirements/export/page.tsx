@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { PrintReportButton } from '../../../../../components/print-report-button.tsx';
 import { displayRequirementId, priorityLabel, questionAnchorId, requirementCompletenessLabel, requirementKindLabel, reviewStateLabel } from '../../../../../features/discovery/export.ts';
+import { analyzeMoscowBalance } from '../../../../../features/discovery/requirement-filters.ts';
 import { readProjectExportReport } from '../../../../../features/discovery/repository.ts';
 import { projectIdFromRoute, type CriterionReviewState, type RequirementKind, type RequirementPriorityCategory } from '../../../../../features/discovery/web.ts';
 
@@ -14,6 +15,12 @@ export default async function RequirementsExportPage({ params }: { params: Promi
   if (!report) notFound();
   const questionNumbers = new Map(report.questions.map((question, index) => [question.id, index + 1]));
 
+  const openQuestionsCount = report.questions.filter((q) => q.status === 'open').length;
+  const incompleteReqCount = report.requirements.filter((r) => !r.sourceId || !r.acceptanceCriterion).length;
+  const pendingReviewCount = report.requirements.filter((r) => r.criterionReviewState === 'pending').length;
+  const balance = analyzeMoscowBalance(report.requirements);
+  const outOfScopeRequirements = report.requirements.filter((r) => r.priority === 'wont');
+
   return (
     <main className="export-shell">
       <nav className="export-navigation" aria-label="Navegación del informe">
@@ -23,6 +30,24 @@ export default async function RequirementsExportPage({ params }: { params: Promi
         <a href={`/api/projects/${id}/export?format=csv`} download>Descargar Matriz (.csv)</a>
       </nav>
       <PrintReportButton />
+      <aside className="export-checklist" aria-labelledby="pre-export-title">
+        <h2 id="pre-export-title">Revisión antes de entregar</h2>
+        <ul>
+          <li>
+            <strong>{openQuestionsCount}</strong> {openQuestionsCount === 1 ? 'pregunta abierta' : 'preguntas abiertas'} sin respuesta
+          </li>
+          <li>
+            <strong>{incompleteReqCount}</strong> {incompleteReqCount === 1 ? 'requisito incompleto' : 'requisitos incompletos'} (sin fuente o sin criterio)
+          </li>
+          <li>
+            <strong>{pendingReviewCount}</strong> {pendingReviewCount === 1 ? 'criterio pendiente' : 'criterios pendientes'} de revisión
+          </li>
+          <li>
+            <strong>{balance.unprioritized}</strong> {balance.unprioritized === 1 ? 'requisito sin priorizar' : 'requisitos sin priorizar'}
+            {balance.exceedsSixtyPercent ? ` · Alerta MoSCoW: ${balance.mustPercent}% en Must (> 60%)` : ''}
+          </li>
+        </ul>
+      </aside>
       <article className="export-report" aria-labelledby="report-title">
         <header className="export-header">
           <p className="export-kicker">REQUISIA · ESPECIFICACIÓN DE REQUISITOS</p>
@@ -40,6 +65,18 @@ export default async function RequirementsExportPage({ params }: { params: Promi
           <p>{report.problem || <span className="export-muted">Aún no definido</span>}</p>
           <h3>Personas afectadas</h3>
           {report.affectedPeople?.length ? <ul>{report.affectedPeople.map((person, index) => <li key={`${index}-${person}`}>{person}</li>)}</ul> : <p className="export-muted">Aún no definido</p>}
+          {report.assumptions?.length ? (
+            <>
+              <h3>Supuestos</h3>
+              <ul>{report.assumptions.map((item, index) => <li key={`a-${index}`}>{item}</li>)}</ul>
+            </>
+          ) : null}
+          {report.constraints?.length ? (
+            <>
+              <h3>Restricciones</h3>
+              <ul>{report.constraints.map((item, index) => <li key={`c-${index}`}>{item}</li>)}</ul>
+            </>
+          ) : null}
         </section>
 
         <section className="export-section" aria-labelledby="requirements-title">
@@ -71,6 +108,20 @@ export default async function RequirementsExportPage({ params }: { params: Promi
             );
           }) : <p className="export-muted">Aún no hay requisitos guardados.</p>}
         </section>
+
+        {outOfScopeRequirements.length > 0 && (
+          <section className="export-section" aria-labelledby="out-of-scope-title">
+            <h2 id="out-of-scope-title">Fuera de alcance en esta entrega (Won&apos;t)</h2>
+            <ul>
+              {outOfScopeRequirements.map((req) => (
+                <li key={req.id}>
+                  <strong>{displayRequirementId(req.id)}:</strong> {req.statement}
+                  {req.priorityRationale ? ` — ${req.priorityRationale}` : ''}
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
 
         <section className="export-section export-reference-section" aria-labelledby="sources-title">
           <h2 id="sources-title">Fuentes registradas</h2>
