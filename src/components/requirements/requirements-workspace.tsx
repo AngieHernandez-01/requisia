@@ -11,6 +11,7 @@ import {
   reviewStateLabel,
 } from '../../features/discovery/export.ts';
 import {
+  analyzeMoscowBalance,
   matchesRequirementFilters,
   type RequirementKindFilter,
   type RequirementPriorityFilter,
@@ -55,21 +56,27 @@ export function RequirementsWorkspace({
   const [statusFilter, setStatusFilter] = useState<RequirementStatusFilter>('all');
   const [priorityFilter, setPriorityFilter] = useState<RequirementPriorityFilter>('all');
   const [kindFilter, setKindFilter] = useState<RequirementKindFilter>('all');
+  const [query, setQuery] = useState('');
+
+  const balance = analyzeMoscowBalance(requirements);
 
   const filtered = requirements.filter((requirement) =>
     matchesRequirementFilters(requirement, {
       status: statusFilter,
       priority: priorityFilter,
       kind: kindFilter,
+      query,
     }),
   );
 
-  const hasActiveFilters = statusFilter !== 'all' || priorityFilter !== 'all' || kindFilter !== 'all';
+  const hasActiveFilters =
+    statusFilter !== 'all' || priorityFilter !== 'all' || kindFilter !== 'all' || query.trim().length > 0;
 
   function resetFilters() {
     setStatusFilter('all');
     setPriorityFilter('all');
     setKindFilter('all');
+    setQuery('');
   }
 
   return (
@@ -81,9 +88,36 @@ export function RequirementsWorkspace({
         </span>
       </div>
 
+      {balance.prioritizedTotal > 0 && (
+        <div className="moscow-balance-card" aria-label="Equilibrio de prioridades MoSCoW">
+          <div className="moscow-balance-header">
+            <span>Distribución MoSCoW ({balance.prioritizedTotal} priorizados)</span>
+            <div className="moscow-counts">
+              <span className="moscow-chip chip-must">Must: {balance.must} ({balance.mustPercent}%)</span>
+              <span className="moscow-chip chip-should">Should: {balance.should}</span>
+              <span className="moscow-chip chip-could">Could: {balance.could}</span>
+              <span className="moscow-chip chip-wont">Won&apos;t: {balance.wont}</span>
+            </div>
+          </div>
+          {balance.exceedsSixtyPercent && (
+            <p className="moscow-alert" role="note">
+              Más del 60% de los requisitos priorizados están en <strong>Must</strong> ({balance.mustPercent}%). Según la regla DSDM del 60%, revisa si alguno tiene alternativa temporal y debería pasar a <strong>Should</strong> o <strong>Could</strong>.
+            </p>
+          )}
+        </div>
+      )}
+
       {requirements.length > 0 && (
         <div className="requirements-toolbar">
           <div className="filter-controls" role="group" aria-label="Filtrar requisitos">
+            <input
+              type="search"
+              className="filter-search-input"
+              aria-label="Buscar requisitos"
+              placeholder="Buscar por ID o texto…"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+            />
             <select
               aria-label="Filtrar por estado"
               value={statusFilter}
