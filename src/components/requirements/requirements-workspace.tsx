@@ -19,9 +19,19 @@ import {
   type RequirementPriorityFilter,
   type RequirementStatusFilter,
 } from '../../features/discovery/requirement-filters.ts';
+import type {
+  RequirementChecklistItem,
+  RequirementCustomTable,
+  RequirementMeasurement,
+} from '../../features/discovery/schema.ts';
 import type { CriterionReviewState, RequirementKind, RequirementPriorityCategory } from '../../features/discovery/web.ts';
 import { ConfirmDeleteButton } from '../ui/confirm-delete-button.tsx';
 import { LayoutGridIcon, TableIcon } from '../ui/icons.tsx';
+import {
+  RequirementBlocksEditor,
+  RequirementRichBlocksView,
+  type AttachmentSummary,
+} from './requirement-blocks-editor.tsx';
 import {
   CriterionReviewForm,
   RequirementForm,
@@ -43,6 +53,9 @@ export interface WorkspaceRequirement {
   readonly criterionReviewRevision: number;
   readonly priority: string | null;
   readonly priorityRationale: string | null;
+  readonly measurements?: readonly RequirementMeasurement[] | null;
+  readonly checklist?: readonly RequirementChecklistItem[] | null;
+  readonly customTables?: readonly RequirementCustomTable[] | null;
   readonly questionLinks: readonly { id: string; prompt: string; status: 'open' | 'resolved' }[];
 }
 
@@ -51,11 +64,13 @@ export function RequirementsWorkspace({
   requirements,
   sources,
   questions,
+  attachments = [],
 }: {
   readonly projectId: string;
   readonly requirements: readonly WorkspaceRequirement[];
   readonly sources: readonly { id: string; title: string }[];
   readonly questions: readonly { id: string; prompt: string; status: 'open' | 'resolved' }[];
+  readonly attachments?: readonly AttachmentSummary[];
 }) {
   const [view, setView] = useState<'cards' | 'matrix'>('cards');
   const [statusFilter, setStatusFilter] = useState<RequirementStatusFilter>('all');
@@ -345,6 +360,14 @@ export function RequirementsWorkspace({
                   acceptanceCriterion: requirement.acceptanceCriterion,
                   state: requirement.criterionReviewState as CriterionReviewState,
                 }} />
+                <RequirementRichBlocksView
+                  projectId={projectId}
+                  requirementId={requirement.id}
+                  measurements={requirement.measurements ?? []}
+                  checklist={requirement.checklist ?? []}
+                  customTables={requirement.customTables ?? []}
+                  attachments={attachments.filter((att) => att.requirementId === requirement.id)}
+                />
                 <div className="requirement-actions-grid">
                   <RequirementQuestionLinksForm projectId={projectId} requirement={requirement} questions={questions} />
                   <details className="requirement-edit">
@@ -354,6 +377,15 @@ export function RequirementsWorkspace({
                   <RequirementPriorityForm projectId={projectId} requirement={requirement} />
                 </div>
                 <div className="requirement-card-footer">
+                  <RequirementBlocksEditor
+                    projectId={projectId}
+                    requirementId={requirement.id}
+                    requirementCode={displayRequirementId(requirement.codeNumber)}
+                    initialMeasurements={requirement.measurements ?? []}
+                    initialChecklist={requirement.checklist ?? []}
+                    initialTables={requirement.customTables ?? []}
+                    attachments={attachments.filter((att) => att.requirementId === requirement.id)}
+                  />
                   <ConfirmDeleteButton
                     url={`/api/projects/${projectId}/requirements/${requirement.id}`}
                     label={`Eliminar ${displayRequirementId(requirement.codeNumber)}`}

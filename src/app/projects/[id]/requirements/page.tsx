@@ -5,7 +5,7 @@ import { RequirementsWorkspace } from '../../../../components/requirements/requi
 import { Breadcrumbs } from '../../../../components/ui/breadcrumbs.tsx';
 import { ProgressBar } from '../../../../components/ui/progress-bar.tsx';
 import { ProjectTabs } from '../../../../components/ui/project-tabs.tsx';
-import { listProjectQuestions, listProjectRequirements, listProjectSources, readProject } from '../../../../features/discovery/repository.ts';
+import { listProjectAttachments, listProjectQuestions, listProjectRequirements, listProjectSources, readProject } from '../../../../features/discovery/repository.ts';
 import { projectIdFromRoute } from '../../../../features/discovery/web.ts';
 
 export const dynamic = 'force-dynamic';
@@ -15,7 +15,12 @@ export default async function RequirementsPage({ params }: { params: Promise<{ i
   try { id = projectIdFromRoute((await params).id); } catch { notFound(); }
   const project = await readProject(id);
   if (!project) notFound();
-  const [sources, requirements, questions] = await Promise.all([listProjectSources(id), listProjectRequirements(id), listProjectQuestions(id)]);
+  const [sources, requirements, questions, attachments] = await Promise.all([
+    listProjectSources(id),
+    listProjectRequirements(id),
+    listProjectQuestions(id),
+    listProjectAttachments(id),
+  ]);
 
   const incompleteCount = requirements.filter((req) => !req.sourceId || !req.acceptanceCriterion).length;
   const unprioritizedCount = requirements.filter((req) => !req.priority).length;
@@ -76,6 +81,7 @@ export default async function RequirementsPage({ params }: { params: Promise<{ i
         requirements={requirements}
         sources={sources}
         questions={questions}
+        attachments={attachments}
       />
 
       <section id="new-requirement" className="panel new-requirement-panel" aria-labelledby="new-requirement-heading">

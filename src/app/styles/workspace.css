@@ -601,10 +601,13 @@
 }
 
 .requirement-card-footer {
-  padding-top: 6px;
+  padding-top: 10px;
   border-top: 1px solid var(--line);
   display: flex;
-  justify-content: flex-end;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
 }
 
 /* ==========================================================================
@@ -1959,4 +1962,350 @@ select:hover {
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
+}
+
+/* ==========================================================================
+   Multidisciplinary Rich Blocks (Plans, Measurements, Checklist, Tables)
+   ========================================================================== */
+.rich-blocks-section {
+  display: grid;
+  gap: 10px;
+}
+
+.rich-block-card {
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+
+.rich-block-title {
+  margin: 0;
+  color: var(--ink-secondary);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.table-scroll {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.measurements-table,
+.custom-data-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13.5px;
+}
+
+.measurements-table th,
+.measurements-table td,
+.custom-data-table th,
+.custom-data-table td {
+  padding: 7px 10px;
+  border: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+
+.measurements-table th,
+.custom-data-table th {
+  background: var(--surface-subtle);
+  color: var(--ink-secondary);
+  font-weight: 650;
+  font-size: 12.5px;
+}
+
+.measurements-table .numeric-cell {
+  font-family: var(--mono);
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.checklist-view {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+
+.checklist-label {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  cursor: pointer;
+  font-size: 14px;
+  color: var(--ink);
+}
+
+.checklist-label input[type="checkbox"] {
+  margin-top: 3px;
+  width: 16px;
+  height: 16px;
+  accent-color: var(--accent);
+  flex: 0 0 auto;
+}
+
+.checklist-item.checked .checklist-label span {
+  text-decoration: line-through;
+  color: var(--muted);
+}
+
+.attachment-gallery {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+  gap: 10px;
+}
+
+.attachment-thumb {
+  margin: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+  background: var(--surface-subtle);
+  display: grid;
+}
+
+.attachment-thumb a {
+  display: block;
+  background: var(--surface);
+}
+
+.attachment-thumb img {
+  display: block;
+  width: 100%;
+  height: 120px;
+  object-fit: cover;
+}
+
+.attachment-thumb figcaption {
+  padding: 7px 9px;
+  display: grid;
+  gap: 2px;
+  font-size: 12px;
+}
+
+.attachment-caption-title {
+  color: var(--ink);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.attachment-file-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.attachment-file-pill {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface-subtle);
+  color: var(--accent);
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.attachment-file-pill:hover {
+  border-color: var(--accent-border);
+  background: var(--accent-soft);
+}
+
+.rich-blocks-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.trigger-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 11.5px;
+  font-weight: 700;
+}
+
+/* SlideDrawer Rich Blocks Editor */
+.drawer-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 14px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--line);
+}
+
+.drawer-tab {
+  min-height: 36px;
+  padding: 0 11px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface-subtle);
+  color: var(--ink-secondary);
+  font: 600 13px/1 var(--sans);
+  cursor: pointer;
+}
+
+.drawer-tab.active {
+  border-color: var(--accent-border);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.drawer-section {
+  display: grid;
+  gap: 12px;
+}
+
+.drawer-editor-form {
+  display: grid;
+  gap: 10px;
+}
+
+.drawer-editor-form label {
+  display: grid;
+  gap: 5px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink-secondary);
+}
+
+.drawer-editor-form input[type="text"],
+.drawer-editor-form input[type="file"],
+.measurement-edit-row input,
+.checklist-edit-row input[type="text"],
+.custom-table-editor input[type="text"] {
+  width: 100%;
+  min-width: 0;
+  min-height: 38px;
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 13.5px;
+}
+
+.drawer-rows-stack {
+  display: grid;
+  gap: 8px;
+}
+
+.measurement-edit-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 0.9fr) minmax(0, 0.7fr) auto;
+  gap: 6px;
+  align-items: center;
+}
+
+.checklist-edit-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: center;
+}
+
+.drawer-actions-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.drawer-attachment-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+
+.drawer-attachment-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface-subtle);
+  font-size: 13px;
+}
+
+.danger-link-button {
+  min-height: 32px;
+  padding: 0 8px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--error);
+  font: 600 12.5px/1 var(--sans);
+  cursor: pointer;
+}
+
+.danger-link-button:hover {
+  border-color: var(--error-border);
+  background: var(--error-soft);
+}
+
+.custom-table-editor {
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface-subtle);
+  display: grid;
+  gap: 10px;
+}
+
+.custom-table-editor-header {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: center;
+}
+
+.editable-grid-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.editable-grid-table th,
+.editable-grid-table td {
+  padding: 4px;
+  vertical-align: middle;
+}
+
+.col-header-edit {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.row-action-col {
+  width: 34px;
+  text-align: center;
 }
