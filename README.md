@@ -1,31 +1,47 @@
-# Requisia V1
+# Requisia
 
-Requisia helps students turn an unclear project problem into a small, evidence-linked set of requirements, track what remains unresolved, and export a readable specification. It is an educational outline inspired by ISO/IEC/IEEE 29148:2018, not a claim of compliance. See the [V1 specification](docs/specs/v1.md) and [current project status](docs/status.md).
+Requisia helps students turn an unclear project problem into a small, evidence-linked, prioritized set of requirements, track what remains unresolved, and export a readable specification. It is an educational outline inspired by **ISO/IEC/IEEE 29148:2018** and **MoSCoW (DSDM)**, not a claim of formal compliance. See the [V1 specification](docs/specs/v1.md), [architecture](docs/architecture.md), and [project status](docs/status.md).
+
+## Key capabilities
+
+- **Discovery workspace:** capture project context (problem, affected people, optional **assumptions** and **constraints**), HTTP(S) source references, linked notes, and open/resolved questions (with safe edit, delete, and question reopening).
+- **One-click example project:** load a realistic lab-equipment booking project from the empty home state to explore the entire workflow immediately.
+- **Traceable requirements (`REQ-001` per project):**
+  - Classify requirements as **Functional (FR)** or **Non-functional (NFR)**.
+  - Draft incomplete requirements safely — missing source or acceptance criterion is explicitly flagged, never disguised as approved.
+  - Built-in **Dado / Cuando / Entonces (BDD)** and **error-case** criterion templates, plus **non-blocking ISO 29148 quality hints** for ambiguous terms, compound statements, and implementation details.
+  - Explicit **criterion review** workflow whenever a student declares a meaning change.
+- **MoSCoW prioritization & balance:** assign `Must`, `Should`, `Could`, or `Won't` with a mandatory rationale, plus a live distribution bar that alerts when `Must` exceeds the DSDM **60% rule**.
+- **Cards & Traceability Matrix (RTM):** switch between Cards and a filterable **RTM table** with text search and status/priority/kind filters.
+- **Multi-format exports & pre-delivery checklist:**
+  - Dedicated **A4 printable PDF** report generated from a `REPEATABLE READ` PostgreSQL snapshot, including a screen-only **pre-delivery review checklist** and an explicit **Out of scope (`Won't`)** section.
+  - One-click **Markdown (`.md`)** specification and **CSV RTM (`.csv`, UTF-8 BOM)** downloads.
+- **Modern responsive UX:** light mode by default with a persistent dark mode toggle, slide-over edit drawers, toast feedback, 320px+ responsive reflow, and an installable **PWA Web App Manifest**.
 
 ## Scope and data
 
-V1 is a local, unauthenticated workspace for one person at a time. It is not a public service, and it has no accounts, real-time collaboration, offline mode, native mobile app, automatic requirement generation, or external-data integrations. Do not expose it to a network or store sensitive information. Source references are saved as links; Requisia does not fetch them.
+Requisia currently runs as a **local, unauthenticated workspace** for one person at a time. It has no accounts, real-time collaboration, automatic AI requirement generation, or external-data integrations. Do not expose it to a public network or store sensitive information. Source references are saved as links; Requisia does not fetch them.
 
-The app runs on the host. Docker Compose starts **only PostgreSQL 18**, bound to loopback, and stores its data in a named volume. Normal `stop` and `down` preserve that volume. `docker compose down -v` removes it and permanently deletes the local database.
+The app runs on the host. Docker Compose starts **only PostgreSQL 18**, bound to `127.0.0.1`, and stores its data in a named volume. Normal `stop` and `down` preserve that volume; `docker compose down -v` permanently deletes the local database.
 
 ## Run locally
 
 Prerequisites: Docker with the Compose plugin, Node.js 22, and npm.
 
-1. Create `.env` only if it does not already exist, then edit it. Do not overwrite an existing `.env`:
+1. Create `.env` only if it does not already exist, then edit it:
 
    ```sh
    test -e .env || cp .env.example .env
    ```
 
-2. Replace `replace-with-a-local-password` in both `POSTGRES_PASSWORD` and `DATABASE_URL` with the same private local password (URL-encode it in `DATABASE_URL` if it has URL-reserved characters). If you change `POSTGRES_PORT`, update the port in `DATABASE_URL` too. Keep `.env` private; never commit or share it.
+2. Replace `replace-with-a-local-password` in both `POSTGRES_PASSWORD` and `DATABASE_URL` with the same private local password (URL-encode it in `DATABASE_URL` if it has URL-reserved characters). Keep `.env` private; never commit or share it.
 3. Start and wait for PostgreSQL:
 
    ```sh
    docker compose up -d --wait db
    ```
 
-4. Install dependencies, apply the database migrations, and start the host app:
+4. Install dependencies, apply database migrations, and start the app:
 
    ```sh
    npm ci
@@ -35,50 +51,48 @@ Prerequisites: Docker with the Compose plugin, Node.js 22, and npm.
 
 5. Open <http://127.0.0.1:3000>.
 
-To stop the database without deleting saved data, run `docker compose stop` or `docker compose down`. Keep the named volume unless you intentionally want to erase the database.
-
-## First project workflow
-
-1. Select **Nuevo proyecto** and save a project with its name; context can be left blank initially.
-2. From the saved project, open **Editar contexto** to add or update the problem and affected people. Save without inventing answers; context can remain incomplete.
-3. Add notes, source references, and unanswered questions. Keep uncertain questions open until there is evidence to answer them. Use **Resolver pregunta** to record the answer; existing note and requirement links still lead to that question.
-4. Draft requirements with their source and acceptance criterion. Incomplete drafts can be saved and are identified as incomplete; requirement IDs remain stable when wording changes.
-5. Assign each first-delivery priority yourself—Must, Should, Could, or Won't (this time)—and record the reason. Requisia does not assign priorities or treat them as approval.
-6. If you change a requirement's meaning, explicitly declare that change and confirm it. Review its linked acceptance criterion and explicitly mark the current criterion reviewed; ordinary wording edits do not silently change review state.
-7. From the requirements page, choose **Exportar PDF**, then **Imprimir o guardar PDF**. In the browser print dialog, choose **Guardar como PDF**. The report uses saved data and includes IDs, trace links, criteria, priorities and reasons, plus open, incomplete, and pending items.
+To stop PostgreSQL without deleting saved data, run `docker compose stop` or `docker compose down`.
 
 ## Validation
 
-Run the checks from the project directory:
+Run the full local checks from the project directory:
 
 ```sh
+npm run lint
 npm test
 npm run typecheck
 npm run build
 ```
 
-The browser/database integration test requires Chromium (default: `/usr/bin/chromium`, or set `CHROMIUM_PATH`), a running app, and a **separate disposable PostgreSQL database**. It creates synthetic projects and records, exercises persistence and PDF-report rendering, and must not be pointed at a database containing user data.
+### Browser & database E2E test
 
-For example, in a dedicated terminal, start an isolated database on a separate port and with a separate Compose volume:
+The Playwright E2E suite (`scripts/e2e.mjs`) requires Chromium (default `/usr/bin/chromium`, or set `CHROMIUM_PATH`), a running app, and a **separate disposable PostgreSQL database** — never point it at user data.
 
-```sh
-POSTGRES_DB=requisia_e2e POSTGRES_USER=requisia_e2e POSTGRES_PASSWORD=e2e-local-only POSTGRES_PORT=55432 \
-  docker compose -p requisia-e2e up -d --wait db
-```
+1. Start an isolated disposable database:
 
-In another terminal, use that database for migrations and the app, then run the browser flow:
+   ```sh
+   POSTGRES_DB=requisia_e2e POSTGRES_USER=requisia_e2e POSTGRES_PASSWORD=e2e-local-only POSTGRES_PORT=55432 \
+     docker compose -p requisia-e2e up -d --wait db
+   ```
 
-```sh
-export POSTGRES_DB=requisia_e2e POSTGRES_USER=requisia_e2e POSTGRES_PASSWORD=e2e-local-only POSTGRES_PORT=55432
-export DATABASE_URL='postgres://requisia_e2e:e2e-local-only@127.0.0.1:55432/requisia_e2e'
-npm run db:migrate
-npm run dev -- --port 3001
-```
+2. Migrate and run the app against the disposable database:
 
-With the app running, run the integration test in a third terminal:
+   ```sh
+   export POSTGRES_DB=requisia_e2e POSTGRES_USER=requisia_e2e POSTGRES_PASSWORD=e2e-local-only POSTGRES_PORT=55432
+   export DATABASE_URL='postgres://requisia_e2e:e2e-local-only@127.0.0.1:55432/requisia_e2e'
+   npm run db:migrate
+   npm run dev -- --port 3001
+   ```
 
-```sh
-BASE_URL=http://127.0.0.1:3001 npm run test:e2e
-```
+3. Run the E2E suite:
 
-Afterwards, stop the disposable app and this dedicated Compose project using the same environment settings. The integration test uses generated synthetic data; never aim it at a real project database.
+   ```sh
+   BASE_URL=http://127.0.0.1:3001 npm run test:e2e
+   ```
+
+4. Tear down the disposable database afterwards:
+
+   ```sh
+   POSTGRES_DB=requisia_e2e POSTGRES_USER=requisia_e2e POSTGRES_PASSWORD=e2e-local-only POSTGRES_PORT=55432 \
+     docker compose -p requisia-e2e down -v
+   ```
