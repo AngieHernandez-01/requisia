@@ -1,66 +1,213 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { PrintReportButton } from '../../../../../components/print-report-button.tsx';
-import { displayRequirementId, priorityLabel, questionAnchorId, requirementCompletenessLabel, requirementKindLabel, reviewStateLabel } from '../../../../../features/discovery/export.ts';
+import { Breadcrumbs } from '../../../../../components/ui/breadcrumbs.tsx';
+import { DownloadIcon, PencilIcon } from '../../../../../components/ui/icons.tsx';
+import {
+  displayRequirementId,
+  exportStandardLabel,
+  nfrCategoryLabel,
+  parseExportStandard,
+  priorityLabel,
+  questionAnchorId,
+  requirementCompletenessLabel,
+  requirementKindLabel,
+  requirementKindShortLabel,
+  reviewStateLabel,
+  verificationMethodLabel,
+  type ExportStandard,
+} from '../../../../../features/discovery/export.ts';
 import { analyzeMoscowBalance } from '../../../../../features/discovery/requirement-filters.ts';
 import { readProjectExportReport } from '../../../../../features/discovery/repository.ts';
 import { projectIdFromRoute, type CriterionReviewState, type RequirementKind, type RequirementPriorityCategory } from '../../../../../features/discovery/web.ts';
 
 export const dynamic = 'force-dynamic';
 
-export default async function RequirementsExportPage({ params }: { params: Promise<{ id?: string }> }) {
+const STANDARDS: readonly { id: ExportStandard; short: string; badge: string }[] = [
+  { id: 'iso29148', short: 'ISO/IEC/IEEE 29148:2018', badge: 'Vigente' },
+  { id: 'ieee830', short: 'IEEE 830', badge: 'Clásico' },
+  { id: 'agile', short: 'Ágil / Volere', badge: 'MoSCoW' },
+];
+
+export default async function RequirementsExportPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id?: string }>;
+  searchParams: Promise<{ standard?: string }>;
+}) {
   let id: string;
   try { id = projectIdFromRoute((await params).id); } catch { notFound(); }
+  const standard = parseExportStandard((await searchParams).standard);
   const report = await readProjectExportReport(id);
   if (!report) notFound();
-  const questionNumbers = new Map(report.questions.map((question, index) => [question.id, index + 1]));
+  const data = report;
 
-  const openQuestionsCount = report.questions.filter((q) => q.status === 'open').length;
-  const incompleteReqCount = report.requirements.filter((r) => !r.sourceId || !r.acceptanceCriterion).length;
-  const pendingReviewCount = report.requirements.filter((r) => r.criterionReviewState === 'pending').length;
-  const balance = analyzeMoscowBalance(report.requirements);
-  const outOfScopeRequirements = report.requirements.filter((r) => r.priority === 'wont');
+  const questionNumbers = new Map(data.questions.map((question, index) => [question.id, index + 1]));
+  const openQuestionsCount = data.questions.filter((q) => q.status === 'open').length;
+  const resolvedQuestionsCount = data.questions.filter((q) => q.status === 'resolved').length;
+  const incompleteReqCount = data.requirements.filter((r) => !r.sourceId || !r.acceptanceCriterion).length;
+  const pendingReviewCount = data.requirements.filter((r) => r.criterionReviewState === 'pending').length;
+  const balance = analyzeMoscowBalance(data.requirements);
+  const functionalReqs = data.requirements.filter((r) => (r.kind || 'functional') !== 'non_functional');
+  const nonFunctionalReqs = data.requirements.filter((r) => r.kind === 'non_functional');
+  const outOfScopeRequirements = data.requirements.filter((r) => r.priority === 'wont');
+
+  function renderRequirementCard(requirement: (typeof data.requirements)[number]) {
+    const priority = requirement.priority ? {
+      category: requirement.priority as RequirementPriorityCategory,
+      rationale: requirement.priorityRationale ?? '',
+    } : undefined;
+    const source = data.sources.find((item) => item.id === requirement.sourceId);
+    const kind = (requirement.kind || 'functional') as RequirementKind;
+    const nfrLabel = nfrCategoryLabel(requirement.nfrCategory);
+    return (
+      <section className="export-requirement" key={requirement.id} aria-labelledby={`export-req-${requirement.id}`}>
+        <header className="export-requirement-heading">
+          <div className="export-req-id-group">
+            <h3 id={`export-req-${requirement.id}`}>{displayRequirementId(requirement.codeNumber)}</h3>
+            <span className="export-kind-chip">{requirementKindShortLabel(kind)}{nfrLabel ? ` · ${nfrLabel}` : ''}</span>
+          </div>
+          <p className={source && requirement.acceptanceCriterion ? 'export-state' : 'export-state export-state-incomplete'}>
+            {requirementCompletenessLabel({ hasSource: Boolean(source), hasCriterion: Boolean(requirement.acceptanceCriterion) })}
+          </p>
+        </header>
+        <p className="export-statement">{requirement.statement}</p>
+        <dl className="export-fields">
+          <div><dt>Tipo</dt><dd>{requirementKindLabel(kind)}{nfrLabel ? ` · ${nfrLabel}` : ''}</dd></div>
+          <div><dt>Método de verificación</dt><dd>{verificationMethodLabel(requirement.verificationMethod)}</dd></div>
+          <div><dt>Fuente</dt><dd>{source ? <><a href={source.url}>{source.title}</a><span className="export-url">{source.url}</span></> : <span className="export-missing">Falta una fuente de este proyecto</span>}</dd></div>
+          <div><dt>{standard === 'agile' ? 'Fit Criterion (BDD)' : 'Criterio de aceptación'}</dt><dd>{requirement.acceptanceCriterion || <span className="export-missing">Falta definir el criterio</span>}</dd></div>
+          <div><dt>Estado de revisión del criterio</dt><dd>{reviewStateLabel(requirement.criterionReviewState as CriterionReviewState)}{requirement.criterionReviewState === 'pending' && ` · revisión ${requirement.criterionReviewRevision}`}</dd></div>
+          <div><dt>Prioridad MoSCoW</dt><dd>{priorityLabel(priority)}{priority && <span className="export-rationale">Justificación: {priority.rationale}</span>}</dd></div>
+          <div><dt>Preguntas vinculadas</dt><dd>{requirement.questionLinks.length ? <ul className="export-linked-questions">{requirement.questionLinks.map((question) => <li key={question.id}><a href={`#${questionAnchorId(question.id)}`}>{question.prompt} <span>({question.status === 'open' ? 'abierta' : 'resuelta'} · pregunta {questionNumbers.get(question.id) ?? 'sin número'})</span></a></li>)}</ul> : <span className="export-muted">Ninguna</span>}</dd></div>
+        </dl>
+      </section>
+    );
+  }
 
   return (
     <main className="export-shell">
-      <nav className="export-navigation" aria-label="Navegación del informe">
-        <Link href={`/projects/${id}/requirements`}>Volver a requisitos</Link>
-        <Link href={`/projects/${id}#project-context`}>Editar contexto del proyecto</Link>
-        <a href={`/api/projects/${id}/export?format=md`} download>Descargar Markdown (.md)</a>
-        <a href={`/api/projects/${id}/export?format=csv`} download>Descargar Matriz (.csv)</a>
-      </nav>
-      <PrintReportButton />
-      <aside className="export-checklist" aria-labelledby="pre-export-title">
-        <h2 id="pre-export-title">Revisión antes de entregar</h2>
-        <ul>
-          <li>
-            <strong>{openQuestionsCount}</strong> {openQuestionsCount === 1 ? 'pregunta abierta' : 'preguntas abiertas'} sin respuesta
-          </li>
-          <li>
-            <strong>{incompleteReqCount}</strong> {incompleteReqCount === 1 ? 'requisito incompleto' : 'requisitos incompletos'} (sin fuente o sin criterio)
-          </li>
-          <li>
-            <strong>{pendingReviewCount}</strong> {pendingReviewCount === 1 ? 'criterio pendiente' : 'criterios pendientes'} de revisión
-          </li>
-          <li>
-            <strong>{balance.unprioritized}</strong> {balance.unprioritized === 1 ? 'requisito sin priorizar' : 'requisitos sin priorizar'}
-            {balance.exceedsSixtyPercent ? ` · Alerta MoSCoW: ${balance.mustPercent}% en Must (> 60%)` : ''}
-          </li>
-        </ul>
-      </aside>
+      <div className="export-screen-chrome">
+        <Breadcrumbs
+          items={[
+            { label: 'Todos los proyectos', href: '/#projects' },
+            { label: report.name, href: `/projects/${id}` },
+            { label: 'Requisitos', href: `/projects/${id}/requirements` },
+            { label: 'Especificación SRS' },
+          ]}
+        />
+
+        <div className="export-toolbar-card">
+          <div className="export-toolbar-top">
+            <div>
+              <p className="eyebrow">ESPECIFICACIÓN ENTREGABLE (SRS)</p>
+              <h2 className="export-toolbar-title">Formato y descarga del documento</h2>
+            </div>
+            <PrintReportButton />
+          </div>
+
+          <div className="export-standard-bar" role="group" aria-label="Elegir estándar de especificación">
+            <span className="export-standard-label">Estándar del documento:</span>
+            <div className="export-standard-pills">
+              {STANDARDS.map((item) => (
+                <Link
+                  key={item.id}
+                  href={`/projects/${id}/requirements/export?standard=${item.id}`}
+                  className={`export-standard-pill${standard === item.id ? ' is-active' : ''}`}
+                  aria-current={standard === item.id ? 'true' : undefined}
+                >
+                  <span>{item.short}</span>
+                  <small>{item.badge}</small>
+                </Link>
+              ))}
+            </div>
+          </div>
+
+          <nav className="export-navigation" aria-label="Navegación del informe">
+            <Link href={`/projects/${id}/requirements`} className="secondary-button compact-button">
+              Volver a requisitos
+            </Link>
+            <Link href={`/projects/${id}#project-context`} className="secondary-button compact-button">
+              <PencilIcon size={14} />
+              <span>Editar contexto del proyecto</span>
+            </Link>
+            <a href={`/api/projects/${id}/export?format=md&standard=${standard}`} download className="secondary-button compact-button">
+              <DownloadIcon size={14} />
+              <span>Descargar Markdown (.md)</span>
+            </a>
+            <a href={`/api/projects/${id}/export?format=csv`} download className="secondary-button compact-button">
+              <DownloadIcon size={14} />
+              <span>Descargar Matriz (.csv)</span>
+            </a>
+          </nav>
+        </div>
+
+        <aside className="export-checklist" aria-labelledby="pre-export-title">
+          <h2 id="pre-export-title">Revisión antes de entregar</h2>
+          <ul>
+            <li>
+              <strong>{openQuestionsCount}</strong> {openQuestionsCount === 1 ? 'pregunta abierta' : 'preguntas abiertas'} sin respuesta
+            </li>
+            <li>
+              <strong>{incompleteReqCount}</strong> {incompleteReqCount === 1 ? 'requisito incompleto' : 'requisitos incompletos'} (sin fuente o sin criterio)
+            </li>
+            <li>
+              <strong>{pendingReviewCount}</strong> {pendingReviewCount === 1 ? 'criterio pendiente' : 'criterios pendientes'} de revisión
+            </li>
+            <li>
+              <strong>{balance.unprioritized}</strong> {balance.unprioritized === 1 ? 'requisito sin priorizar' : 'requisitos sin priorizar'}
+              {balance.exceedsSixtyPercent ? ` · Alerta MoSCoW: ${balance.mustPercent}% en Must (> 60%)` : ''}
+            </li>
+          </ul>
+        </aside>
+      </div>
+
       <article className="export-report" aria-labelledby="report-title">
         <header className="export-header">
-          <p className="export-kicker">REQUISIA · ESPECIFICACIÓN DE REQUISITOS</p>
+          <div className="export-header-badges">
+            <p className="export-kicker">REQUISIA · ESPECIFICACIÓN DE REQUISITOS (SRS)</p>
+            <span className="export-standard-badge">{exportStandardLabel(standard)}</span>
+          </div>
           <h1 id="report-title">{report.name}</h1>
           <p className="export-subtitle">Informe basado en datos guardados del proyecto</p>
+          {standard === 'ieee830' && (
+            <p className="export-standard-note">
+              Nota académica: IEEE 830-1998 fue sustituido oficialmente por ISO/IEC/IEEE 29148:2018; esta plantilla conserva la estructura clásica para entregas que aún la solicitan.
+            </p>
+          )}
           <dl className="export-meta">
             <div><dt>Proyecto</dt><dd>{report.name}</dd></div>
+            <div><dt>Estándar aplicado</dt><dd>{exportStandardLabel(standard)}</dd></div>
             <div><dt>Fecha de generación</dt><dd><time dateTime={new Date().toISOString()}>{new Intl.DateTimeFormat('es', { dateStyle: 'long' }).format(new Date())}</time></dd></div>
           </dl>
+
+          <table className="export-summary-table" aria-label="Resumen ejecutivo del proyecto">
+            <thead>
+              <tr>
+                <th>Total requisitos</th>
+                <th>Funcionales (FR)</th>
+                <th>No funcionales (NFR)</th>
+                <th>Must / Should / Could / Won&apos;t</th>
+                <th>Preguntas (Abiertas / Resueltas)</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>{report.requirements.length}</strong></td>
+                <td>{functionalReqs.length}</td>
+                <td>{nonFunctionalReqs.length}</td>
+                <td>{balance.must} / {balance.should} / {balance.could} / {balance.wont}</td>
+                <td>{openQuestionsCount} / {resolvedQuestionsCount}</td>
+              </tr>
+            </tbody>
+          </table>
         </header>
 
         <section className="export-section" aria-labelledby="context-title">
-          <h2 id="context-title">Contexto del proyecto</h2>
+          <h2 id="context-title">
+            {standard === 'ieee830' ? '1. Introducción y descripción general' : '1. Propósito, contexto y actores'}
+          </h2>
           <h3>Problema</h3>
           <p>{report.problem || <span className="export-muted">Aún no definido</span>}</p>
           <h3>Personas afectadas</h3>
@@ -79,35 +226,61 @@ export default async function RequirementsExportPage({ params }: { params: Promi
           ) : null}
         </section>
 
-        <section className="export-section" aria-labelledby="requirements-title">
-          <h2 id="requirements-title">Requisitos guardados</h2>
-          {report.requirements.length ? report.requirements.map((requirement) => {
-            const priority = requirement.priority ? {
-              category: requirement.priority as RequirementPriorityCategory,
-              rationale: requirement.priorityRationale ?? '',
-            } : undefined;
-            const source = report.sources.find((item) => item.id === requirement.sourceId);
-            return (
-              <section className="export-requirement" key={requirement.id} aria-labelledby={`export-req-${requirement.id}`}>
-                <header className="export-requirement-heading">
-                  <h3 id={`export-req-${requirement.id}`}>{displayRequirementId(requirement.codeNumber)}</h3>
-                  <p className={source && requirement.acceptanceCriterion ? 'export-state' : 'export-state export-state-incomplete'}>
-                    {requirementCompletenessLabel({ hasSource: Boolean(source), hasCriterion: Boolean(requirement.acceptanceCriterion) })}
-                  </p>
-                </header>
-                <p className="export-statement">{requirement.statement}</p>
-                <dl className="export-fields">
-                  <div><dt>Tipo</dt><dd>{requirementKindLabel((requirement.kind ?? 'functional') as RequirementKind)}</dd></div>
-                  <div><dt>Fuente</dt><dd>{source ? <><a href={source.url}>{source.title}</a><span className="export-url">{source.url}</span></> : <span className="export-missing">Falta una fuente de este proyecto</span>}</dd></div>
-                  <div><dt>Criterio de aceptación</dt><dd>{requirement.acceptanceCriterion || <span className="export-missing">Falta definir el criterio</span>}</dd></div>
-                  <div><dt>Estado de revisión del criterio</dt><dd>{reviewStateLabel(requirement.criterionReviewState as CriterionReviewState)}{requirement.criterionReviewState === 'pending' && ` · revisión ${requirement.criterionReviewRevision}`}</dd></div>
-                  <div><dt>Prioridad MoSCoW</dt><dd>{priorityLabel(priority)}{priority && <span className="export-rationale">Justificación: {priority.rationale}</span>}</dd></div>
-                  <div><dt>Preguntas vinculadas</dt><dd>{requirement.questionLinks.length ? <ul className="export-linked-questions">{requirement.questionLinks.map((question) => <li key={question.id}><a href={`#${questionAnchorId(question.id)}`}>{question.prompt} <span>({question.status === 'open' ? 'abierta' : 'resuelta'} · pregunta {questionNumbers.get(question.id) ?? 'sin número'})</span></a></li>)}</ul> : <span className="export-muted">Ninguna</span>}</dd></div>
-                </dl>
-              </section>
-            );
-          }) : <p className="export-muted">Aún no hay requisitos guardados.</p>}
+        <section className="export-section" aria-labelledby="rtm-export-title">
+          <h2 id="rtm-export-title">2. Matriz de trazabilidad (RTM)</h2>
+          {report.requirements.length ? (
+            <div className="export-table-wrap">
+              <table className="export-rtm-table">
+                <thead>
+                  <tr>
+                    <th>ID</th>
+                    <th>Tipo</th>
+                    <th>Requisito</th>
+                    <th>Prioridad</th>
+                    <th>Verificación</th>
+                    <th>Fuente</th>
+                    <th>Estado</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {report.requirements.map((req) => {
+                    const kind = (req.kind || 'functional') as RequirementKind;
+                    const isIncomplete = !req.sourceId || !req.acceptanceCriterion;
+                    return (
+                      <tr key={req.id}>
+                        <td className="export-nowrap"><strong>{displayRequirementId(req.codeNumber)}</strong></td>
+                        <td className="export-nowrap">{requirementKindShortLabel(kind)}</td>
+                        <td>{req.statement}</td>
+                        <td className="export-nowrap">{req.priority ? req.priority.toUpperCase() : 'Sin priorizar'}</td>
+                        <td className="export-nowrap">{verificationMethodLabel(req.verificationMethod)}</td>
+                        <td>{req.sourceTitle ?? <span className="export-missing">Falta fuente</span>}</td>
+                        <td className="export-nowrap">{isIncomplete ? <span className="export-missing">Incompleto</span> : 'Completo'}</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          ) : <p className="export-muted">Aún no hay requisitos guardados.</p>}
         </section>
+
+        {standard === 'agile' ? (
+          <section className="export-section" aria-labelledby="requirements-title">
+            <h2 id="requirements-title">3. Backlog priorizado (MoSCoW)</h2>
+            {report.requirements.length ? report.requirements.map(renderRequirementCard) : <p className="export-muted">Aún no hay requisitos guardados.</p>}
+          </section>
+        ) : (
+          <>
+            <section className="export-section" aria-labelledby="requirements-title">
+              <h2 id="requirements-title">3. Requisitos funcionales (FR)</h2>
+              {functionalReqs.length ? functionalReqs.map(renderRequirementCard) : <p className="export-muted">No hay requisitos funcionales registrados.</p>}
+            </section>
+            <section className="export-section" aria-labelledby="nfr-requirements-title">
+              <h2 id="nfr-requirements-title">4. Requisitos no funcionales (NFR)</h2>
+              {nonFunctionalReqs.length ? nonFunctionalReqs.map(renderRequirementCard) : <p className="export-muted">No hay requisitos no funcionales registrados.</p>}
+            </section>
+          </>
+        )}
 
         {outOfScopeRequirements.length > 0 && (
           <section className="export-section" aria-labelledby="out-of-scope-title">
@@ -142,7 +315,7 @@ export default async function RequirementsExportPage({ params }: { params: Promi
           })}</ol> : <p className="export-muted">Aún no hay preguntas resueltas.</p>}
         </section>
 
-        <footer className="export-footer">Este informe refleja los datos guardados. Los requisitos no representan aprobación ni conformidad con un estándar.</footer>
+        <footer className="export-footer">Este informe refleja los datos guardados. Los requisitos no representan aprobación ni conformidad formal con un estándar.</footer>
       </article>
     </main>
   );

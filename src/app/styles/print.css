@@ -24,6 +24,7 @@
   }
 
   body:has(.export-report) > .topbar,
+  body:has(.export-report) .export-screen-chrome,
   body:has(.export-report) .export-navigation,
   body:has(.export-report) .print-report-controls,
   body:has(.export-report) .export-checklist {

@@ -407,7 +407,7 @@ try {
   await reopened.emulateMedia({ media: 'print' });
   assert.equal(await reopened.locator('.export-navigation').evaluate((element) => getComputedStyle(element).display), 'none', 'the report context link must not appear in print');
   await reopened.emulateMedia({ media: 'screen' });
-  await exportReport.getByText('REQ-001', { exact: true }).waitFor();
+  await exportReport.getByRole('heading', { name: 'REQ-001', exact: true }).waitFor();
   const exportedRequirement = exportReport.locator('.export-requirement').filter({ has: reopened.getByRole('heading', { name: requirementIdLabel, exact: true }) });
   await exportedRequirement.locator('.export-fields dd').filter({ hasText: /Pendiente de revisión · revisión [1-9][0-9]*/ }).waitFor();
   await exportedRequirement.locator('.export-fields dd').filter({ hasText: "Won't · no en esta entrega" }).waitFor();
