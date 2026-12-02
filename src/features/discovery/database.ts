@@ -12,11 +12,22 @@ const state: DatabaseState = process.env.NODE_ENV === 'production'
   ? {}
   : (globalForDb.__requisiaDb ??= {});
 
+function resolvePoolMax(): number {
+  const parsed = Number(process.env.PG_POOL_MAX);
+  if (Number.isInteger(parsed) && parsed >= 1 && parsed <= 50) return parsed;
+  return 5;
+}
+
 export function getDatabase(): NodePgDatabase<typeof schema> {
   const connectionString = process.env.DATABASE_URL;
   if (!connectionString) throw new Error('DATABASE_URL is required');
   if (!state.database) {
-    state.pool = new Pool({ connectionString, max: 5, idleTimeoutMillis: 10_000 });
+    state.pool = new Pool({
+      connectionString,
+      max: resolvePoolMax(),
+      idleTimeoutMillis: 10_000,
+      connectionTimeoutMillis: 5_000,
+    });
     state.database = drizzle(state.pool, { schema });
   }
   return state.database;

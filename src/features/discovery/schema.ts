@@ -1,4 +1,4 @@
-import { check, foreignKey, integer, pgTable, primaryKey, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
+import { check, foreignKey, index, integer, pgTable, primaryKey, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 import { sql } from 'drizzle-orm';
 
 export const projects = pgTable('projects', {
@@ -9,7 +9,10 @@ export const projects = pgTable('projects', {
   assumptions: text('assumptions').array(),
   constraints: text('constraints').array(),
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
-});
+  updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+}, (table) => [
+  index('projects_created_at_id_idx').on(table.createdAt, table.id),
+]);
 
 export const projectQuestions = pgTable('project_questions', {
   id: uuid('id').defaultRandom().primaryKey(),
@@ -19,6 +22,7 @@ export const projectQuestions = pgTable('project_questions', {
   answer: text('answer'),
   resolvedAt: timestamp('resolved_at', { withTimezone: true }),
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
 }, (table) => [
   check('project_questions_resolution_state_valid', sql`(
     (${table.status} = 'open' AND ${table.answer} IS NULL AND ${table.resolvedAt} IS NULL)
@@ -26,6 +30,7 @@ export const projectQuestions = pgTable('project_questions', {
     (${table.status} = 'resolved' AND ${table.answer} IS NOT NULL AND ${table.answer} ~ '[^[:space:]]' AND ${table.resolvedAt} IS NOT NULL)
   )`),
   uniqueIndex('project_questions_project_id_id_unique').on(table.projectId, table.id),
+  index('project_questions_project_status_idx').on(table.projectId, table.status),
 ]);
 
 export const projectSources = pgTable('project_sources', {
@@ -34,7 +39,10 @@ export const projectSources = pgTable('project_sources', {
   title: text('title').notNull(),
   url: text('url').notNull(),
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
-}, (table) => [uniqueIndex('project_sources_project_id_id_unique').on(table.projectId, table.id)]);
+  updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+}, (table) => [
+  uniqueIndex('project_sources_project_id_id_unique').on(table.projectId, table.id),
+]);
 
 export const projectNotes = pgTable('project_notes', {
   id: uuid('id').defaultRandom().primaryKey(),
@@ -43,9 +51,13 @@ export const projectNotes = pgTable('project_notes', {
   sourceId: uuid('source_id'),
   questionId: uuid('question_id'),
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
 }, (table) => [
   foreignKey({ columns: [table.projectId, table.sourceId], foreignColumns: [projectSources.projectId, projectSources.id], name: 'project_notes_project_source_fk' }),
   foreignKey({ columns: [table.projectId, table.questionId], foreignColumns: [projectQuestions.projectId, projectQuestions.id], name: 'project_notes_project_question_fk' }),
+  index('project_notes_project_created_idx').on(table.projectId, table.createdAt, table.id),
+  index('project_notes_project_source_idx').on(table.projectId, table.sourceId),
+  index('project_notes_project_question_idx').on(table.projectId, table.questionId),
 ]);
 
 export const projectRequirements = pgTable('project_requirements', {
@@ -63,6 +75,7 @@ export const projectRequirements = pgTable('project_requirements', {
   updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
 }, (table) => [
   uniqueIndex('project_requirements_project_id_id_unique').on(table.projectId, table.id),
+  index('project_requirements_project_source_idx').on(table.projectId, table.sourceId),
   foreignKey({ columns: [table.projectId, table.sourceId], foreignColumns: [projectSources.projectId, projectSources.id], name: 'project_requirements_project_source_fk' }),
   check('project_requirements_priority_pair_valid', sql`(
     (${table.priority} IS NULL AND ${table.priorityRationale} IS NULL)
@@ -87,6 +100,7 @@ export const projectRequirementQuestions = pgTable('project_requirement_question
   questionId: uuid('question_id').notNull(),
 }, (table) => [
   primaryKey({ columns: [table.projectId, table.requirementId, table.questionId], name: 'project_requirement_questions_pk' }),
+  index('project_requirement_questions_project_question_idx').on(table.projectId, table.questionId),
   foreignKey({ columns: [table.projectId, table.requirementId], foreignColumns: [projectRequirements.projectId, projectRequirements.id], name: 'project_requirement_questions_requirement_fk' }).onDelete('cascade'),
   foreignKey({ columns: [table.projectId, table.questionId], foreignColumns: [projectQuestions.projectId, projectQuestions.id], name: 'project_requirement_questions_question_fk' }),
 ]);

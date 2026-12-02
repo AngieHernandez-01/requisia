@@ -57,13 +57,14 @@ export async function readProject(id: string): Promise<(DiscoveryProject & {
 }
 
 export async function renameProject(id: string, name: string) {
-  const [updated] = await getDatabase().update(projects).set({ name }).where(eq(projects.id, id))
+  const [updated] = await getDatabase().update(projects).set({ name, updatedAt: new Date() }).where(eq(projects.id, id))
     .returning({ id: projects.id, name: projects.name });
   return updated;
 }
 
 export async function updateProjectContext(id: string, input: ProjectContextUpdateInput) {
   const values = {
+    updatedAt: new Date(),
     ...(Object.hasOwn(input, 'problem') ? { problem: input.problem ?? null } : {}),
     ...(Object.hasOwn(input, 'affectedPeople') ? { affectedPeople: input.affectedPeople ? [...input.affectedPeople] : null } : {}),
     ...(Object.hasOwn(input, 'assumptions') ? { assumptions: input.assumptions ? [...input.assumptions] : null } : {}),
@@ -84,7 +85,7 @@ export async function resolveProjectQuestion(projectId: string, questionId: stri
   const db = getDatabase();
   return db.transaction(async (tx) => {
     const now = new Date();
-    const [resolved] = await tx.update(projectQuestions).set({ status: 'resolved', answer: input.answer, resolvedAt: now })
+    const [resolved] = await tx.update(projectQuestions).set({ status: 'resolved', answer: input.answer, resolvedAt: now, updatedAt: now })
       .where(and(eq(projectQuestions.projectId, projectId), eq(projectQuestions.id, questionId), eq(projectQuestions.status, 'open')))
       .returning({ id: projectQuestions.id, prompt: projectQuestions.prompt, answer: projectQuestions.answer, resolvedAt: projectQuestions.resolvedAt });
     if (resolved) return { result: 'resolved' as const, question: {
@@ -416,7 +417,7 @@ export async function reopenProjectQuestion(projectId: string, questionId: strin
   const db = getDatabase();
   return db.transaction(async (tx) => {
     const [reopened] = await tx.update(projectQuestions)
-      .set({ status: 'open', answer: null, resolvedAt: null })
+      .set({ status: 'open', answer: null, resolvedAt: null, updatedAt: new Date() })
       .where(and(
         eq(projectQuestions.projectId, projectId),
         eq(projectQuestions.id, questionId),
@@ -432,7 +433,7 @@ export async function reopenProjectQuestion(projectId: string, questionId: strin
 
 export async function updateProjectQuestion(projectId: string, questionId: string, prompt: string) {
   const [updated] = await getDatabase().update(projectQuestions)
-    .set({ prompt })
+    .set({ prompt, updatedAt: new Date() })
     .where(and(eq(projectQuestions.projectId, projectId), eq(projectQuestions.id, questionId)))
     .returning({ id: projectQuestions.id, prompt: projectQuestions.prompt, status: projectQuestions.status });
   return updated;
@@ -463,7 +464,7 @@ export async function deleteProjectQuestion(projectId: string, questionId: strin
 
 export async function updateProjectSource(projectId: string, sourceId: string, input: ProjectSourceInput) {
   const [updated] = await getDatabase().update(projectSources)
-    .set({ title: input.title, url: input.url })
+    .set({ title: input.title, url: input.url, updatedAt: new Date() })
     .where(and(eq(projectSources.projectId, projectId), eq(projectSources.id, sourceId)))
     .returning({ id: projectSources.id, title: projectSources.title, url: projectSources.url });
   return updated;
@@ -506,6 +507,7 @@ export async function updateProjectNote(projectId: string, noteId: string, input
         body: input.body,
         sourceId: input.sourceId ?? null,
         questionId: input.questionId ?? null,
+        updatedAt: new Date(),
       })
       .where(and(eq(projectNotes.projectId, projectId), eq(projectNotes.id, noteId)))
       .returning({ id: projectNotes.id, body: projectNotes.body, sourceId: projectNotes.sourceId, questionId: projectNotes.questionId });

@@ -71,6 +71,13 @@
       "when": 1796230421010,
       "tag": "0009_project_assumptions_constraints",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1796242416534,
+      "tag": "0010_db_indexes_and_timestamps",
+      "breakpoints": true
     }
   ]
 }
