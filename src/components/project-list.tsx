@@ -11,6 +11,7 @@ interface ProjectListItem {
   readonly name: string;
   readonly createdAtLabel: string;
   readonly openQuestionCount: number;
+  readonly requirementCount: number;
 }
 
 export function ProjectList({ projects }: { readonly projects: readonly ProjectListItem[] }) {
@@ -90,7 +91,9 @@ export function ProjectList({ projects }: { readonly projects: readonly ProjectL
                     <span className="project-index" aria-hidden="true">{String(index + 1).padStart(2, '0')}</span>
                     <span className="project-info">
                       <strong>{project.name}</strong>
-                      <small>Creado el {project.createdAtLabel}</small>
+                      <small>
+                        Creado el {project.createdAtLabel} · {project.requirementCount} {project.requirementCount === 1 ? 'requisito' : 'requisitos'}
+                      </small>
                     </span>
                     <span
                       className={`project-question-count${project.openQuestionCount > 0 ? ' has-open' : ''}`}

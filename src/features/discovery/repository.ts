@@ -15,7 +15,8 @@ export async function listProjectSummaries() {
     id: projects.id,
     name: projects.name,
     createdAt: projects.createdAt,
-    openQuestionCount: sql<number>`count(${projectQuestions.id}) FILTER (WHERE ${projectQuestions.status} = 'open')`.mapWith(Number),
+    openQuestionCount: sql<number>`count(DISTINCT ${projectQuestions.id}) FILTER (WHERE ${projectQuestions.status} = 'open')`.mapWith(Number),
+    requirementCount: sql<number>`(SELECT count(*)::int FROM ${projectRequirements} WHERE ${projectRequirements.projectId} = ${projects.id})`.mapWith(Number),
   })
     .from(projects)
     .leftJoin(projectQuestions, eq(projects.id, projectQuestions.projectId))
