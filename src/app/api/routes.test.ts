@@ -10,6 +10,7 @@ import { POST as postRequirement } from './projects/[id]/requirements/route.ts';
 import { DELETE as deleteRequirementRoute } from './projects/[id]/requirements/[requirementId]/route.ts';
 import { PUT as putPriority } from './projects/[id]/requirements/[requirementId]/priority/route.ts';
 import { GET as getExportRoute } from './projects/[id]/export/route.ts';
+import { PUT as renameProjectRoute } from './projects/[id]/name/route.ts';
 
 const VALID_UUID = 'f47ac10b-58cc-4372-a567-0e02b2c3d479';
 const SECOND_UUID = '550e8400-e29b-41d4-a716-446655440000';
@@ -169,6 +170,20 @@ test('GET /api/projects/[id]/export rejects invalid IDs and unsupported formats 
   })).status, 400);
 
   assert.equal((await getExportRoute(new Request(`http://127.0.0.1/api/projects/${VALID_UUID}/export?format=xml`), {
+    params: Promise.resolve({ id: VALID_UUID }),
+  })).status, 400);
+});
+
+test('PUT /api/projects/[id]/name validates ID, JSON, and nonblank project name', async () => {
+  assert.equal((await renameProjectRoute(jsonRequest({ name: 'Nuevo nombre' }, 'PUT'), {
+    params: Promise.resolve({ id: 'bad' }),
+  })).status, 400);
+
+  assert.equal((await renameProjectRoute(jsonRequest('{broken', 'PUT'), {
+    params: Promise.resolve({ id: VALID_UUID }),
+  })).status, 400);
+
+  assert.equal((await renameProjectRoute(jsonRequest({ name: '   ' }, 'PUT'), {
     params: Promise.resolve({ id: VALID_UUID }),
   })).status, 400);
 });

@@ -49,6 +49,12 @@ export async function readProject(id: string): Promise<(DiscoveryProject & { nam
   };
 }
 
+export async function renameProject(id: string, name: string) {
+  const [updated] = await getDatabase().update(projects).set({ name }).where(eq(projects.id, id))
+    .returning({ id: projects.id, name: projects.name });
+  return updated;
+}
+
 export async function updateProjectContext(id: string, input: ProjectContextUpdateInput) {
   const values = {
     ...(Object.hasOwn(input, 'problem') ? { problem: input.problem ?? null } : {}),

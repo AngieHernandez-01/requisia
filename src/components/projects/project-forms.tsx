@@ -1,7 +1,7 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import type { FormEvent } from 'react';
+import { useRef, type FormEvent } from 'react';
 import { DisclosureSection } from '../ui/disclosure-section.tsx';
 import { FormError, FormSuccess, SubmitButton } from '../ui/form-feedback.tsx';
 import { useFormMutation } from '../ui/use-form-mutation.ts';
@@ -131,6 +131,51 @@ export function ProjectContextForm({
         <FormError error={error} errorRef={errorRef} />
         <FormSuccess message={success} />
         <SubmitButton pending={pending} label="Guardar contexto" />
+      </form>
+    </DisclosureSection>
+  );
+}
+
+export function ProjectRenameForm({
+  projectId,
+  name,
+}: {
+  readonly projectId: string;
+  readonly name: string;
+}) {
+  const router = useRouter();
+  const detailsRef = useRef<HTMLDetailsElement>(null);
+  const { pending, error, errorRef, mutate } = useFormMutation();
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const nextName = new FormData(event.currentTarget).get('name');
+    await mutate({
+      url: `/api/projects/${projectId}/name`,
+      method: 'PUT',
+      body: { name: nextName },
+      fallbackError: 'No se pudo renombrar el proyecto.',
+      toastMessage: 'Nombre del proyecto actualizado.',
+      onSuccess: () => {
+        if (detailsRef.current) detailsRef.current.open = false;
+        router.refresh();
+      },
+    });
+  }
+
+  return (
+    <DisclosureSection className="item-edit-disclosure" summary="Renombrar proyecto" detailsRef={detailsRef}>
+      <form className="context-edit-form" onSubmit={submit}>
+        <label htmlFor={`project-rename-${projectId}`}>Nombre del proyecto</label>
+        <input
+          id={`project-rename-${projectId}`}
+          name="name"
+          required
+          maxLength={120}
+          defaultValue={name}
+        />
+        <FormError error={error} errorRef={errorRef} />
+        <SubmitButton pending={pending} label="Guardar nombre" />
       </form>
     </DisclosureSection>
   );

@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { ProjectNoteEditForm, ProjectNoteForm, ProjectSourceEditForm, ProjectSourceForm } from '../../../components/evidence/evidence-forms.tsx';
-import { ProjectContextForm } from '../../../components/projects/project-forms.tsx';
+import { ProjectContextForm, ProjectRenameForm } from '../../../components/projects/project-forms.tsx';
 import { QuestionEditForm, QuestionForm, QuestionResolutionForm, ReopenQuestionButton } from '../../../components/questions/question-forms.tsx';
 import { ConfirmDeleteButton } from '../../../components/ui/confirm-delete-button.tsx';
 import { ProjectTabs } from '../../../components/ui/project-tabs.tsx';
@@ -133,6 +133,7 @@ export default async function ProjectPage({ params }: { params: Promise<{ id?: s
         <section className="panel context-panel" id="project-context" aria-labelledby="context-heading">
           <p className="eyebrow">CONTEXTO</p>
           <h2 id="context-heading">Lo que sabes hasta ahora</h2>
+          <ProjectRenameForm projectId={project.id} name={project.name} />
           <ProjectContextForm projectId={project.id} problem={project.problem ?? null} affectedPeople={project.affectedPeople ?? null} />
           <details className="saved-context">
             <summary>Ver contexto del proyecto</summary>

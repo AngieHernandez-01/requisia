@@ -188,6 +188,17 @@ export function parseProjectInput(value: unknown): ProjectFormInput {
   return { name: input.name.trim(), ...(problem ? { problem } : {}), ...(affectedPeople ? { affectedPeople } : {}) };
 }
 
+export function parseProjectNameInput(value: unknown): { name: string } {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) {
+    throw new Error('Datos del proyecto no válidos');
+  }
+  const name = (value as Record<string, unknown>).name;
+  if (typeof name !== 'string' || name.trim().length === 0 || name.trim().length > 120) {
+    throw new Error('El nombre del proyecto debe tener entre 1 y 120 caracteres');
+  }
+  return { name: name.trim() };
+}
+
 export function parseProjectContextUpdateInput(value: unknown): ProjectContextUpdateInput {
   if (value === null || typeof value !== 'object' || Array.isArray(value)) throw new Error('Datos del contexto no válidos');
   const input = value as Record<string, unknown>;
