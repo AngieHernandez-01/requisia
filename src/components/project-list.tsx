@@ -4,7 +4,9 @@ import Link from 'next/link';
 import { useRef, useState } from 'react';
 import { matchesProjectName } from '../features/discovery/project-search.ts';
 import { ExampleProjectButton } from './projects/example-project-button.tsx';
+import { ConfirmDeleteButton } from './ui/confirm-delete-button.tsx';
 import { EmptyState } from './ui/empty-state.tsx';
+import { FileTextIcon, ListChecksIcon } from './ui/icons.tsx';
 
 interface ProjectListItem {
   readonly id: string;
@@ -12,6 +14,7 @@ interface ProjectListItem {
   readonly createdAtLabel: string;
   readonly openQuestionCount: number;
   readonly requirementCount: number;
+  readonly readyRequirementCount: number;
 }
 
 export function ProjectList({ projects }: { readonly projects: readonly ProjectListItem[] }) {
@@ -51,6 +54,7 @@ export function ProjectList({ projects }: { readonly projects: readonly ProjectL
               </button>
             </div>
           </div>
+          <ExampleProjectButton />
         </div>
       )}
 
@@ -65,8 +69,8 @@ export function ProjectList({ projects }: { readonly projects: readonly ProjectL
       <div className="projects-card">
         {projects.length > 0 && (
           <div className="project-list-heading" aria-hidden="true">
-            <span>PROYECTO</span>
-            <span>PREGUNTAS ABIERTAS</span>
+            <span>PROYECTO Y AVANCE</span>
+            <span>PREGUNTAS · ACCIONES</span>
           </div>
         )}
         <div id="project-list-results">
@@ -85,25 +89,61 @@ export function ProjectList({ projects }: { readonly projects: readonly ProjectL
             </EmptyState>
           ) : filteredProjects.length > 0 ? (
             <ul className="project-list">
-              {filteredProjects.map(({ project, index }) => (
-                <li key={project.id}>
-                  <Link className="project-row" href={`/projects/${project.id}`}>
-                    <span className="project-index" aria-hidden="true">{String(index + 1).padStart(2, '0')}</span>
-                    <span className="project-info">
-                      <strong>{project.name}</strong>
-                      <small>
-                        Creado el {project.createdAtLabel} · {project.requirementCount} {project.requirementCount === 1 ? 'requisito' : 'requisitos'}
-                      </small>
-                    </span>
-                    <span
-                      className={`project-question-count${project.openQuestionCount > 0 ? ' has-open' : ''}`}
-                      aria-label={`${project.openQuestionCount} ${project.openQuestionCount === 1 ? 'pregunta abierta' : 'preguntas abiertas'}`}
-                    >
-                      {project.openQuestionCount} {project.openQuestionCount === 1 ? 'abierta' : 'abiertas'}
-                    </span>
-                  </Link>
-                </li>
-              ))}
+              {filteredProjects.map(({ project, index }) => {
+                const maturity = project.requirementCount > 0
+                  ? Math.round((project.readyRequirementCount / project.requirementCount) * 100)
+                  : 0;
+                return (
+                  <li key={project.id} className="project-item-row">
+                    <Link className="project-row" href={`/projects/${project.id}`}>
+                      <span className="project-index" aria-hidden="true">{String(index + 1).padStart(2, '0')}</span>
+                      <span className="project-info">
+                        <strong>{project.name}</strong>
+                        <small>
+                          Creado el {project.createdAtLabel} · {project.requirementCount} {project.requirementCount === 1 ? 'requisito' : 'requisitos'}
+                          {project.requirementCount > 0 ? ` · ${maturity}% listos` : ''}
+                        </small>
+                        {project.requirementCount > 0 && (
+                          <span className="mini-progress-track" aria-hidden="true">
+                            <span className="mini-progress-fill" style={{ width: `${maturity}%` }} />
+                          </span>
+                        )}
+                      </span>
+                      <span
+                        className={`project-question-count${project.openQuestionCount > 0 ? ' has-open' : ''}`}
+                        aria-label={`${project.openQuestionCount} ${project.openQuestionCount === 1 ? 'pregunta abierta' : 'preguntas abiertas'}`}
+                      >
+                        {project.openQuestionCount} {project.openQuestionCount === 1 ? 'abierta' : 'abiertas'}
+                      </span>
+                    </Link>
+                    <div className="project-quick-actions" aria-label={`Acciones rápidas para ${project.name}`}>
+                      <Link
+                        href={`/projects/${project.id}/requirements`}
+                        className="quick-action-link"
+                        title="Ir a requisitos"
+                      >
+                        <ListChecksIcon size={14} />
+                        <span>Requisitos</span>
+                      </Link>
+                      <Link
+                        href={`/projects/${project.id}/requirements/export`}
+                        className="quick-action-link"
+                        title="Exportar especificación SRS"
+                      >
+                        <FileTextIcon size={14} />
+                        <span>Exportar</span>
+                      </Link>
+                      <ConfirmDeleteButton
+                        url={`/api/projects/${project.id}`}
+                        label="Eliminar"
+                        confirmLabel="Confirmar"
+                        toastMessage="Proyecto eliminado."
+                        fallbackError="No se pudo eliminar el proyecto."
+                      />
+                    </div>
+                  </li>
+                );
+              })}
             </ul>
           ) : (
             <EmptyState

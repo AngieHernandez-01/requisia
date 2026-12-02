@@ -1,10 +1,10 @@
-import Link from 'next/link';
 import { ProjectForm } from '../../../components/projects/project-forms.tsx';
+import { Breadcrumbs } from '../../../components/ui/breadcrumbs.tsx';
 
 export default function NewProjectPage() {
   return (
     <main className="shell new-project-shell">
-      <Link href="/" className="back-link">Tus proyectos</Link>
+      <Breadcrumbs items={[{ label: 'Tus proyectos', href: '/' }, { label: 'Nuevo proyecto' }]} />
       <section className="intro detail-intro" aria-labelledby="page-title">
         <p className="eyebrow">LEVANTAMIENTO</p>
         <h1 id="page-title" className="detail-title">Nuevo proyecto</h1>

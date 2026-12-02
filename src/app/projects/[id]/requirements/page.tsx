@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { RequirementForm } from '../../../../components/requirements/requirement-forms.tsx';
 import { RequirementsWorkspace } from '../../../../components/requirements/requirements-workspace.tsx';
+import { Breadcrumbs } from '../../../../components/ui/breadcrumbs.tsx';
 import { ProgressBar } from '../../../../components/ui/progress-bar.tsx';
 import { ProjectTabs } from '../../../../components/ui/project-tabs.tsx';
 import { listProjectQuestions, listProjectRequirements, listProjectSources, readProject } from '../../../../features/discovery/repository.ts';
@@ -23,7 +24,13 @@ export default async function RequirementsPage({ params }: { params: Promise<{ i
 
   return (
     <main className="shell detail-shell requirements-shell">
-      <Link href={`/projects/${id}`} className="back-link">← Volver al levantamiento</Link>
+      <Breadcrumbs
+        items={[
+          { label: 'Todos los proyectos', href: '/#projects' },
+          { label: project.name, href: `/projects/${id}` },
+          { label: 'Requisitos' },
+        ]}
+      />
       <section className="intro detail-intro" aria-labelledby="page-title">
         <div className="detail-intro-header">
           <div>

@@ -4,6 +4,7 @@ import { ProjectNoteEditForm, ProjectNoteForm, ProjectSourceEditForm, ProjectSou
 import { ProjectContextForm, ProjectRenameForm } from '../../../components/projects/project-forms.tsx';
 import { QuestionEditForm, QuestionForm, QuestionResolutionForm, ReopenQuestionButton } from '../../../components/questions/question-forms.tsx';
 import { ConfirmDeleteButton } from '../../../components/ui/confirm-delete-button.tsx';
+import { Breadcrumbs } from '../../../components/ui/breadcrumbs.tsx';
 import { ProjectTabs } from '../../../components/ui/project-tabs.tsx';
 import { ProgressBar } from '../../../components/ui/progress-bar.tsx';
 import { listProjectNotes, listProjectSources, readProject } from '../../../features/discovery/repository.ts';
@@ -27,7 +28,7 @@ export default async function ProjectPage({ params }: { params: Promise<{ id?: s
 
   return (
     <main className="shell detail-shell">
-      <Link href="/#projects" className="back-link">← Todos los proyectos</Link>
+      <Breadcrumbs items={[{ label: 'Todos los proyectos', href: '/#projects' }, { label: project.name }]} />
       <section className="intro detail-intro" aria-labelledby="page-title">
         <div className="detail-intro-header">
           <div>
