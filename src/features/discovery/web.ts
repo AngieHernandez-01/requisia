@@ -23,10 +23,14 @@ export interface ProjectNoteInput {
 }
 
 export type RequirementKind = 'functional' | 'non_functional';
+export type NfrCategory = 'performance' | 'security' | 'usability' | 'reliability' | 'maintainability' | 'compatibility';
+export type VerificationMethod = 'test' | 'inspection' | 'demonstration' | 'analysis';
 
 export interface RequirementInput {
   readonly statement: string;
   readonly kind: RequirementKind;
+  readonly nfrCategory?: NfrCategory;
+  readonly verificationMethod?: VerificationMethod;
   readonly sourceId?: string;
   readonly acceptanceCriterion?: string;
   readonly meaningChanged: boolean;
@@ -68,6 +72,9 @@ export function requirementIdFromRoute(value: string | undefined): number {
   return id;
 }
 
+const nfrCategories: readonly NfrCategory[] = ['performance', 'security', 'usability', 'reliability', 'maintainability', 'compatibility'];
+const verificationMethods: readonly VerificationMethod[] = ['test', 'inspection', 'demonstration', 'analysis'];
+
 export function parseRequirementInput(value: unknown): RequirementInput {
   if (value === null || typeof value !== 'object' || Array.isArray(value)) throw new Error('Datos del requisito no válidos');
   const input = value as Record<string, unknown>;
@@ -85,11 +92,24 @@ export function parseRequirementInput(value: unknown): RequirementInput {
   if (rawKind !== 'functional' && rawKind !== 'non_functional') {
     throw new Error('El tipo de requisito debe ser funcional o no funcional');
   }
+  const rawNfr = input.nfrCategory === undefined || input.nfrCategory === null || input.nfrCategory === '' ? undefined : input.nfrCategory;
+  if (rawNfr !== undefined && (typeof rawNfr !== 'string' || !nfrCategories.includes(rawNfr as NfrCategory))) {
+    throw new Error('La categoría de requisito no funcional no es válida');
+  }
+  const nfrCategory = rawKind === 'non_functional' ? (rawNfr as NfrCategory | undefined) : undefined;
+  const rawVerification = input.verificationMethod === undefined || input.verificationMethod === null || input.verificationMethod === ''
+    ? undefined
+    : input.verificationMethod;
+  if (rawVerification !== undefined && (typeof rawVerification !== 'string' || !verificationMethods.includes(rawVerification as VerificationMethod))) {
+    throw new Error('El método de verificación debe ser prueba, inspección, demostración o análisis');
+  }
   const meaningChanged = input.meaningChanged === undefined ? false : input.meaningChanged;
   if (typeof meaningChanged !== 'boolean') throw new Error('La declaración de cambio de significado no es válida');
   return {
     statement: input.statement.trim(),
     kind: rawKind,
+    ...(nfrCategory ? { nfrCategory } : {}),
+    ...(rawVerification ? { verificationMethod: rawVerification as VerificationMethod } : {}),
     ...(sourceId ? { sourceId } : {}),
     ...(acceptanceCriterion ? { acceptanceCriterion } : {}),
     meaningChanged,

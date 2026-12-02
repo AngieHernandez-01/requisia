@@ -4,11 +4,13 @@ import Link from 'next/link';
 import { useState } from 'react';
 import {
   displayRequirementId,
+  nfrCategoryLabel,
   priorityLabel,
   requirementCompletenessLabel,
   requirementKindLabel,
   requirementKindShortLabel,
   reviewStateLabel,
+  verificationMethodLabel,
 } from '../../features/discovery/export.ts';
 import {
   analyzeMoscowBalance,
@@ -32,6 +34,8 @@ export interface WorkspaceRequirement {
   readonly codeNumber: number;
   readonly statement: string;
   readonly kind: string;
+  readonly nfrCategory?: string | null;
+  readonly verificationMethod?: string | null;
   readonly sourceId: string | null;
   readonly sourceTitle: string | null;
   readonly acceptanceCriterion: string | null;
@@ -288,6 +292,12 @@ export function RequirementsWorkspace({
                   <div className="requirement-heading-badges">
                     <strong className="req-id-badge">{displayRequirementId(requirement.codeNumber)}</strong>
                     <span className={`kind-badge kind-${kind}`}>{requirementKindLabel(kind)}</span>
+                    {kind === 'non_functional' && nfrCategoryLabel(requirement.nfrCategory) && (
+                      <span className="meta-pill">{nfrCategoryLabel(requirement.nfrCategory)}</span>
+                    )}
+                    {requirement.verificationMethod && (
+                      <span className="meta-pill">Verificación: {verificationMethodLabel(requirement.verificationMethod)}</span>
+                    )}
                   </div>
                   <span className={isIncomplete ? 'requirement-status incomplete' : 'requirement-status'}>
                     {requirementCompletenessLabel({

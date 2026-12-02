@@ -186,6 +186,8 @@ export async function listProjectRequirements(projectId: string) {
     codeNumber: projectRequirements.codeNumber,
     statement: projectRequirements.statement,
     kind: projectRequirements.kind,
+    nfrCategory: projectRequirements.nfrCategory,
+    verificationMethod: projectRequirements.verificationMethod,
     sourceId: projectRequirements.sourceId,
     sourceTitle: projectSources.title,
     acceptanceCriterion: projectRequirements.acceptanceCriterion,
@@ -229,6 +231,8 @@ export async function readProjectExportReport(projectId: string) {
       codeNumber: projectRequirements.codeNumber,
       statement: projectRequirements.statement,
       kind: projectRequirements.kind,
+      nfrCategory: projectRequirements.nfrCategory,
+      verificationMethod: projectRequirements.verificationMethod,
       sourceId: projectRequirements.sourceId,
       sourceTitle: projectSources.title,
       sourceUrl: projectSources.url,
@@ -330,6 +334,8 @@ export async function saveProjectRequirement(projectId: string, input: Requireme
       codeNumber,
       statement: input.statement,
       kind: input.kind,
+      nfrCategory: input.nfrCategory ?? null,
+      verificationMethod: input.verificationMethod ?? null,
       sourceId: input.sourceId ?? null,
       acceptanceCriterion: input.acceptanceCriterion ?? null,
     }).returning({
@@ -337,6 +343,8 @@ export async function saveProjectRequirement(projectId: string, input: Requireme
       codeNumber: projectRequirements.codeNumber,
       statement: projectRequirements.statement,
       kind: projectRequirements.kind,
+      nfrCategory: projectRequirements.nfrCategory,
+      verificationMethod: projectRequirements.verificationMethod,
       sourceId: projectRequirements.sourceId,
       acceptanceCriterion: projectRequirements.acceptanceCriterion,
     });
@@ -348,7 +356,13 @@ export async function updateProjectRequirement(
   projectId: string,
   requirementId: number,
   input: RequirementInput,
-  fields: { readonly kind?: boolean; readonly sourceId: boolean; readonly acceptanceCriterion: boolean },
+  fields: {
+    readonly kind?: boolean;
+    readonly nfrCategory?: boolean;
+    readonly verificationMethod?: boolean;
+    readonly sourceId: boolean;
+    readonly acceptanceCriterion: boolean;
+  },
 ) {
   const db = getDatabase();
   return db.transaction(async (tx) => {
@@ -373,7 +387,9 @@ export async function updateProjectRequirement(
       updatedAt: new Date(),
       criterionReviewState: review.state,
       criterionReviewRevision: review.revision,
-      ...(fields.kind ? { kind: input.kind } : {}),
+      ...(fields.kind ? { kind: input.kind, ...(input.kind === 'functional' ? { nfrCategory: null } : {}) } : {}),
+      ...(fields.nfrCategory ? { nfrCategory: input.nfrCategory ?? null } : {}),
+      ...(fields.verificationMethod ? { verificationMethod: input.verificationMethod ?? null } : {}),
       ...(fields.sourceId ? { sourceId: input.sourceId ?? null } : {}),
       ...(fields.acceptanceCriterion ? { acceptanceCriterion: input.acceptanceCriterion ?? null } : {}),
     }).where(and(eq(projectRequirements.projectId, projectId), eq(projectRequirements.id, requirementId)))
@@ -381,6 +397,8 @@ export async function updateProjectRequirement(
         id: projectRequirements.id,
         statement: projectRequirements.statement,
         kind: projectRequirements.kind,
+        nfrCategory: projectRequirements.nfrCategory,
+        verificationMethod: projectRequirements.verificationMethod,
         sourceId: projectRequirements.sourceId,
         acceptanceCriterion: projectRequirements.acceptanceCriterion,
       });
@@ -603,6 +621,7 @@ export async function seedExampleProject() {
         projectId,
         codeNumber: 1,
         statement: 'Un estudiante puede solicitar el préstamo de una cámara para una fecha disponible.',
+        verificationMethod: 'test',
         sourceId: policySource!.id,
         acceptanceCriterion: 'Dado un equipo disponible y una fecha válida, cuando el estudiante envía la solicitud, entonces el sistema registra el pedido como pendiente de aprobación del laboratorio.',
         criterionReviewState: 'reviewed',
@@ -614,6 +633,7 @@ export async function seedExampleProject() {
         projectId,
         codeNumber: 2,
         statement: 'El personal técnico puede aprobar o rechazar solicitudes con un motivo visible para el estudiante.',
+        verificationMethod: 'demonstration',
         sourceId: interviewSource!.id,
         acceptanceCriterion: 'Dada una solicitud pendiente, cuando el técnico la rechaza indicando un motivo, entonces el estudiante ve el estado y la razón en su historial.',
         criterionReviewState: 'pending',
@@ -638,6 +658,8 @@ export async function seedExampleProject() {
         codeNumber: 4,
         statement: 'La consulta de disponibilidad de equipos debe responder en menos de 2 segundos para 50 estudiantes simultáneos.',
         kind: 'non_functional',
+        nfrCategory: 'performance',
+        verificationMethod: 'test',
         sourceId: policySource!.id,
         acceptanceCriterion: 'Dado un pico de 50 consultas simultáneas de disponibilidad, cuando un estudiante filtra por fecha, entonces el calendario responde en menos de 2 segundos.',
         criterionReviewState: 'not_requested',

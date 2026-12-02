@@ -1,4 +1,43 @@
-import type { CriterionReviewState, RequirementKind, RequirementPriorityCategory } from './web.ts';
+import type { CriterionReviewState, NfrCategory, RequirementKind, RequirementPriorityCategory, VerificationMethod } from './web.ts';
+
+export type ExportStandard = 'iso29148' | 'ieee830' | 'agile';
+
+export function parseExportStandard(value: string | null | undefined): ExportStandard {
+  if (value === 'ieee830' || value === 'agile') return value;
+  return 'iso29148';
+}
+
+export function exportStandardLabel(standard: ExportStandard): string {
+  if (standard === 'ieee830') return 'IEEE 830 (Clásico universitario)';
+  if (standard === 'agile') return 'Ágil / Volere (MoSCoW y Fit Criteria)';
+  return 'ISO/IEC/IEEE 29148:2018 (Estándar vigente)';
+}
+
+const nfrCategoryLabels: Record<NfrCategory, string> = {
+  performance: 'Rendimiento',
+  security: 'Seguridad',
+  usability: 'Usabilidad',
+  reliability: 'Disponibilidad / Fiabilidad',
+  maintainability: 'Mantenibilidad',
+  compatibility: 'Compatibilidad',
+};
+
+export function nfrCategoryLabel(category: string | null | undefined): string | undefined {
+  if (!category) return undefined;
+  return nfrCategoryLabels[category as NfrCategory];
+}
+
+const verificationMethodLabels: Record<VerificationMethod, string> = {
+  test: 'Prueba (Test)',
+  inspection: 'Inspección',
+  demonstration: 'Demostración',
+  analysis: 'Análisis',
+};
+
+export function verificationMethodLabel(method: string | null | undefined): string {
+  if (!method) return 'Sin definir';
+  return verificationMethodLabels[method as VerificationMethod] ?? 'Sin definir';
+}
 
 export function displayRequirementId(id: number): string {
   return `REQ-${String(id).padStart(3, '0')}`;
@@ -67,6 +106,8 @@ export interface ExportReportData {
     codeNumber?: number;
     statement: string;
     kind: string;
+    nfrCategory?: string | null;
+    verificationMethod?: string | null;
     sourceId: string | null;
     sourceTitle: string | null;
     sourceUrl: string | null;
@@ -136,18 +177,27 @@ export function buildTraceabilityCsv(report: ExportReportData): string {
   return `\uFEFF${[header.map(csvCell).join(','), ...rows].join('\r\n')}\r\n`;
 }
 
-export function buildMarkdownReport(report: ExportReportData): string {
+export function buildMarkdownReport(report: ExportReportData, standard: ExportStandard = 'iso29148'): string {
+  const standardTitle = exportStandardLabel(standard);
+  const functionalReqs = report.requirements.filter((r) => (r.kind || 'functional') !== 'non_functional');
+  const nonFunctionalReqs = report.requirements.filter((r) => r.kind === 'non_functional');
+  const outOfScope = report.requirements.filter((r) => r.priority === 'wont');
+
   const lines: string[] = [
     `# ${report.name}`,
     '',
+    `> **Plantilla:** ${standardTitle}  `,
     '> Especificación generada desde Requisia a partir de los datos guardados del proyecto.',
+    ...(standard === 'ieee830'
+      ? ['', '> _Nota: IEEE 830-1998 fue sustituido oficialmente por ISO/IEC/IEEE 29148:2018; esta vista conserva la estructura clásica para entregas académicas que aún la solicitan._']
+      : []),
     '',
-    '## Contexto del proyecto',
+    standard === 'ieee830' ? '## 1. Introducción y descripción general' : '## 1. Propósito, contexto y actores',
     '',
     '### Problema',
     report.problem || '_Aún no definido._',
     '',
-    '### Personas afectadas',
+    '### Personas afectadas (Stakeholders)',
     ...(report.affectedPeople?.length
       ? report.affectedPeople.map((person) => `- ${person}`)
       : ['_Aún no definido._']),
@@ -158,39 +208,67 @@ export function buildMarkdownReport(report: ExportReportData): string {
       ? ['', '### Restricciones', ...report.constraints.map((item) => `- ${item}`)]
       : []),
     '',
-    '## Requisitos',
+    '## 2. Matriz de Trazabilidad (RTM)',
     '',
   ];
 
   if (report.requirements.length === 0) {
     lines.push('_Aún no hay requisitos guardados._', '');
   } else {
-    for (const req of report.requirements) {
-      const kind = (req.kind || 'functional') as RequirementKind;
-      const priority = req.priority
-        ? { category: req.priority as RequirementPriorityCategory, rationale: req.priorityRationale ?? '' }
-        : undefined;
-      lines.push(
-        `### ${displayRequirementId(req.codeNumber ?? req.id)} · ${requirementKindShortLabel(kind)}`,
-        '',
-        req.statement,
-        '',
-        `- **Estado:** ${requirementCompletenessLabel({ hasSource: Boolean(req.sourceId), hasCriterion: Boolean(req.acceptanceCriterion) })}`,
-        `- **Tipo:** ${requirementKindLabel(kind)}`,
-        `- **Prioridad MoSCoW:** ${priorityLabel(priority)}`,
-        ...(req.priorityRationale ? [`- **Justificación:** ${req.priorityRationale}`] : []),
-        `- **Fuente:** ${req.sourceTitle && req.sourceUrl ? `[${req.sourceTitle}](${req.sourceUrl})` : 'Falta una fuente de este proyecto'}`,
-        `- **Criterio de aceptación:** ${req.acceptanceCriterion || 'Falta definir el criterio'}`,
-        `- **Revisión del criterio:** ${reviewStateLabel(req.criterionReviewState as CriterionReviewState)}`,
-        ...(req.questionLinks.length
-          ? [`- **Preguntas vinculadas:** ${req.questionLinks.map((q) => `${q.prompt} (${q.status === 'open' ? 'abierta' : 'resuelta'})`).join('; ')}`]
-          : []),
-        '',
-      );
-    }
+    lines.push(
+      '| ID | Tipo | Requisito | Prioridad | Verificación | Fuente | Estado |',
+      '|---|---|---|---|---|---|---|',
+      ...report.requirements.map((req) => {
+        const kind = (req.kind || 'functional') as RequirementKind;
+        const priority = req.priority
+          ? { category: req.priority as RequirementPriorityCategory, rationale: req.priorityRationale ?? '' }
+          : undefined;
+        const isIncomplete = !req.sourceId || !req.acceptanceCriterion;
+        return `| ${displayRequirementId(req.codeNumber ?? req.id)} | ${requirementKindShortLabel(kind)} | ${req.statement.replaceAll('|', '\\|').replaceAll('\n', ' ')} | ${priorityLabel(priority)} | ${verificationMethodLabel(req.verificationMethod)} | ${req.sourceTitle ?? 'Falta fuente'} | ${isIncomplete ? 'Incompleto' : 'Completo'} |`;
+      }),
+      '',
+    );
   }
 
-  const outOfScope = report.requirements.filter((r) => r.priority === 'wont');
+  function pushRequirementBlock(req: ExportReportData['requirements'][number]) {
+    const kind = (req.kind || 'functional') as RequirementKind;
+    const priority = req.priority
+      ? { category: req.priority as RequirementPriorityCategory, rationale: req.priorityRationale ?? '' }
+      : undefined;
+    const nfrLabel = nfrCategoryLabel(req.nfrCategory);
+    lines.push(
+      `### ${displayRequirementId(req.codeNumber ?? req.id)} · ${requirementKindShortLabel(kind)}${nfrLabel ? ` · ${nfrLabel}` : ''}`,
+      '',
+      req.statement,
+      '',
+      `- **Estado:** ${requirementCompletenessLabel({ hasSource: Boolean(req.sourceId), hasCriterion: Boolean(req.acceptanceCriterion) })}`,
+      `- **Tipo:** ${requirementKindLabel(kind)}${nfrLabel ? ` (${nfrLabel})` : ''}`,
+      `- **Método de verificación:** ${verificationMethodLabel(req.verificationMethod)}`,
+      `- **Prioridad MoSCoW:** ${priorityLabel(priority)}`,
+      ...(req.priorityRationale ? [`- **Justificación:** ${req.priorityRationale}`] : []),
+      `- **Fuente:** ${req.sourceTitle && req.sourceUrl ? `[${req.sourceTitle}](${req.sourceUrl})` : 'Falta una fuente de este proyecto'}`,
+      `- **${standard === 'agile' ? 'Fit Criterion (BDD)' : 'Criterio de aceptación'}:** ${req.acceptanceCriterion || 'Falta definir el criterio'}`,
+      `- **Revisión del criterio:** ${reviewStateLabel(req.criterionReviewState as CriterionReviewState)}`,
+      ...(req.questionLinks.length
+        ? [`- **Preguntas vinculadas:** ${req.questionLinks.map((q) => `${q.prompt} (${q.status === 'open' ? 'abierta' : 'resuelta'})`).join('; ')}`]
+        : []),
+      '',
+    );
+  }
+
+  if (standard === 'agile') {
+    lines.push('## 3. Backlog priorizado (MoSCoW)', '');
+    for (const req of report.requirements) pushRequirementBlock(req);
+  } else {
+    lines.push('## 3. Requisitos funcionales (FR)', '');
+    if (functionalReqs.length === 0) lines.push('_No hay requisitos funcionales registrados._', '');
+    else for (const req of functionalReqs) pushRequirementBlock(req);
+
+    lines.push('## 4. Requisitos no funcionales (NFR)', '');
+    if (nonFunctionalReqs.length === 0) lines.push('_No hay requisitos no funcionales registrados._', '');
+    else for (const req of nonFunctionalReqs) pushRequirementBlock(req);
+  }
+
   if (outOfScope.length > 0) {
     lines.push("## Fuera de alcance en esta entrega (Won't)", '');
     for (const req of outOfScope) {

@@ -20,6 +20,8 @@ export async function PATCH(request: Request, context: { params: Promise<{ id?: 
   const record = body as Record<string, unknown>;
   const fields = {
     kind: Object.hasOwn(record, 'kind'),
+    nfrCategory: Object.hasOwn(record, 'nfrCategory'),
+    verificationMethod: Object.hasOwn(record, 'verificationMethod'),
     sourceId: Object.hasOwn(record, 'sourceId'),
     acceptanceCriterion: Object.hasOwn(record, 'acceptanceCriterion'),
   };

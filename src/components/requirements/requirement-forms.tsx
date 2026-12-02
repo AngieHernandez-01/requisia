@@ -18,13 +18,22 @@ export function RequirementForm({
 }: {
   readonly projectId: string;
   readonly sources: readonly { id: string; title: string }[];
-  readonly requirement?: { id: number; statement: string; kind?: string; sourceId: string | null; acceptanceCriterion: string | null };
+  readonly requirement?: {
+    id: number;
+    statement: string;
+    kind?: string;
+    nfrCategory?: string | null;
+    verificationMethod?: string | null;
+    sourceId: string | null;
+    acceptanceCriterion: string | null;
+  };
   readonly onSaved?: () => void;
 }) {
   const router = useRouter();
   const criterionRef = useRef<HTMLTextAreaElement>(null);
   const [statementPreview, setStatementPreview] = useState(requirement?.statement ?? '');
   const [criterionPreview, setCriterionPreview] = useState(requirement?.acceptanceCriterion ?? '');
+  const [selectedKind, setSelectedKind] = useState(requirement?.kind ?? 'functional');
   const { pending, error, errorRef, mutate } = useFormMutation();
 
   const qualityHints = analyzeRequirementQuality(statementPreview, criterionPreview);
@@ -53,6 +62,8 @@ export function RequirementForm({
       body: {
         statement: data.get('statement'),
         kind: data.get('kind') || 'functional',
+        nfrCategory: data.get('kind') === 'non_functional' ? (data.get('nfrCategory') || null) : null,
+        verificationMethod: data.get('verificationMethod') || null,
         sourceId: sourceId || null,
         acceptanceCriterion: data.get('acceptanceCriterion'),
         meaningChanged: data.get('meaningChanged') === 'on',
@@ -91,9 +102,36 @@ export function RequirementForm({
         placeholder="Describe lo que el sistema debe hacer"
       />
       <label htmlFor={`${prefix}-kind`}>Tipo de requisito</label>
-      <select id={`${prefix}-kind`} name="kind" defaultValue={requirement?.kind ?? 'functional'}>
+      <select
+        id={`${prefix}-kind`}
+        name="kind"
+        value={selectedKind}
+        onChange={(event) => setSelectedKind(event.target.value)}
+      >
         <option value="functional">Funcional (FR) · comportamiento del sistema</option>
         <option value="non_functional">No funcional (NFR) · rendimiento, seguridad, usabilidad</option>
+      </select>
+      {selectedKind === 'non_functional' && (
+        <>
+          <label htmlFor={`${prefix}-nfr-category`}>Categoría de calidad NFR <span>Opcional · ISO 29148</span></label>
+          <select id={`${prefix}-nfr-category`} name="nfrCategory" defaultValue={requirement?.nfrCategory ?? ''}>
+            <option value="">Sin categoría</option>
+            <option value="performance">Rendimiento</option>
+            <option value="security">Seguridad</option>
+            <option value="usability">Usabilidad</option>
+            <option value="reliability">Disponibilidad / Fiabilidad</option>
+            <option value="maintainability">Mantenibilidad</option>
+            <option value="compatibility">Compatibilidad</option>
+          </select>
+        </>
+      )}
+      <label htmlFor={`${prefix}-verification`}>Método de verificación <span>Opcional · IEEE 29148</span></label>
+      <select id={`${prefix}-verification`} name="verificationMethod" defaultValue={requirement?.verificationMethod ?? ''}>
+        <option value="">Sin definir</option>
+        <option value="test">Prueba (Test) · ejecución verificable</option>
+        <option value="inspection">Inspección · revisión de documento o código</option>
+        <option value="demonstration">Demostración · validación visual en ejecución</option>
+        <option value="analysis">Análisis · cálculo, métrica o modelo</option>
       </select>
       <label htmlFor={`${prefix}-source`}>Fuente de este proyecto <span>Opcional</span></label>
       <select id={`${prefix}-source`} name="sourceId" defaultValue={requirement?.sourceId ?? ''}>

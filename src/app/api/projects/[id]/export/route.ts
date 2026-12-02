@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server.js';
-import { buildMarkdownReport, buildTraceabilityCsv, projectSlug } from '../../../../../features/discovery/export.ts';
+import { buildMarkdownReport, buildTraceabilityCsv, parseExportStandard, projectSlug } from '../../../../../features/discovery/export.ts';
 import { readProjectExportReport } from '../../../../../features/discovery/repository.ts';
 import { projectIdFromRoute } from '../../../../../features/discovery/web.ts';
 
@@ -36,7 +36,8 @@ export async function GET(request: Request, context: { params: Promise<{ id?: st
       });
     }
 
-    const markdown = buildMarkdownReport(report);
+    const standard = parseExportStandard(new URL(request.url).searchParams.get('standard'));
+    const markdown = buildMarkdownReport(report, standard);
     return new NextResponse(markdown, {
       status: 200,
       headers: {

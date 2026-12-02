@@ -68,6 +68,8 @@ export const projectRequirements = pgTable('project_requirements', {
   codeNumber: integer('code_number').notNull(),
   statement: text('statement').notNull(),
   kind: text('kind').default('functional').notNull(),
+  nfrCategory: text('nfr_category'),
+  verificationMethod: text('verification_method'),
   sourceId: uuid('source_id'),
   acceptanceCriterion: text('acceptance_criterion'),
   criterionReviewState: text('criterion_review_state').default('not_requested').notNull(),
@@ -90,6 +92,15 @@ export const projectRequirements = pgTable('project_requirements', {
       AND ${table.priorityRationale} ~ '[^[:space:]]')
   )`),
   check('project_requirements_kind_valid', sql`${table.kind} IN ('functional', 'non_functional')`),
+  check('project_requirements_nfr_category_valid', sql`(
+    ${table.nfrCategory} IS NULL OR (
+      ${table.kind} = 'non_functional'
+      AND ${table.nfrCategory} IN ('performance', 'security', 'usability', 'reliability', 'maintainability', 'compatibility')
+    )
+  )`),
+  check('project_requirements_verification_method_valid', sql`(
+    ${table.verificationMethod} IS NULL OR ${table.verificationMethod} IN ('test', 'inspection', 'demonstration', 'analysis')
+  )`),
   check('project_requirements_criterion_review_state_valid', sql`${table.criterionReviewState} IN ('not_requested', 'pending', 'reviewed')`),
   check('project_requirements_criterion_review_revision_nonnegative', sql`${table.criterionReviewRevision} >= 0`),
   check('project_requirements_criterion_review_requires_criterion', sql`(
