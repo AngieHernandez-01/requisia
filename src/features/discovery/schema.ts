@@ -1,5 +1,24 @@
-import { check, foreignKey, index, integer, pgTable, primaryKey, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
+import { check, foreignKey, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 import { sql } from 'drizzle-orm';
+
+export interface RequirementMeasurement {
+  readonly label: string;
+  readonly value: string;
+  readonly unit: string;
+}
+
+export interface RequirementChecklistItem {
+  readonly id: string;
+  readonly text: string;
+  readonly checked: boolean;
+}
+
+export interface RequirementCustomTable {
+  readonly id: string;
+  readonly title: string;
+  readonly columns: readonly string[];
+  readonly rows: readonly (readonly string[])[];
+}
 
 export const projects = pgTable('projects', {
   id: uuid('id').defaultRandom().primaryKey(),
@@ -76,6 +95,9 @@ export const projectRequirements = pgTable('project_requirements', {
   criterionReviewRevision: integer('criterion_review_revision').default(0).notNull(),
   priority: text('priority'),
   priorityRationale: text('priority_rationale'),
+  measurements: jsonb('measurements').$type<RequirementMeasurement[]>(),
+  checklist: jsonb('checklist').$type<RequirementChecklistItem[]>(),
+  customTables: jsonb('custom_tables').$type<RequirementCustomTable[]>(),
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
 }, (table) => [
@@ -119,4 +141,25 @@ export const projectRequirementQuestions = pgTable('project_requirement_question
   index('project_requirement_questions_project_question_idx').on(table.projectId, table.questionId),
   foreignKey({ columns: [table.projectId, table.requirementId], foreignColumns: [projectRequirements.projectId, projectRequirements.id], name: 'project_requirement_questions_requirement_fk' }).onDelete('cascade'),
   foreignKey({ columns: [table.projectId, table.questionId], foreignColumns: [projectQuestions.projectId, projectQuestions.id], name: 'project_requirement_questions_question_fk' }),
+]);
+
+export const projectAttachments = pgTable('project_attachments', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  projectId: uuid('project_id').notNull().references(() => projects.id, { onDelete: 'cascade' }),
+  requirementId: integer('requirement_id'),
+  title: text('title').notNull(),
+  fileName: text('file_name').notNull(),
+  mimeType: text('mime_type').notNull(),
+  sizeBytes: integer('size_bytes').notNull(),
+  dataBase64: text('data_base64').notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+}, (table) => [
+  index('project_attachments_project_created_idx').on(table.projectId, table.createdAt, table.id),
+  index('project_attachments_project_requirement_idx').on(table.projectId, table.requirementId),
+  foreignKey({
+    columns: [table.projectId, table.requirementId],
+    foreignColumns: [projectRequirements.projectId, projectRequirements.id],
+    name: 'project_attachments_project_requirement_fk',
+  }).onDelete('cascade'),
+  check('project_attachments_size_valid', sql`${table.sizeBytes} > 0 AND ${table.sizeBytes} <= 5242880`),
 ]);
