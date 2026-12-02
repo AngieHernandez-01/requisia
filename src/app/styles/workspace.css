@@ -1496,6 +1496,35 @@ select:hover {
   gap: 8px;
 }
 
+.template-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.quality-hints {
+  padding: 11px 13px;
+  border: 1px solid var(--info-border);
+  border-radius: var(--radius-sm);
+  background: var(--info-soft);
+  color: var(--ink-secondary);
+  font-size: 12.5px;
+  display: grid;
+  gap: 6px;
+}
+
+.quality-hints strong {
+  color: var(--info);
+  font-size: 12.5px;
+}
+
+.quality-hints ul {
+  margin: 0;
+  padding-inline-start: 18px;
+  display: grid;
+  gap: 4px;
+}
+
 .ghost-action {
   min-height: 32px;
   padding: 4px 10px;

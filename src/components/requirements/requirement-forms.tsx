@@ -1,12 +1,14 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useRef, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
+import { analyzeRequirementQuality } from '../../features/discovery/requirement-quality.ts';
 import { DisclosureSection } from '../ui/disclosure-section.tsx';
 import { FormError, SubmitButton } from '../ui/form-feedback.tsx';
 import { useFormMutation } from '../ui/use-form-mutation.ts';
 
 const BDD_TEMPLATE = 'Dado [contexto inicial],\ncuando [acción del usuario],\nentonces [resultado verificable].';
+const ERROR_CASE_TEMPLATE = 'Si [condición de error o dato inválido],\nentonces el sistema [informa el motivo y conserva el estado válido].';
 
 export function RequirementForm({
   projectId,
@@ -21,16 +23,21 @@ export function RequirementForm({
 }) {
   const router = useRouter();
   const criterionRef = useRef<HTMLTextAreaElement>(null);
+  const [statementPreview, setStatementPreview] = useState(requirement?.statement ?? '');
+  const [criterionPreview, setCriterionPreview] = useState(requirement?.acceptanceCriterion ?? '');
   const { pending, error, errorRef, mutate } = useFormMutation();
 
-  function insertBddTemplate() {
+  const qualityHints = analyzeRequirementQuality(statementPreview, criterionPreview);
+
+  function insertTemplate(template: string, marker: string) {
     const field = criterionRef.current;
     if (!field) return;
     if (!field.value.trim()) {
-      field.value = BDD_TEMPLATE;
-    } else if (!field.value.includes('Dado ')) {
-      field.value = `${field.value.trimEnd()}\n\n${BDD_TEMPLATE}`;
+      field.value = template;
+    } else if (!field.value.includes(marker)) {
+      field.value = `${field.value.trimEnd()}\n\n${template}`;
     }
+    setCriterionPreview(field.value);
     field.focus();
   }
 
@@ -55,6 +62,8 @@ export function RequirementForm({
       onSuccess: () => {
         if (!requirement) {
           form.reset();
+          setStatementPreview('');
+          setCriterionPreview('');
         } else {
           const meaningBox = form.elements.namedItem('meaningChanged');
           if (meaningBox instanceof HTMLInputElement) meaningBox.checked = false;
@@ -78,6 +87,7 @@ export function RequirementForm({
         required
         maxLength={5000}
         defaultValue={requirement?.statement ?? ''}
+        onChange={(event) => setStatementPreview(event.target.value)}
         placeholder="Describe lo que el sistema debe hacer"
       />
       <label htmlFor={`${prefix}-kind`}>Tipo de requisito</label>
@@ -94,9 +104,14 @@ export function RequirementForm({
       </select>
       <div className="field-label-row">
         <label htmlFor={`${prefix}-criterion`}>Criterio de aceptación <span>Opcional</span></label>
-        <button type="button" className="ghost-action" onClick={insertBddTemplate}>
-          Insertar plantilla Dado / Cuando / Entonces
-        </button>
+        <div className="template-actions">
+          <button type="button" className="ghost-action" onClick={() => insertTemplate(BDD_TEMPLATE, 'Dado ')}>
+            Plantilla Dado / Cuando / Entonces
+          </button>
+          <button type="button" className="ghost-action" onClick={() => insertTemplate(ERROR_CASE_TEMPLATE, 'Si ')}>
+            Caso de error (Si falla…)
+          </button>
+        </div>
       </div>
       <textarea
         ref={criterionRef}
@@ -105,8 +120,19 @@ export function RequirementForm({
         rows={3}
         maxLength={5000}
         defaultValue={requirement?.acceptanceCriterion ?? ''}
+        onChange={(event) => setCriterionPreview(event.target.value)}
         placeholder="¿Cómo sabremos que se cumple?"
       />
+      {qualityHints.length > 0 && (
+        <aside className="quality-hints" aria-label="Sugerencias educativas de redacción ISO 29148">
+          <strong>Revisión educativa de claridad (opcional · no bloquea guardar)</strong>
+          <ul>
+            {qualityHints.map((hint) => (
+              <li key={hint.kind}>{hint.message}</li>
+            ))}
+          </ul>
+        </aside>
+      )}
       {requirement && (
         <div className="criterion-meaning-declaration">
           <label htmlFor={`${prefix}-meaning-changed`}>
