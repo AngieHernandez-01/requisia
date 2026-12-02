@@ -73,3 +73,71 @@ test('exports project slug, Markdown report, and RFC 4180 CSV with UTF-8 BOM', (
   assert.equal(csv.startsWith('\uFEFF'), true);
   assert.match(csv, /REQ-001,No funcional \(NFR\),"Reservar cámara, ""sin conflictos""\."/);
 });
+
+test('exports requirement measurements, checklists, custom tables, and attachments in Markdown', () => {
+  const md = buildMarkdownReport({
+    id: 'f47ac10b-58cc-4372-a567-0e02b2c3d479',
+    name: 'Remodelación de estudio',
+    problem: 'Adecuar espacio físico.',
+    affectedPeople: ['Arquitecto'],
+    sources: [],
+    questions: [],
+    requirements: [
+      {
+        id: 1,
+        codeNumber: 1,
+        statement: 'El muro principal debe respetar las medidas estructurales.',
+        kind: 'functional',
+        sourceId: null,
+        sourceTitle: null,
+        sourceUrl: null,
+        acceptanceCriterion: 'Validado con plano aprobado.',
+        criterionReviewState: 'not_requested',
+        criterionReviewRevision: 0,
+        priority: 'must',
+        priorityRationale: 'Seguridad estructural.',
+        measurements: [{ label: 'Altura libre', value: '2.60', unit: 'm' }],
+        checklist: [
+          { id: 'c1', text: 'Verificar plano eléctrico', checked: true },
+          { id: 'c2', text: 'Confirmar carga máxima', checked: false },
+        ],
+        customTables: [
+          {
+            id: 't1',
+            title: 'Acabados',
+            columns: ['Ambiente', 'Material'],
+            rows: [['Estudio', 'Porcelanato mate']],
+          },
+        ],
+        questionLinks: [],
+      },
+    ],
+    attachments: [
+      {
+        id: 'att-1',
+        requirementId: 1,
+        title: 'Plano planta baja',
+        fileName: 'planta-baja.png',
+        mimeType: 'image/png',
+        sizeBytes: 12000,
+      },
+      {
+        id: 'att-2',
+        requirementId: null,
+        title: 'Presupuesto general',
+        fileName: 'presupuesto.pdf',
+        mimeType: 'application/pdf',
+        sizeBytes: 24000,
+      },
+    ],
+  });
+
+  assert.match(md, /\| Altura libre \| 2\.60 \| m \|/);
+  assert.match(md, /- \[x\] Verificar plano eléctrico/);
+  assert.match(md, /- \[ \] Confirmar carga máxima/);
+  assert.match(md, /#### Acabados/);
+  assert.match(md, /\| Estudio \| Porcelanato mate \|/);
+  assert.match(md, /\*\*Plano planta baja\*\* \(`planta-baja\.png`\)/);
+  assert.match(md, /## Anexo de planos y archivos adjuntos/);
+  assert.match(md, /\*\*Presupuesto general\*\* \(`presupuesto\.pdf`\)/);
+});

@@ -19,7 +19,7 @@ import {
 } from '../../../../../features/discovery/export.ts';
 import { analyzeMoscowBalance } from '../../../../../features/discovery/requirement-filters.ts';
 import { readProjectExportReport } from '../../../../../features/discovery/repository.ts';
-import { projectIdFromRoute, type CriterionReviewState, type RequirementKind, type RequirementPriorityCategory } from '../../../../../features/discovery/web.ts';
+import { isImageMimeType, projectIdFromRoute, type CriterionReviewState, type RequirementKind, type RequirementPriorityCategory } from '../../../../../features/discovery/web.ts';
 
 export const dynamic = 'force-dynamic';
 
@@ -52,6 +52,7 @@ export default async function RequirementsExportPage({
   const functionalReqs = data.requirements.filter((r) => (r.kind || 'functional') !== 'non_functional');
   const nonFunctionalReqs = data.requirements.filter((r) => r.kind === 'non_functional');
   const outOfScopeRequirements = data.requirements.filter((r) => r.priority === 'wont');
+  const projectLevelAttachments = data.attachments.filter((att) => att.requirementId === null);
 
   function renderRequirementCard(requirement: (typeof data.requirements)[number]) {
     const priority = requirement.priority ? {
@@ -61,6 +62,14 @@ export default async function RequirementsExportPage({
     const source = data.sources.find((item) => item.id === requirement.sourceId);
     const kind = (requirement.kind || 'functional') as RequirementKind;
     const nfrLabel = nfrCategoryLabel(requirement.nfrCategory);
+    const reqAttachments = data.attachments.filter((att) => att.requirementId === requirement.id);
+    const reqImages = reqAttachments.filter((att) => isImageMimeType(att.mimeType));
+    const reqFiles = reqAttachments.filter((att) => !isImageMimeType(att.mimeType));
+    const hasRichBlocks =
+      Boolean(requirement.measurements?.length) ||
+      Boolean(requirement.checklist?.length) ||
+      Boolean(requirement.customTables?.length) ||
+      reqAttachments.length > 0;
     return (
       <section className="export-requirement" key={requirement.id} aria-labelledby={`export-req-${requirement.id}`}>
         <header className="export-requirement-heading">
@@ -82,6 +91,101 @@ export default async function RequirementsExportPage({
           <div><dt>Prioridad MoSCoW</dt><dd>{priorityLabel(priority)}{priority && <span className="export-rationale">Justificación: {priority.rationale}</span>}</dd></div>
           <div><dt>Preguntas vinculadas</dt><dd>{requirement.questionLinks.length ? <ul className="export-linked-questions">{requirement.questionLinks.map((question) => <li key={question.id}><a href={`#${questionAnchorId(question.id)}`}>{question.prompt} <span>({question.status === 'open' ? 'abierta' : 'resuelta'} · pregunta {questionNumbers.get(question.id) ?? 'sin número'})</span></a></li>)}</ul> : <span className="export-muted">Ninguna</span>}</dd></div>
         </dl>
+        {hasRichBlocks && (
+          <div className="export-rich-blocks">
+            {requirement.measurements?.length ? (
+              <div className="export-subblock">
+                <h4>Medidas y parámetros</h4>
+                <table className="export-subtable">
+                  <thead>
+                    <tr>
+                      <th>Parámetro</th>
+                      <th>Valor</th>
+                      <th>Unidad</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {requirement.measurements.map((m, idx) => (
+                      <tr key={`m-${idx}`}>
+                        <td>{m.label}</td>
+                        <td><strong>{m.value}</strong></td>
+                        <td>{m.unit || '—'}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            ) : null}
+
+            {requirement.checklist?.length ? (
+              <div className="export-subblock">
+                <h4>Checklist ({requirement.checklist.filter((i) => i.checked).length}/{requirement.checklist.length})</h4>
+                <ul className="export-checklist-list">
+                  {requirement.checklist.map((item) => (
+                    <li key={item.id}>
+                      <span aria-hidden="true">{item.checked ? '☑' : '☐'}</span>{' '}
+                      <span>{item.text}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ) : null}
+
+            {requirement.customTables?.map((table) => (
+              <div key={table.id} className="export-subblock">
+                <h4>{table.title}</h4>
+                <table className="export-subtable">
+                  <thead>
+                    <tr>
+                      {table.columns.map((col, cIdx) => (
+                        <th key={`${table.id}-h-${cIdx}`}>{col}</th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {table.rows.map((row, rIdx) => (
+                      <tr key={`${table.id}-r-${rIdx}`}>
+                        {row.map((cell, cIdx) => (
+                          <td key={`${table.id}-c-${rIdx}-${cIdx}`}>{cell || '—'}</td>
+                        ))}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            ))}
+
+            {reqImages.length > 0 && (
+              <div className="export-subblock">
+                <h4>Planos e imágenes adjuntas</h4>
+                <div className="export-figures-grid">
+                  {reqImages.map((img) => (
+                    <figure key={img.id} className="export-figure">
+                      <img src={`/api/projects/${id}/attachments/${img.id}`} alt={img.title} />
+                      <figcaption>{img.title} · {img.fileName}</figcaption>
+                    </figure>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {reqFiles.length > 0 && (
+              <div className="export-subblock">
+                <h4>Documentos adjuntos</h4>
+                <ul>
+                  {reqFiles.map((file) => (
+                    <li key={file.id}>
+                      <a href={`/api/projects/${id}/attachments/${file.id}`} target="_blank" rel="noreferrer">
+                        {file.title}
+                      </a>{' '}
+                      <span className="export-muted">({file.fileName})</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </div>
+        )}
       </section>
     );
   }
@@ -314,6 +418,30 @@ export default async function RequirementsExportPage({
             return <li key={question.id} id={questionAnchorId(question.id)}><strong>Pregunta {index + 1}</strong><p>{question.prompt}</p><span className="export-state">Resuelta</span><p><strong>Respuesta registrada:</strong> {question.answer}</p></li>;
           })}</ol> : <p className="export-muted">Aún no hay preguntas resueltas.</p>}
         </section>
+
+        {projectLevelAttachments.length > 0 && (
+          <section className="export-section" aria-labelledby="attachments-annex-title">
+            <h2 id="attachments-annex-title">Anexo de planos y archivos adjuntos</h2>
+            <div className="export-figures-grid">
+              {projectLevelAttachments.filter((att) => isImageMimeType(att.mimeType)).map((img) => (
+                <figure key={img.id} className="export-figure">
+                  <img src={`/api/projects/${id}/attachments/${img.id}`} alt={img.title} />
+                  <figcaption>{img.title} · {img.fileName}</figcaption>
+                </figure>
+              ))}
+            </div>
+            {projectLevelAttachments.some((att) => !isImageMimeType(att.mimeType)) && (
+              <ul>
+                {projectLevelAttachments.filter((att) => !isImageMimeType(att.mimeType)).map((file) => (
+                  <li key={file.id}>
+                    <a href={`/api/projects/${id}/attachments/${file.id}`} target="_blank" rel="noreferrer">{file.title}</a>{' '}
+                    <span className="export-muted">({file.fileName})</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        )}
 
         <footer className="export-footer">Este informe refleja los datos guardados. Los requisitos no representan aprobación ni conformidad formal con un estándar.</footer>
       </article>

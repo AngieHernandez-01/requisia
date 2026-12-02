@@ -1,3 +1,8 @@
+import type {
+  RequirementChecklistItem,
+  RequirementCustomTable,
+  RequirementMeasurement,
+} from './schema.ts';
 import type { CriterionReviewState, NfrCategory, RequirementKind, RequirementPriorityCategory, VerificationMethod } from './web.ts';
 
 export type ExportStandard = 'iso29148' | 'ieee830' | 'agile';
@@ -116,7 +121,18 @@ export interface ExportReportData {
     criterionReviewRevision: number;
     priority: string | null;
     priorityRationale: string | null;
+    measurements?: readonly RequirementMeasurement[] | null;
+    checklist?: readonly RequirementChecklistItem[] | null;
+    customTables?: readonly RequirementCustomTable[] | null;
     questionLinks: readonly { id: string; prompt: string; status: string }[];
+  }[];
+  readonly attachments?: readonly {
+    id: string;
+    requirementId: number | null;
+    title: string;
+    fileName: string;
+    mimeType: string;
+    sizeBytes: number;
   }[];
 }
 
@@ -254,6 +270,54 @@ export function buildMarkdownReport(report: ExportReportData, standard: ExportSt
         : []),
       '',
     );
+
+    if (req.measurements?.length) {
+      lines.push(
+        '#### Medidas y parámetros',
+        '',
+        '| Parámetro | Valor | Unidad |',
+        '|---|---|---|',
+        ...req.measurements.map(
+          (m) =>
+            `| ${m.label.replaceAll('|', '\\|')} | ${m.value.replaceAll('|', '\\|')} | ${(m.unit || '—').replaceAll('|', '\\|')} |`,
+        ),
+        '',
+      );
+    }
+
+    if (req.checklist?.length) {
+      lines.push(
+        '#### Checklist',
+        '',
+        ...req.checklist.map((item) => `- [${item.checked ? 'x' : ' '}] ${item.text}`),
+        '',
+      );
+    }
+
+    if (req.customTables?.length) {
+      for (const table of req.customTables) {
+        lines.push(
+          `#### ${table.title}`,
+          '',
+          `| ${table.columns.map((c) => c.replaceAll('|', '\\|')).join(' | ')} |`,
+          `|${table.columns.map(() => '---').join('|')}|`,
+          ...table.rows.map(
+            (row) => `| ${row.map((cell) => (cell || '—').replaceAll('|', '\\|').replaceAll('\n', ' ')).join(' | ')} |`,
+          ),
+          '',
+        );
+      }
+    }
+
+    const reqAttachments = (report.attachments ?? []).filter((att) => att.requirementId === req.id);
+    if (reqAttachments.length > 0) {
+      lines.push(
+        '#### Planos y archivos adjuntos',
+        '',
+        ...reqAttachments.map((att) => `- **${att.title}** (\`${att.fileName}\`)`),
+        '',
+      );
+    }
   }
 
   if (standard === 'agile') {
@@ -305,6 +369,15 @@ export function buildMarkdownReport(report: ExportReportData, standard: ExportSt
   } else {
     for (const q of resolvedQuestions) {
       lines.push(`- [x] **${q.prompt}** — ${q.answer ?? ''}`);
+    }
+    lines.push('');
+  }
+
+  const projectAttachments = (report.attachments ?? []).filter((att) => att.requirementId === null);
+  if (projectAttachments.length > 0) {
+    lines.push('## Anexo de planos y archivos adjuntos', '');
+    for (const att of projectAttachments) {
+      lines.push(`- **${att.title}** (\`${att.fileName}\`)`);
     }
     lines.push('');
   }

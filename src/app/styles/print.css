@@ -72,5 +72,12 @@
   .export-reference-section li { break-inside: avoid; }
   .export-fields a,
   .export-reference-section a { color: #174f67; text-decoration: underline; }
+  .export-subblock,
+  .export-figure { break-inside: avoid; }
+  .export-figure img {
+    max-width: 100%;
+    max-height: 110mm;
+    object-fit: contain;
+  }
   .export-footer { color: #465564; }
 }
