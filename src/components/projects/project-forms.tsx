@@ -1,9 +1,11 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useRef, useState, type FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
 import { DisclosureSection } from '../ui/disclosure-section.tsx';
 import { FormError, FormSuccess, SubmitButton } from '../ui/form-feedback.tsx';
+import { PencilIcon } from '../ui/icons.tsx';
+import { SlideDrawer } from '../ui/slide-drawer.tsx';
 import { useFormMutation } from '../ui/use-form-mutation.ts';
 
 function parseAffectedPeople(raw: FormDataEntryValue | null): string[] {
@@ -170,7 +172,6 @@ export function ProjectRenameForm({
   readonly name: string;
 }) {
   const router = useRouter();
-  const detailsRef = useRef<HTMLDetailsElement>(null);
   const [isOpen, setIsOpen] = useState(false);
   const { pending, error, errorRef, mutate } = useFormMutation();
 
@@ -184,7 +185,6 @@ export function ProjectRenameForm({
       fallbackError: 'No se pudo renombrar el proyecto.',
       toastMessage: 'Nombre del proyecto actualizado.',
       onSuccess: () => {
-        if (detailsRef.current) detailsRef.current.open = false;
         setIsOpen(false);
         router.refresh();
       },
@@ -192,13 +192,12 @@ export function ProjectRenameForm({
   }
 
   return (
-    <details
-      ref={detailsRef}
-      className="item-edit-disclosure"
-      onToggle={(event) => setIsOpen(event.currentTarget.open)}
-    >
-      <summary>Renombrar proyecto</summary>
-      {isOpen && (
+    <>
+      <button type="button" className="secondary-button compact-button project-rename-trigger" onClick={() => setIsOpen(true)}>
+        <PencilIcon size={14} />
+        <span>Renombrar proyecto</span>
+      </button>
+      <SlideDrawer open={isOpen} title="Renombrar proyecto" onClose={() => setIsOpen(false)}>
         <form className="context-edit-form" onSubmit={submit}>
           <label htmlFor={`project-rename-${projectId}`}>Nombre del proyecto</label>
           <input
@@ -211,7 +210,7 @@ export function ProjectRenameForm({
           <FormError error={error} errorRef={errorRef} />
           <SubmitButton pending={pending} label="Guardar nombre" />
         </form>
-      )}
-    </details>
+      </SlideDrawer>
+    </>
   );
 }

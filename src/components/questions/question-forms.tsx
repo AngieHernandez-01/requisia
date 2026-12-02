@@ -4,7 +4,8 @@ import { useRouter } from 'next/navigation';
 import { useRef, useState, type FormEvent } from 'react';
 import { DisclosureSection } from '../ui/disclosure-section.tsx';
 import { FormError, SubmitButton } from '../ui/form-feedback.tsx';
-import { RotateCcwIcon } from '../ui/icons.tsx';
+import { PencilIcon, RotateCcwIcon } from '../ui/icons.tsx';
+import { SlideDrawer } from '../ui/slide-drawer.tsx';
 import { useFormMutation } from '../ui/use-form-mutation.ts';
 
 export function QuestionForm({ projectId }: { readonly projectId: string }) {
@@ -131,7 +132,6 @@ export function QuestionEditForm({
   readonly question: { id: string; prompt: string };
 }) {
   const router = useRouter();
-  const detailsRef = useRef<HTMLDetailsElement>(null);
   const [isOpen, setIsOpen] = useState(false);
   const { pending, error, errorRef, mutate } = useFormMutation();
 
@@ -145,7 +145,6 @@ export function QuestionEditForm({
       fallbackError: 'No se pudo actualizar la pregunta.',
       toastMessage: 'Pregunta actualizada.',
       onSuccess: () => {
-        if (detailsRef.current) detailsRef.current.open = false;
         setIsOpen(false);
         router.refresh();
       },
@@ -153,20 +152,19 @@ export function QuestionEditForm({
   }
 
   return (
-    <details
-      ref={detailsRef}
-      className="item-edit-disclosure"
-      onToggle={(event) => setIsOpen(event.currentTarget.open)}
-    >
-      <summary>Editar pregunta</summary>
-      {isOpen && (
+    <>
+      <button type="button" className="edit-ghost-button" onClick={() => setIsOpen(true)}>
+        <PencilIcon size={14} />
+        <span>Editar</span>
+      </button>
+      <SlideDrawer open={isOpen} title="Editar pregunta" onClose={() => setIsOpen(false)}>
         <form className="question-resolution-form" onSubmit={submit}>
           <label htmlFor={`edit-question-${question.id}`}>Enunciado de la pregunta</label>
-          <textarea id={`edit-question-${question.id}`} name="prompt" rows={2} required maxLength={1000} defaultValue={question.prompt} />
+          <textarea id={`edit-question-${question.id}`} name="prompt" rows={4} required maxLength={1000} defaultValue={question.prompt} />
           <FormError error={error} errorRef={errorRef} />
           <SubmitButton pending={pending} label="Guardar pregunta" />
         </form>
-      )}
-    </details>
+      </SlideDrawer>
+    </>
   );
 }

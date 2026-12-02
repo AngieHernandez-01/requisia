@@ -4,6 +4,8 @@ import { useRouter } from 'next/navigation';
 import { useRef, useState, type FormEvent } from 'react';
 import { DisclosureSection } from '../ui/disclosure-section.tsx';
 import { FormError, SubmitButton } from '../ui/form-feedback.tsx';
+import { PencilIcon } from '../ui/icons.tsx';
+import { SlideDrawer } from '../ui/slide-drawer.tsx';
 import { useFormMutation } from '../ui/use-form-mutation.ts';
 
 export function ProjectSourceForm({ projectId }: { readonly projectId: string }) {
@@ -140,7 +142,6 @@ export function ProjectSourceEditForm({
   readonly source: { id: string; title: string; url: string };
 }) {
   const router = useRouter();
-  const detailsRef = useRef<HTMLDetailsElement>(null);
   const [isOpen, setIsOpen] = useState(false);
   const { pending, error, errorRef, mutate } = useFormMutation();
 
@@ -154,7 +155,6 @@ export function ProjectSourceEditForm({
       fallbackError: 'No se pudo actualizar la fuente.',
       toastMessage: 'Fuente actualizada.',
       onSuccess: () => {
-        if (detailsRef.current) detailsRef.current.open = false;
         setIsOpen(false);
         router.refresh();
       },
@@ -162,13 +162,12 @@ export function ProjectSourceEditForm({
   }
 
   return (
-    <details
-      ref={detailsRef}
-      className="item-edit-disclosure"
-      onToggle={(event) => setIsOpen(event.currentTarget.open)}
-    >
-      <summary>Editar fuente</summary>
-      {isOpen && (
+    <>
+      <button type="button" className="edit-ghost-button" onClick={() => setIsOpen(true)}>
+        <PencilIcon size={14} />
+        <span>Editar</span>
+      </button>
+      <SlideDrawer open={isOpen} title="Editar fuente" onClose={() => setIsOpen(false)}>
         <form className="source-form" onSubmit={submit}>
           <label htmlFor={`source-title-${source.id}`}>Título</label>
           <input id={`source-title-${source.id}`} name="title" required maxLength={160} defaultValue={source.title} />
@@ -177,8 +176,8 @@ export function ProjectSourceEditForm({
           <FormError error={error} errorRef={errorRef} />
           <SubmitButton pending={pending} label="Guardar cambios" />
         </form>
-      )}
-    </details>
+      </SlideDrawer>
+    </>
   );
 }
 
@@ -194,7 +193,6 @@ export function ProjectNoteEditForm({
   readonly questions: readonly { id: string; prompt: string; status: 'open' | 'resolved' }[];
 }) {
   const router = useRouter();
-  const detailsRef = useRef<HTMLDetailsElement>(null);
   const [isOpen, setIsOpen] = useState(false);
   const { pending, error, errorRef, mutate } = useFormMutation();
 
@@ -214,7 +212,6 @@ export function ProjectNoteEditForm({
       fallbackError: 'No se pudo actualizar la nota.',
       toastMessage: 'Nota actualizada.',
       onSuccess: () => {
-        if (detailsRef.current) detailsRef.current.open = false;
         setIsOpen(false);
         router.refresh();
       },
@@ -222,16 +219,15 @@ export function ProjectNoteEditForm({
   }
 
   return (
-    <details
-      ref={detailsRef}
-      className="item-edit-disclosure"
-      onToggle={(event) => setIsOpen(event.currentTarget.open)}
-    >
-      <summary>Editar nota</summary>
-      {isOpen && (
+    <>
+      <button type="button" className="edit-ghost-button" onClick={() => setIsOpen(true)}>
+        <PencilIcon size={14} />
+        <span>Editar</span>
+      </button>
+      <SlideDrawer open={isOpen} title="Editar nota" onClose={() => setIsOpen(false)}>
         <form className="source-form" onSubmit={submit}>
           <label htmlFor={`note-body-${note.id}`}>Contenido de la nota</label>
-          <textarea id={`note-body-${note.id}`} name="body" rows={3} required maxLength={5000} defaultValue={note.body} />
+          <textarea id={`note-body-${note.id}`} name="body" rows={4} required maxLength={5000} defaultValue={note.body} />
           <label htmlFor={`note-source-${note.id}`}>Fuente relacionada <span>Opcional</span></label>
           <select id={`note-source-${note.id}`} name="sourceId" defaultValue={note.sourceId ?? ''}>
             <option value="">Sin fuente</option>
@@ -249,7 +245,7 @@ export function ProjectNoteEditForm({
           <FormError error={error} errorRef={errorRef} />
           <SubmitButton pending={pending} label="Guardar cambios" />
         </form>
-      )}
-    </details>
+      </SlideDrawer>
+    </>
   );
 }
