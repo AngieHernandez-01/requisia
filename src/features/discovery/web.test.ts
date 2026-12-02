@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { projectIdFromRoute, parseProjectInput, parseProjectContextUpdateInput, parseProjectNoteInput, parseProjectSourceInput, parseQuestionInput, parseRequirementInput, parseRequirementPriorityInput, parseRequirementQuestionLinksInput, parseCriterionReviewInput, transitionCriterionReview, requirementIdFromRoute, parseQuestionResolutionInput } from './web.ts';
+import { attachmentIdFromRoute, projectIdFromRoute, parseProjectInput, parseProjectContextUpdateInput, parseProjectNoteInput, parseProjectSourceInput, parseQuestionInput, parseRequirementBlocksInput, parseRequirementInput, parseRequirementPriorityInput, parseRequirementQuestionLinksInput, parseCriterionReviewInput, transitionCriterionReview, requirementIdFromRoute, parseQuestionResolutionInput } from './web.ts';
 
 test('validates and normalizes a nonblank question resolution answer', () => {
   assert.deepEqual(parseQuestionResolutionInput({ answer: '  Confirmado con el equipo.  ' }), { answer: 'Confirmado con el equipo.' });
@@ -181,4 +181,50 @@ test('validates optional project assumptions and constraints in context updates'
   );
   assert.deepEqual(parseProjectContextUpdateInput({ assumptions: [] }), { assumptions: null });
   assert.throws(() => parseProjectContextUpdateInput({ constraints: ['   '] }), /restricciones/i);
+});
+
+test('validates requirement rich blocks (measurements, checklist, customTables) and attachment IDs', () => {
+  assert.equal(attachmentIdFromRoute('f47ac10b-58cc-4372-a567-0e02b2c3d479'), 'f47ac10b-58cc-4372-a567-0e02b2c3d479');
+  assert.throws(() => attachmentIdFromRoute('bad-id'), /archivo adjunto/i);
+
+  const parsed = parseRequirementBlocksInput({
+    measurements: [{ label: ' Altura libre ', value: ' 2.60 ', unit: ' m ' }],
+    checklist: [{ id: 'c1', text: ' Verificar plano eléctrico ', checked: true }],
+    customTables: [
+      {
+        id: 't1',
+        title: ' Acabados ',
+        columns: [' Ambiente ', ' Material '],
+        rows: [[' Cocina ', ' Porcelanato ']],
+      },
+    ],
+  });
+  assert.deepEqual(parsed, {
+    measurements: [{ label: 'Altura libre', value: '2.60', unit: 'm' }],
+    checklist: [{ id: 'c1', text: 'Verificar plano eléctrico', checked: true }],
+    customTables: [
+      {
+        id: 't1',
+        title: 'Acabados',
+        columns: ['Ambiente', 'Material'],
+        rows: [['Cocina', 'Porcelanato']],
+      },
+    ],
+  });
+
+  assert.deepEqual(parseRequirementBlocksInput({ measurements: [], checklist: [] }), {
+    measurements: null,
+    checklist: null,
+  });
+
+  assert.throws(() => parseRequirementBlocksInput({}), /al menos un bloque/i);
+  assert.throws(() => parseRequirementBlocksInput({ measurements: [{ label: '', value: '1', unit: 'm' }] }), /parámetro/i);
+  assert.throws(() => parseRequirementBlocksInput({ checklist: [{ id: '1', text: '  ', checked: false }] }), /ítem del checklist/i);
+  assert.throws(
+    () =>
+      parseRequirementBlocksInput({
+        customTables: [{ id: 't1', title: 'T', columns: ['A', 'B'], rows: [['solo 1']] }],
+      }),
+    /número de columnas/i,
+  );
 });

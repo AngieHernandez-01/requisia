@@ -2,8 +2,8 @@ import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
 import { addQuestion, createProject, type DiscoveryProject } from './domain.ts';
 import { getDatabase } from './database.ts';
-import { projectNotes, projectQuestions, projectRequirementQuestions, projectRequirements, projectSources, projects } from './schema.ts';
-import { transitionCriterionReview, type CriterionReviewState, type ProjectContextUpdateInput, type ProjectFormInput, type ProjectNoteInput, type ProjectSourceInput, type QuestionResolutionInput, type RequirementInput, type RequirementPriorityInput, type RequirementQuestionLinksInput } from './web.ts';
+import { projectAttachments, projectNotes, projectQuestions, projectRequirementQuestions, projectRequirements, projectSources, projects } from './schema.ts';
+import { transitionCriterionReview, type CriterionReviewState, type ProjectContextUpdateInput, type ProjectFormInput, type ProjectNoteInput, type ProjectSourceInput, type QuestionResolutionInput, type RequirementBlocksInput, type RequirementInput, type RequirementPriorityInput, type RequirementQuestionLinksInput } from './web.ts';
 
 export async function listProjects() {
   return getDatabase().select({ id: projects.id, name: projects.name, createdAt: projects.createdAt })
@@ -196,6 +196,9 @@ export async function listProjectRequirements(projectId: string) {
     criterionReviewRevision: projectRequirements.criterionReviewRevision,
     priority: projectRequirements.priority,
     priorityRationale: projectRequirements.priorityRationale,
+    measurements: projectRequirements.measurements,
+    checklist: projectRequirements.checklist,
+    customTables: projectRequirements.customTables,
     createdAt: projectRequirements.createdAt,
     updatedAt: projectRequirements.updatedAt,
   }).from(projectRequirements)
@@ -242,6 +245,9 @@ export async function readProjectExportReport(projectId: string) {
       criterionReviewRevision: projectRequirements.criterionReviewRevision,
       priority: projectRequirements.priority,
       priorityRationale: projectRequirements.priorityRationale,
+      measurements: projectRequirements.measurements,
+      checklist: projectRequirements.checklist,
+      customTables: projectRequirements.customTables,
     }).from(projectRequirements)
       .leftJoin(projectSources, and(
         eq(projectRequirements.projectId, projectSources.projectId),
@@ -251,11 +257,23 @@ export async function readProjectExportReport(projectId: string) {
       .orderBy(asc(projectRequirements.createdAt), asc(projectRequirements.id));
 
     const byRequirement = await loadRequirementQuestionLinks(tx, projectId, rawRequirements.map(({ id }) => id));
+    const attachments = await tx.select({
+      id: projectAttachments.id,
+      requirementId: projectAttachments.requirementId,
+      title: projectAttachments.title,
+      fileName: projectAttachments.fileName,
+      mimeType: projectAttachments.mimeType,
+      sizeBytes: projectAttachments.sizeBytes,
+      createdAt: projectAttachments.createdAt,
+    }).from(projectAttachments)
+      .where(eq(projectAttachments.projectId, projectId))
+      .orderBy(asc(projectAttachments.createdAt), asc(projectAttachments.id));
 
     return {
       ...project,
       sources,
       questions,
+      attachments,
       requirements: rawRequirements.map((requirement) => ({
         ...requirement,
         questionLinks: byRequirement.get(requirement.id) ?? [],
@@ -548,6 +566,117 @@ export async function deleteProjectRequirement(projectId: string, requirementId:
   const [deleted] = await getDatabase().delete(projectRequirements)
     .where(and(eq(projectRequirements.projectId, projectId), eq(projectRequirements.id, requirementId)))
     .returning({ id: projectRequirements.id });
+  return deleted;
+}
+
+export async function saveRequirementBlocks(
+  projectId: string,
+  requirementId: number,
+  input: RequirementBlocksInput,
+) {
+  const values = {
+    updatedAt: new Date(),
+    ...(Object.hasOwn(input, 'measurements') ? { measurements: input.measurements ? [...input.measurements] : null } : {}),
+    ...(Object.hasOwn(input, 'checklist') ? { checklist: input.checklist ? [...input.checklist] : null } : {}),
+    ...(Object.hasOwn(input, 'customTables')
+      ? {
+          customTables: input.customTables
+            ? input.customTables.map((t) => ({
+                id: t.id,
+                title: t.title,
+                columns: [...t.columns],
+                rows: t.rows.map((r) => [...r]),
+              }))
+            : null,
+        }
+      : {}),
+  };
+  const [updated] = await getDatabase().update(projectRequirements)
+    .set(values)
+    .where(and(eq(projectRequirements.projectId, projectId), eq(projectRequirements.id, requirementId)))
+    .returning({
+      id: projectRequirements.id,
+      measurements: projectRequirements.measurements,
+      checklist: projectRequirements.checklist,
+      customTables: projectRequirements.customTables,
+    });
+  return updated;
+}
+
+export async function listProjectAttachments(projectId: string) {
+  return getDatabase().select({
+    id: projectAttachments.id,
+    requirementId: projectAttachments.requirementId,
+    title: projectAttachments.title,
+    fileName: projectAttachments.fileName,
+    mimeType: projectAttachments.mimeType,
+    sizeBytes: projectAttachments.sizeBytes,
+    createdAt: projectAttachments.createdAt,
+  }).from(projectAttachments)
+    .where(eq(projectAttachments.projectId, projectId))
+    .orderBy(asc(projectAttachments.createdAt), asc(projectAttachments.id));
+}
+
+export async function saveProjectAttachment(
+  projectId: string,
+  input: {
+    readonly requirementId?: number;
+    readonly title: string;
+    readonly fileName: string;
+    readonly mimeType: string;
+    readonly sizeBytes: number;
+    readonly dataBase64: string;
+  },
+) {
+  const db = getDatabase();
+  return db.transaction(async (tx) => {
+    const [project] = await tx.select({ id: projects.id }).from(projects).where(eq(projects.id, projectId)).limit(1);
+    if (!project) return { result: 'missing_project' as const };
+    if (input.requirementId !== undefined) {
+      const [req] = await tx.select({ id: projectRequirements.id }).from(projectRequirements)
+        .where(and(eq(projectRequirements.projectId, projectId), eq(projectRequirements.id, input.requirementId)))
+        .limit(1);
+      if (!req) return { result: 'missing_requirement' as const };
+    }
+    const [saved] = await tx.insert(projectAttachments).values({
+      projectId,
+      requirementId: input.requirementId ?? null,
+      title: input.title,
+      fileName: input.fileName,
+      mimeType: input.mimeType,
+      sizeBytes: input.sizeBytes,
+      dataBase64: input.dataBase64,
+    }).returning({
+      id: projectAttachments.id,
+      requirementId: projectAttachments.requirementId,
+      title: projectAttachments.title,
+      fileName: projectAttachments.fileName,
+      mimeType: projectAttachments.mimeType,
+      sizeBytes: projectAttachments.sizeBytes,
+      createdAt: projectAttachments.createdAt,
+    });
+    return { result: 'saved' as const, attachment: saved! };
+  });
+}
+
+export async function readProjectAttachmentBinary(projectId: string, attachmentId: string) {
+  const [row] = await getDatabase().select({
+    id: projectAttachments.id,
+    title: projectAttachments.title,
+    fileName: projectAttachments.fileName,
+    mimeType: projectAttachments.mimeType,
+    sizeBytes: projectAttachments.sizeBytes,
+    dataBase64: projectAttachments.dataBase64,
+  }).from(projectAttachments)
+    .where(and(eq(projectAttachments.projectId, projectId), eq(projectAttachments.id, attachmentId)))
+    .limit(1);
+  return row;
+}
+
+export async function deleteProjectAttachment(projectId: string, attachmentId: string) {
+  const [deleted] = await getDatabase().delete(projectAttachments)
+    .where(and(eq(projectAttachments.projectId, projectId), eq(projectAttachments.id, attachmentId)))
+    .returning({ id: projectAttachments.id });
   return deleted;
 }
 

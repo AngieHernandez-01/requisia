@@ -9,6 +9,9 @@ import { PATCH as patchNote, DELETE as deleteNoteRoute } from './projects/[id]/n
 import { POST as postRequirement } from './projects/[id]/requirements/route.ts';
 import { DELETE as deleteRequirementRoute } from './projects/[id]/requirements/[requirementId]/route.ts';
 import { PUT as putPriority } from './projects/[id]/requirements/[requirementId]/priority/route.ts';
+import { PUT as putRequirementBlocks } from './projects/[id]/requirements/[requirementId]/blocks/route.ts';
+import { GET as getAttachmentsRoute, POST as postAttachmentRoute } from './projects/[id]/attachments/route.ts';
+import { GET as getAttachmentBinaryRoute, DELETE as deleteAttachmentRoute } from './projects/[id]/attachments/[attachmentId]/route.ts';
 import { GET as getExportRoute } from './projects/[id]/export/route.ts';
 import { PUT as renameProjectRoute } from './projects/[id]/name/route.ts';
 
@@ -186,4 +189,44 @@ test('PUT /api/projects/[id]/name validates ID, JSON, and nonblank project name'
   assert.equal((await renameProjectRoute(jsonRequest({ name: '   ' }, 'PUT'), {
     params: Promise.resolve({ id: VALID_UUID }),
   })).status, 400);
+});
+
+test('PUT /api/projects/[id]/requirements/[requirementId]/blocks validates IDs and payload with 400', async () => {
+  assert.equal((await putRequirementBlocks(jsonRequest({ measurements: [] }, 'PUT'), {
+    params: Promise.resolve({ id: 'bad', requirementId: '1' }),
+  })).status, 400);
+
+  assert.equal((await putRequirementBlocks(jsonRequest({}, 'PUT'), {
+    params: Promise.resolve({ id: VALID_UUID, requirementId: '1' }),
+  })).status, 400);
+});
+
+test('attachment routes validate IDs, file presence, MIME type (blocking SVG), and size', async () => {
+  assert.equal((await getAttachmentsRoute(new Request('http://127.0.0.1/api/test'), {
+    params: Promise.resolve({ id: 'bad' }),
+  })).status, 400);
+
+  assert.equal((await getAttachmentBinaryRoute(new Request('http://127.0.0.1/api/test'), {
+    params: Promise.resolve({ id: VALID_UUID, attachmentId: 'bad' }),
+  })).status, 400);
+
+  assert.equal((await deleteAttachmentRoute(new Request('http://127.0.0.1/api/test'), {
+    params: Promise.resolve({ id: VALID_UUID, attachmentId: 'bad' }),
+  })).status, 400);
+
+  const svgForm = new FormData();
+  svgForm.append('file', new File(['<svg><script>alert(1)</script></svg>'], 'evil.svg', { type: 'image/svg+xml' }));
+  const svgRes = await postAttachmentRoute(
+    new Request(`http://127.0.0.1/api/projects/${VALID_UUID}/attachments`, { method: 'POST', body: svgForm }),
+    { params: Promise.resolve({ id: VALID_UUID }) },
+  );
+  assert.equal(svgRes.status, 400);
+
+  const emptyForm = new FormData();
+  emptyForm.append('file', new File([], 'empty.png', { type: 'image/png' }));
+  const emptyRes = await postAttachmentRoute(
+    new Request(`http://127.0.0.1/api/projects/${VALID_UUID}/attachments`, { method: 'POST', body: emptyForm }),
+    { params: Promise.resolve({ id: VALID_UUID }) },
+  );
+  assert.equal(emptyRes.status, 400);
 });

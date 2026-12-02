@@ -306,6 +306,151 @@ export function noteIdFromRoute(value: string | undefined): string {
   return value.toLowerCase();
 }
 
+export function attachmentIdFromRoute(value: string | undefined): string {
+  if (value === undefined || !uuidPattern.test(value)) throw new Error('ID de archivo adjunto no válido');
+  return value.toLowerCase();
+}
+
+export const MAX_ATTACHMENT_BYTES = 5 * 1024 * 1024;
+export const ALLOWED_ATTACHMENT_MIME_TYPES = new Set([
+  'image/png',
+  'image/jpeg',
+  'image/webp',
+  'image/gif',
+  'application/pdf',
+  'text/csv',
+  'text/plain',
+]);
+
+export function isImageMimeType(mimeType: string): boolean {
+  return mimeType.startsWith('image/');
+}
+
+export interface RequirementMeasurementInput {
+  readonly label: string;
+  readonly value: string;
+  readonly unit: string;
+}
+
+export interface RequirementChecklistItemInput {
+  readonly id: string;
+  readonly text: string;
+  readonly checked: boolean;
+}
+
+export interface RequirementCustomTableInput {
+  readonly id: string;
+  readonly title: string;
+  readonly columns: readonly string[];
+  readonly rows: readonly (readonly string[])[];
+}
+
+export interface RequirementBlocksInput {
+  readonly measurements?: readonly RequirementMeasurementInput[] | null;
+  readonly checklist?: readonly RequirementChecklistItemInput[] | null;
+  readonly customTables?: readonly RequirementCustomTableInput[] | null;
+}
+
+export function parseRequirementBlocksInput(value: unknown): RequirementBlocksInput {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) {
+    throw new Error('Datos de bloques del requisito no válidos');
+  }
+  const input = value as Record<string, unknown>;
+  const hasMeasurements = Object.hasOwn(input, 'measurements');
+  const hasChecklist = Object.hasOwn(input, 'checklist');
+  const hasTables = Object.hasOwn(input, 'customTables');
+  if (!hasMeasurements && !hasChecklist && !hasTables) {
+    throw new Error('Incluye al menos un bloque para actualizar');
+  }
+
+  let measurements: RequirementMeasurementInput[] | null | undefined;
+  if (hasMeasurements) {
+    if (input.measurements === null) measurements = null;
+    else if (!Array.isArray(input.measurements) || input.measurements.length > 30) {
+      throw new Error('Las medidas deben incluir hasta 30 filas');
+    } else {
+      const parsed = input.measurements.map((item) => {
+        if (!item || typeof item !== 'object' || Array.isArray(item)) throw new Error('Fila de medida no válida');
+        const row = item as Record<string, unknown>;
+        const label = typeof row.label === 'string' ? row.label.trim() : '';
+        const val = typeof row.value === 'string' ? row.value.trim() : '';
+        const unit = typeof row.unit === 'string' ? row.unit.trim() : '';
+        if (!label || label.length > 120 || !val || val.length > 120 || unit.length > 40) {
+          throw new Error('Cada medida requiere parámetro y valor (hasta 120 caracteres) y unidad opcional (hasta 40)');
+        }
+        return { label, value: val, unit };
+      });
+      measurements = parsed.length ? parsed : null;
+    }
+  }
+
+  let checklist: RequirementChecklistItemInput[] | null | undefined;
+  if (hasChecklist) {
+    if (input.checklist === null) checklist = null;
+    else if (!Array.isArray(input.checklist) || input.checklist.length > 40) {
+      throw new Error('El checklist debe incluir hasta 40 ítems');
+    } else {
+      const parsed = input.checklist.map((item, index) => {
+        if (!item || typeof item !== 'object' || Array.isArray(item)) throw new Error('Ítem de checklist no válido');
+        const row = item as Record<string, unknown>;
+        const id = typeof row.id === 'string' && row.id.trim() ? row.id.trim().slice(0, 64) : `chk-${index + 1}`;
+        const text = typeof row.text === 'string' ? row.text.trim() : '';
+        if (!text || text.length > 300 || typeof row.checked !== 'boolean') {
+          throw new Error('Cada ítem del checklist requiere texto (1-300 caracteres) y estado marcado/desmarcado');
+        }
+        return { id, text, checked: row.checked };
+      });
+      checklist = parsed.length ? parsed : null;
+    }
+  }
+
+  let customTables: RequirementCustomTableInput[] | null | undefined;
+  if (hasTables) {
+    if (input.customTables === null) customTables = null;
+    else if (!Array.isArray(input.customTables) || input.customTables.length > 5) {
+      throw new Error('Se permiten hasta 5 tablas personalizadas por requisito');
+    } else {
+      const parsed = input.customTables.map((item, index) => {
+        if (!item || typeof item !== 'object' || Array.isArray(item)) throw new Error('Tabla personalizada no válida');
+        const table = item as Record<string, unknown>;
+        const id = typeof table.id === 'string' && table.id.trim() ? table.id.trim().slice(0, 64) : `tbl-${index + 1}`;
+        const title = typeof table.title === 'string' ? table.title.trim() : '';
+        if (!title || title.length > 140) throw new Error('Cada tabla requiere un título de 1 a 140 caracteres');
+        if (!Array.isArray(table.columns) || table.columns.length < 1 || table.columns.length > 10) {
+          throw new Error('Cada tabla debe tener entre 1 y 10 columnas');
+        }
+        const columns = table.columns.map((col) => {
+          const text = typeof col === 'string' ? col.trim() : '';
+          if (!text || text.length > 80) throw new Error('Cada encabezado de columna debe tener entre 1 y 80 caracteres');
+          return text;
+        });
+        if (!Array.isArray(table.rows) || table.rows.length > 30) {
+          throw new Error('Cada tabla admite hasta 30 filas');
+        }
+        const rows = table.rows.map((rawRow) => {
+          if (!Array.isArray(rawRow) || rawRow.length !== columns.length) {
+            throw new Error('Cada fila debe coincidir con el número de columnas de la tabla');
+          }
+          return rawRow.map((cell) => {
+            if (typeof cell !== 'string' || cell.length > 300) {
+              throw new Error('Cada celda debe ser texto de hasta 300 caracteres');
+            }
+            return cell.trim();
+          });
+        });
+        return { id, title, columns, rows };
+      });
+      customTables = parsed.length ? parsed : null;
+    }
+  }
+
+  return {
+    ...(hasMeasurements ? { measurements: measurements ?? null } : {}),
+    ...(hasChecklist ? { checklist: checklist ?? null } : {}),
+    ...(hasTables ? { customTables: customTables ?? null } : {}),
+  };
+}
+
 export function parseProjectSourceInput(value: unknown): ProjectSourceInput {
   if (value === null || typeof value !== 'object' || Array.isArray(value)) throw new Error('Datos de la fuente no válidos');
   const input = value as Record<string, unknown>;
