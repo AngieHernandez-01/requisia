@@ -5,26 +5,34 @@ import type {
 } from './schema.ts';
 import type { CriterionReviewState, NfrCategory, RequirementKind, RequirementPriorityCategory, VerificationMethod } from './web.ts';
 
-export type ExportStandard = 'iso29148' | 'ieee830' | 'agile';
+export type ExportStandard = 'iso29148' | 'ieee830' | 'agile' | 'volere' | 'technical_sheet';
 
-export function parseExportStandard(value: string | null | undefined): ExportStandard {
-  if (value === 'ieee830' || value === 'agile') return value;
-  return 'iso29148';
+export function parseExportStandard(value: string | null | undefined, fallback: ExportStandard = 'iso29148'): ExportStandard {
+  if (value === 'iso29148' || value === 'ieee830' || value === 'agile' || value === 'volere' || value === 'technical_sheet') {
+    return value;
+  }
+  return fallback;
 }
 
 export function exportStandardLabel(standard: ExportStandard): string {
   if (standard === 'ieee830') return 'IEEE 830 (Clásico universitario)';
-  if (standard === 'agile') return 'Ágil / Volere (MoSCoW y Fit Criteria)';
+  if (standard === 'agile') return 'Ágil / Scrum (Backlog, INVEST y BDD)';
+  if (standard === 'volere') return 'Volere (Fit Criteria y Negocio)';
+  if (standard === 'technical_sheet') return 'Ficha técnica multidisciplinaria (Planos y Medidas)';
   return 'ISO/IEC/IEEE 29148:2018 (Estándar vigente)';
 }
 
 const nfrCategoryLabels: Record<NfrCategory, string> = {
-  performance: 'Rendimiento',
-  security: 'Seguridad',
-  usability: 'Usabilidad',
-  reliability: 'Disponibilidad / Fiabilidad',
-  maintainability: 'Mantenibilidad',
+  functional_suitability: 'Adecuación funcional',
+  performance: 'Eficiencia de rendimiento',
   compatibility: 'Compatibilidad',
+  interaction: 'Capacidad de interacción (Usabilidad)',
+  usability: 'Capacidad de interacción (Usabilidad)',
+  reliability: 'Fiabilidad y disponibilidad',
+  security: 'Seguridad informática (IT Security)',
+  maintainability: 'Mantenibilidad',
+  flexibility: 'Flexibilidad y escalabilidad',
+  safety: 'Seguridad física / Operativa (Safety)',
 };
 
 export function nfrCategoryLabel(category: string | null | undefined): string | undefined {

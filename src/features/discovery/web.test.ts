@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { attachmentIdFromRoute, projectIdFromRoute, parseProjectInput, parseProjectContextUpdateInput, parseProjectNoteInput, parseProjectSourceInput, parseQuestionInput, parseRequirementBlocksInput, parseRequirementInput, parseRequirementPriorityInput, parseRequirementQuestionLinksInput, parseCriterionReviewInput, transitionCriterionReview, requirementIdFromRoute, parseQuestionResolutionInput } from './web.ts';
+import { attachmentIdFromRoute, projectIdFromRoute, parseProjectGlossaryInput, parseProjectInput, parseProjectContextUpdateInput, parseProjectNoteInput, parseProjectSourceInput, parseProjectTemplateUpdateInput, parseQuestionInput, parseRequirementBlocksInput, parseRequirementInput, parseRequirementPriorityInput, parseRequirementQuestionLinksInput, parseCriterionReviewInput, transitionCriterionReview, requirementIdFromRoute, parseQuestionResolutionInput } from './web.ts';
 
 test('validates and normalizes a nonblank question resolution answer', () => {
   assert.deepEqual(parseQuestionResolutionInput({ answer: '  Confirmado con el equipo.  ' }), { answer: 'Confirmado con el equipo.' });
@@ -141,10 +141,16 @@ test('validates an explicit bounded unique selection of project question links',
 
 test('validates an explicit MoSCoW category and nonblank rationale', () => {
   assert.deepEqual(parseRequirementPriorityInput({ category: 'must', rationale: '  Necesario para el primer uso.  ' }), {
-    category: 'must', rationale: 'Necesario para el primer uso.',
+    category: 'must',
+    rationale: 'Necesario para el primer uso.',
+    priorityData: { method: 'moscow', value: 'must', rationale: 'Necesario para el primer uso.' },
   });
   for (const category of ['should', 'could', 'wont']) {
-    assert.deepEqual(parseRequirementPriorityInput({ category, rationale: 'Reason' }), { category, rationale: 'Reason' });
+    assert.deepEqual(parseRequirementPriorityInput({ category, rationale: 'Reason' }), {
+      category,
+      rationale: 'Reason',
+      priorityData: { method: 'moscow', value: category, rationale: 'Reason' },
+    });
   }
   for (const category of ['', 'Must', 'later', null]) {
     assert.throws(() => parseRequirementPriorityInput({ category, rationale: 'Reason' }), /prioridad/i);
@@ -152,6 +158,72 @@ test('validates an explicit MoSCoW category and nonblank rationale', () => {
   for (const rationale of ['', '   ', null, { text: 'Reason' }]) {
     assert.throws(() => parseRequirementPriorityInput({ category: 'could', rationale }), /justificación/i);
   }
+});
+
+test('validates multidisciplinary prioritization methods (RAG, RICE, Expert Judgment, Custom) and ISO 25010:2023 NFRs', () => {
+  const rag = parseRequirementPriorityInput({ method: 'rag', value: 'red', rationale: 'Riesgo estructural crítico' });
+  assert.equal(rag.category, null);
+  assert.equal(rag.priorityData.method, 'rag');
+  assert.equal(rag.priorityData.value, 'red');
+
+  const rice = parseRequirementPriorityInput({
+    method: 'rice',
+    value: '48',
+    score: 48,
+    metrics: { reach: 400, impact: 3, confidence: 80, effort: 20 },
+    rationale: 'Alto impacto medido en pilotos',
+  });
+  assert.equal(rice.priorityData.score, 48);
+
+  const custom = parseRequirementPriorityInput({
+    method: 'custom',
+    value: 'Nivel A+',
+    label: 'Nivel A+ (Comité clínico)',
+    rationale: 'Validado por comité',
+  });
+  assert.equal(custom.priorityData.label, 'Nivel A+ (Comité clínico)');
+
+  const safetyReq = parseRequirementInput({
+    statement: 'El equipo debe detenerse automáticamente si supera 60 °C.',
+    kind: 'non_functional',
+    nfrCategory: 'safety',
+    verificationMethod: 'test',
+  });
+  assert.equal(safetyReq.nfrCategory, 'safety');
+});
+
+test('validates project templates, custom prioritization explanation, and IREB glossary', () => {
+  const proj = parseProjectInput({
+    name: 'Clínica Norte',
+    domain: 'health',
+    methodology: 'predictive',
+    exportStandard: 'technical_sheet',
+    prioritizationMethod: 'custom',
+    customPrioritization: { name: 'Triaje institucional', description: 'Nivel 1 a 3 según riesgo clínico.' },
+    writingSyntax: 'ears',
+    includeStarterQuestions: true,
+  });
+  assert.equal(proj.domain, 'health');
+  assert.equal(proj.includeStarterQuestions, true);
+  assert.equal(proj.customPrioritization?.name, 'Triaje institucional');
+
+  assert.throws(
+    () => parseProjectInput({ name: 'Sin explicación', prioritizationMethod: 'custom' }),
+    /personalizado/i,
+  );
+
+  assert.deepEqual(
+    parseProjectTemplateUpdateInput({ prioritizationMethod: 'eisenhower', exportStandard: 'volere' }),
+    { prioritizationMethod: 'eisenhower', exportStandard: 'volere' },
+  );
+  assert.throws(() => parseProjectTemplateUpdateInput({}), /al menos una opción/i);
+
+  const glossary = parseProjectGlossaryInput({
+    terms: [{ id: 'g1', term: '  RTM  ', definition: '  Matriz de trazabilidad de requisitos.  ' }],
+  });
+  assert.deepEqual(glossary, [{ id: 'g1', term: 'RTM', definition: 'Matriz de trazabilidad de requisitos.' }]);
+  assert.equal(parseProjectGlossaryInput({ terms: [] }), null);
+  assert.throws(() => parseProjectGlossaryInput({ terms: [{ term: '', definition: 'x' }] }), /término/i);
 });
 
 test('validates plain-text project notes with optional source and open-question references', () => {

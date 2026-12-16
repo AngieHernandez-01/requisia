@@ -1,7 +1,38 @@
+import type {
+  FlexiblePriorityData,
+  Iso25010NfrCategory,
+  PrioritizationMethod,
+  ProjectCustomPrioritization,
+  ProjectDomain,
+  ProjectEnabledTools,
+  ProjectExportStandard,
+  ProjectGlossaryTerm,
+  ProjectMethodology,
+  WritingSyntax,
+} from './templates.ts';
+
 export interface ProjectFormInput {
   readonly name: string;
   readonly problem?: string;
   readonly affectedPeople?: readonly string[];
+  readonly domain?: ProjectDomain;
+  readonly methodology?: ProjectMethodology;
+  readonly exportStandard?: ProjectExportStandard;
+  readonly prioritizationMethod?: PrioritizationMethod;
+  readonly customPrioritization?: ProjectCustomPrioritization | null;
+  readonly writingSyntax?: WritingSyntax;
+  readonly enabledTools?: ProjectEnabledTools;
+  readonly includeStarterQuestions?: boolean;
+}
+
+export interface ProjectTemplateUpdateInput {
+  readonly domain?: ProjectDomain;
+  readonly methodology?: ProjectMethodology;
+  readonly exportStandard?: ProjectExportStandard;
+  readonly prioritizationMethod?: PrioritizationMethod;
+  readonly customPrioritization?: ProjectCustomPrioritization | null;
+  readonly writingSyntax?: WritingSyntax;
+  readonly enabledTools?: ProjectEnabledTools;
 }
 
 export interface ProjectContextUpdateInput {
@@ -23,7 +54,7 @@ export interface ProjectNoteInput {
 }
 
 export type RequirementKind = 'functional' | 'non_functional';
-export type NfrCategory = 'performance' | 'security' | 'usability' | 'reliability' | 'maintainability' | 'compatibility';
+export type NfrCategory = Iso25010NfrCategory;
 export type VerificationMethod = 'test' | 'inspection' | 'demonstration' | 'analysis';
 
 export interface RequirementInput {
@@ -44,8 +75,9 @@ export interface CriterionReviewSnapshot {
 
 export type RequirementPriorityCategory = 'must' | 'should' | 'could' | 'wont';
 export interface RequirementPriorityInput {
-  readonly category: RequirementPriorityCategory;
+  readonly category: RequirementPriorityCategory | null;
   readonly rationale: string;
+  readonly priorityData: FlexiblePriorityData;
 }
 
 export interface RequirementQuestionLinksInput {
@@ -72,7 +104,18 @@ export function requirementIdFromRoute(value: string | undefined): number {
   return id;
 }
 
-const nfrCategories: readonly NfrCategory[] = ['performance', 'security', 'usability', 'reliability', 'maintainability', 'compatibility'];
+const nfrCategories: readonly NfrCategory[] = [
+  'functional_suitability',
+  'performance',
+  'compatibility',
+  'interaction',
+  'usability',
+  'reliability',
+  'security',
+  'maintainability',
+  'flexibility',
+  'safety',
+];
 const verificationMethods: readonly VerificationMethod[] = ['test', 'inspection', 'demonstration', 'analysis'];
 
 export function parseRequirementInput(value: unknown): RequirementInput {
@@ -144,17 +187,78 @@ export function parseCriterionReviewInput(value: unknown): { revision: number } 
 }
 
 const priorityCategories: readonly RequirementPriorityCategory[] = ['must', 'should', 'could', 'wont'];
+const validDomains: readonly ProjectDomain[] = ['software', 'architecture', 'engineering', 'health', 'business', 'academic', 'custom'];
+const validMethodologies: readonly ProjectMethodology[] = ['predictive', 'scrum', 'kanban', 'hybrid', 'volere', 'technical'];
+const validExportStandards: readonly ProjectExportStandard[] = ['iso29148', 'ieee830', 'agile', 'volere', 'technical_sheet'];
+const validPrioritizationMethods: readonly PrioritizationMethod[] = [
+  'moscow', 'rag', 'eisenhower', 'impact_effort', 'rice', 'wsjf', 'kano', 'expert_judgment', 'weighted_matrix', 'simple', 'custom',
+];
+const validWritingSyntaxes: readonly WritingSyntax[] = ['free', 'ears', 'user_story'];
 
 export function parseRequirementPriorityInput(value: unknown): RequirementPriorityInput {
   if (value === null || typeof value !== 'object' || Array.isArray(value)) throw new Error('Datos de prioridad no válidos');
   const input = value as Record<string, unknown>;
-  if (typeof input.category !== 'string' || !priorityCategories.includes(input.category as RequirementPriorityCategory)) {
-    throw new Error('La categoría de prioridad no es válida');
-  }
   if (typeof input.rationale !== 'string' || input.rationale.trim().length === 0 || input.rationale.trim().length > 2000) {
     throw new Error('La justificación debe tener entre 1 y 2000 caracteres');
   }
-  return { category: input.category as RequirementPriorityCategory, rationale: input.rationale.trim() };
+  const rationale = input.rationale.trim();
+  const rawMethod = input.method === undefined || input.method === null || input.method === '' ? 'moscow' : input.method;
+  if (typeof rawMethod !== 'string' || !validPrioritizationMethods.includes(rawMethod as PrioritizationMethod)) {
+    throw new Error('El método de priorización no es válido');
+  }
+  const method = rawMethod as PrioritizationMethod;
+
+  if (method === 'moscow') {
+    const rawCat = input.category ?? input.value;
+    if (typeof rawCat !== 'string' || !priorityCategories.includes(rawCat as RequirementPriorityCategory)) {
+      throw new Error('La categoría de prioridad no es válida');
+    }
+    const category = rawCat as RequirementPriorityCategory;
+    return {
+      category,
+      rationale,
+      priorityData: { method: 'moscow', value: category, rationale },
+    };
+  }
+
+  const rawValue = typeof input.value === 'string' ? input.value.trim() : '';
+  if (!rawValue || rawValue.length > 120) {
+    throw new Error('El valor de prioridad debe tener entre 1 y 120 caracteres');
+  }
+  const label = typeof input.label === 'string' && input.label.trim() ? input.label.trim().slice(0, 160) : undefined;
+  let score: number | undefined;
+  if (input.score !== undefined && input.score !== null) {
+    if (typeof input.score !== 'number' || !Number.isFinite(input.score) || input.score < 0 || input.score > 1000000) {
+      throw new Error('El puntaje de prioridad debe ser un número válido');
+    }
+    score = Math.round(input.score * 100) / 100;
+  }
+  let metrics: Record<string, number | string> | undefined;
+  if (input.metrics !== undefined && input.metrics !== null) {
+    if (typeof input.metrics !== 'object' || Array.isArray(input.metrics)) {
+      throw new Error('Las métricas de prioridad no son válidas');
+    }
+    const entries = Object.entries(input.metrics as Record<string, unknown>);
+    if (entries.length > 12) throw new Error('Las métricas de prioridad admiten hasta 12 campos');
+    metrics = {};
+    for (const [k, v] of entries) {
+      if (typeof v === 'number' && Number.isFinite(v)) metrics[k.slice(0, 40)] = v;
+      else if (typeof v === 'string' && v.trim().length <= 120) metrics[k.slice(0, 40)] = v.trim();
+    }
+  }
+
+  return {
+    category: null,
+    rationale,
+    priorityData: {
+      method,
+      value: rawValue,
+      ...(label ? { label } : {}),
+      ...(score !== undefined ? { score } : {}),
+      ...(metrics && Object.keys(metrics).length ? { metrics } : {}),
+      rationale,
+    },
+  };
 }
 
 export function parseRequirementQuestionLinksInput(value: unknown): RequirementQuestionLinksInput {
@@ -189,6 +293,121 @@ function parseOptionalReferenceId(value: unknown, label: string): string | undef
   return value.toLowerCase();
 }
 
+function parseOptionalTemplateFields(input: Record<string, unknown>): ProjectTemplateUpdateInput {
+  let domain: ProjectDomain | undefined;
+  if (input.domain !== undefined && input.domain !== null && input.domain !== '') {
+    if (typeof input.domain !== 'string' || !validDomains.includes(input.domain as ProjectDomain)) {
+      throw new Error('El ámbito del proyecto no es válido');
+    }
+    domain = input.domain as ProjectDomain;
+  }
+
+  let methodology: ProjectMethodology | undefined;
+  if (input.methodology !== undefined && input.methodology !== null && input.methodology !== '') {
+    if (typeof input.methodology !== 'string' || !validMethodologies.includes(input.methodology as ProjectMethodology)) {
+      throw new Error('La metodología del proyecto no es válida');
+    }
+    methodology = input.methodology as ProjectMethodology;
+  }
+
+  let exportStandard: ProjectExportStandard | undefined;
+  if (input.exportStandard !== undefined && input.exportStandard !== null && input.exportStandard !== '') {
+    if (typeof input.exportStandard !== 'string' || !validExportStandards.includes(input.exportStandard as ProjectExportStandard)) {
+      throw new Error('El estándar de exportación no es válido');
+    }
+    exportStandard = input.exportStandard as ProjectExportStandard;
+  }
+
+  let prioritizationMethod: PrioritizationMethod | undefined;
+  if (input.prioritizationMethod !== undefined && input.prioritizationMethod !== null && input.prioritizationMethod !== '') {
+    if (typeof input.prioritizationMethod !== 'string' || !validPrioritizationMethods.includes(input.prioritizationMethod as PrioritizationMethod)) {
+      throw new Error('El método de priorización no es válido');
+    }
+    prioritizationMethod = input.prioritizationMethod as PrioritizationMethod;
+  }
+
+  let customPrioritization: ProjectCustomPrioritization | null | undefined;
+  if (Object.hasOwn(input, 'customPrioritization')) {
+    if (input.customPrioritization === null) {
+      customPrioritization = null;
+    } else if (typeof input.customPrioritization === 'object' && !Array.isArray(input.customPrioritization)) {
+      const cp = input.customPrioritization as Record<string, unknown>;
+      const cpName = typeof cp.name === 'string' ? cp.name.trim() : '';
+      const cpDesc = typeof cp.description === 'string' ? cp.description.trim() : '';
+      if (!cpName || cpName.length > 80) throw new Error('El nombre del método personalizado debe tener entre 1 y 80 caracteres');
+      if (!cpDesc || cpDesc.length > 500) throw new Error('La explicación del método personalizado debe tener entre 1 y 500 caracteres');
+      customPrioritization = { name: cpName, description: cpDesc };
+    } else {
+      throw new Error('La configuración del método personalizado no es válida');
+    }
+  }
+  if (prioritizationMethod === 'custom' && !customPrioritization) {
+    throw new Error('Explica el nombre y criterio de tu método de priorización personalizado');
+  }
+
+  let writingSyntax: WritingSyntax | undefined;
+  if (input.writingSyntax !== undefined && input.writingSyntax !== null && input.writingSyntax !== '') {
+    if (typeof input.writingSyntax !== 'string' || !validWritingSyntaxes.includes(input.writingSyntax as WritingSyntax)) {
+      throw new Error('La sintaxis de redacción no es válida');
+    }
+    writingSyntax = input.writingSyntax as WritingSyntax;
+  }
+
+  let enabledTools: ProjectEnabledTools | undefined;
+  if (input.enabledTools !== undefined && input.enabledTools !== null) {
+    if (typeof input.enabledTools !== 'object' || Array.isArray(input.enabledTools)) {
+      throw new Error('Las herramientas del proyecto no son válidas');
+    }
+    const raw = input.enabledTools as Record<string, unknown>;
+    enabledTools = {
+      attachments: typeof raw.attachments === 'boolean' ? raw.attachments : true,
+      measurements: typeof raw.measurements === 'boolean' ? raw.measurements : true,
+      checklist: typeof raw.checklist === 'boolean' ? raw.checklist : true,
+      customTables: typeof raw.customTables === 'boolean' ? raw.customTables : true,
+      nfrIso25010: typeof raw.nfrIso25010 === 'boolean' ? raw.nfrIso25010 : true,
+      glossary: typeof raw.glossary === 'boolean' ? raw.glossary : true,
+      assumptionsConstraints: typeof raw.assumptionsConstraints === 'boolean' ? raw.assumptionsConstraints : true,
+    };
+  }
+
+  return {
+    ...(domain ? { domain } : {}),
+    ...(methodology ? { methodology } : {}),
+    ...(exportStandard ? { exportStandard } : {}),
+    ...(prioritizationMethod ? { prioritizationMethod } : {}),
+    ...(customPrioritization !== undefined ? { customPrioritization } : {}),
+    ...(writingSyntax ? { writingSyntax } : {}),
+    ...(enabledTools ? { enabledTools } : {}),
+  };
+}
+
+export function parseProjectTemplateUpdateInput(value: unknown): ProjectTemplateUpdateInput {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) throw new Error('Datos de plantilla no válidos');
+  const parsed = parseOptionalTemplateFields(value as Record<string, unknown>);
+  if (Object.keys(parsed).length === 0) throw new Error('Incluye al menos una opción de plantilla para actualizar');
+  return parsed;
+}
+
+export function parseProjectGlossaryInput(value: unknown): ProjectGlossaryTerm[] | null {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) throw new Error('Datos del glosario no válidos');
+  const rawTerms = (value as Record<string, unknown>).terms;
+  if (rawTerms === null) return null;
+  if (!Array.isArray(rawTerms) || rawTerms.length > 100) {
+    throw new Error('El glosario admite hasta 100 términos');
+  }
+  const parsed = rawTerms.map((entry, index) => {
+    if (!entry || typeof entry !== 'object' || Array.isArray(entry)) throw new Error('Término del glosario no válido');
+    const row = entry as Record<string, unknown>;
+    const id = typeof row.id === 'string' && row.id.trim() ? row.id.trim().slice(0, 64) : `term-${index + 1}`;
+    const term = typeof row.term === 'string' ? row.term.trim() : '';
+    const definition = typeof row.definition === 'string' ? row.definition.trim() : '';
+    if (!term || term.length > 120) throw new Error('Cada término del glosario debe tener entre 1 y 120 caracteres');
+    if (!definition || definition.length > 1000) throw new Error('Cada definición del glosario debe tener entre 1 y 1000 caracteres');
+    return { id, term, definition };
+  });
+  return parsed.length ? parsed : null;
+}
+
 export function parseProjectInput(value: unknown): ProjectFormInput {
   if (value === null || typeof value !== 'object' || Array.isArray(value)) throw new Error('Datos del proyecto no válidos');
   const input = value as Record<string, unknown>;
@@ -207,7 +426,21 @@ export function parseProjectInput(value: unknown): ProjectFormInput {
     const people = input.affectedPeople.map((person: string) => person.trim());
     if (people.length) affectedPeople = people;
   }
-  return { name: input.name.trim(), ...(problem ? { problem } : {}), ...(affectedPeople ? { affectedPeople } : {}) };
+  const templateFields = parseOptionalTemplateFields(input);
+  let includeStarterQuestions: boolean | undefined;
+  if (input.includeStarterQuestions !== undefined) {
+    if (typeof input.includeStarterQuestions !== 'boolean') {
+      throw new Error('La opción de preguntas guía no es válida');
+    }
+    if (input.includeStarterQuestions) includeStarterQuestions = true;
+  }
+  return {
+    name: input.name.trim(),
+    ...(problem ? { problem } : {}),
+    ...(affectedPeople ? { affectedPeople } : {}),
+    ...templateFields,
+    ...(includeStarterQuestions ? { includeStarterQuestions } : {}),
+  };
 }
 
 export function parseProjectNameInput(value: unknown): { name: string } {

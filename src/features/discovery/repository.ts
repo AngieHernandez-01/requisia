@@ -3,7 +3,19 @@ import { randomUUID } from 'node:crypto';
 import { addQuestion, createProject, type DiscoveryProject } from './domain.ts';
 import { getDatabase } from './database.ts';
 import { projectAttachments, projectNotes, projectQuestions, projectRequirementQuestions, projectRequirements, projectSources, projects } from './schema.ts';
-import { transitionCriterionReview, type CriterionReviewState, type ProjectContextUpdateInput, type ProjectFormInput, type ProjectNoteInput, type ProjectSourceInput, type QuestionResolutionInput, type RequirementBlocksInput, type RequirementInput, type RequirementPriorityInput, type RequirementQuestionLinksInput } from './web.ts';
+import {
+  getDomainPreset,
+  normalizeEnabledTools,
+  type PrioritizationMethod,
+  type ProjectCustomPrioritization,
+  type ProjectDomain,
+  type ProjectEnabledTools,
+  type ProjectExportStandard,
+  type ProjectGlossaryTerm,
+  type ProjectMethodology,
+  type WritingSyntax,
+} from './templates.ts';
+import { transitionCriterionReview, type CriterionReviewState, type ProjectContextUpdateInput, type ProjectFormInput, type ProjectNoteInput, type ProjectSourceInput, type ProjectTemplateUpdateInput, type QuestionResolutionInput, type RequirementBlocksInput, type RequirementInput, type RequirementPriorityInput, type RequirementQuestionLinksInput } from './web.ts';
 
 export async function listProjects() {
   return getDatabase().select({ id: projects.id, name: projects.name, createdAt: projects.createdAt })
@@ -14,10 +26,12 @@ export async function listProjectSummaries() {
   return getDatabase().select({
     id: projects.id,
     name: projects.name,
+    domain: projects.domain,
+    prioritizationMethod: projects.prioritizationMethod,
     createdAt: projects.createdAt,
     openQuestionCount: sql<number>`count(DISTINCT ${projectQuestions.id}) FILTER (WHERE ${projectQuestions.status} = 'open')`.mapWith(Number),
     requirementCount: sql<number>`(SELECT count(*)::int FROM ${projectRequirements} WHERE ${projectRequirements.projectId} = ${projects.id})`.mapWith(Number),
-    readyRequirementCount: sql<number>`(SELECT count(*)::int FROM ${projectRequirements} WHERE ${projectRequirements.projectId} = ${projects.id} AND ${projectRequirements.sourceId} IS NOT NULL AND ${projectRequirements.acceptanceCriterion} IS NOT NULL AND ${projectRequirements.priority} IS NOT NULL)`.mapWith(Number),
+    readyRequirementCount: sql<number>`(SELECT count(*)::int FROM ${projectRequirements} WHERE ${projectRequirements.projectId} = ${projects.id} AND ${projectRequirements.sourceId} IS NOT NULL AND ${projectRequirements.acceptanceCriterion} IS NOT NULL AND (${projectRequirements.priority} IS NOT NULL OR ${projectRequirements.priorityData} IS NOT NULL))`.mapWith(Number),
   })
     .from(projects)
     .leftJoin(projectQuestions, eq(projects.id, projectQuestions.projectId))
@@ -28,11 +42,42 @@ export async function listProjectSummaries() {
 export async function saveProject(input: ProjectFormInput) {
   const id = randomUUID();
   const project = createProject({ id, ...(input.problem ? { problem: input.problem } : {}), ...(input.affectedPeople ? { affectedPeople: input.affectedPeople } : {}) });
-  const [saved] = await getDatabase().insert(projects).values({
-    id: project.id, name: input.name, problem: project.problem ?? null,
-    affectedPeople: project.affectedPeople ? [...project.affectedPeople] : null,
-  }).returning({ id: projects.id, name: projects.name });
-  return saved!;
+  const preset = getDomainPreset(input.domain);
+  const domain = input.domain ?? 'software';
+  const methodology = input.methodology ?? (input.domain ? preset.defaultMethodology : 'hybrid');
+  const exportStandard = input.exportStandard ?? (input.domain ? preset.defaultExportStandard : 'iso29148');
+  const prioritizationMethod = input.prioritizationMethod ?? (input.domain ? preset.defaultPrioritization : 'moscow');
+  const writingSyntax = input.writingSyntax ?? (input.domain ? preset.defaultSyntax : 'free');
+  const enabledTools = input.enabledTools ?? (input.domain ? preset.defaultTools : null);
+
+  return getDatabase().transaction(async (tx) => {
+    const [saved] = await tx.insert(projects).values({
+      id: project.id,
+      name: input.name,
+      problem: project.problem ?? null,
+      affectedPeople: project.affectedPeople ? [...project.affectedPeople] : null,
+      domain,
+      methodology,
+      exportStandard,
+      prioritizationMethod,
+      customPrioritization: input.customPrioritization ?? null,
+      writingSyntax,
+      enabledTools,
+    }).returning({ id: projects.id, name: projects.name });
+
+    if (input.includeStarterQuestions && preset.starterQuestions.length > 0) {
+      await tx.insert(projectQuestions).values(
+        preset.starterQuestions.map((prompt) => ({
+          id: randomUUID(),
+          projectId: project.id,
+          prompt,
+          status: 'open',
+        })),
+      );
+    }
+
+    return saved!;
+  });
 }
 
 export async function readProject(id: string): Promise<(DiscoveryProject & {
@@ -40,6 +85,14 @@ export async function readProject(id: string): Promise<(DiscoveryProject & {
   createdAt: Date;
   assumptions?: readonly string[];
   constraints?: readonly string[];
+  domain: ProjectDomain;
+  methodology: ProjectMethodology;
+  exportStandard: ProjectExportStandard;
+  prioritizationMethod: PrioritizationMethod;
+  customPrioritization: ProjectCustomPrioritization | null;
+  writingSyntax: WritingSyntax;
+  enabledTools: ProjectEnabledTools;
+  glossary: readonly ProjectGlossaryTerm[];
 }) | undefined> {
   const db = getDatabase();
   const [row] = await db.select().from(projects).where(eq(projects.id, id)).limit(1);
@@ -52,10 +105,51 @@ export async function readProject(id: string): Promise<(DiscoveryProject & {
     createdAt: row.createdAt,
     ...(row.assumptions === null ? {} : { assumptions: [...row.assumptions] }),
     ...(row.constraints === null ? {} : { constraints: [...row.constraints] }),
+    domain: (row.domain || 'software') as ProjectDomain,
+    methodology: (row.methodology || 'hybrid') as ProjectMethodology,
+    exportStandard: (row.exportStandard || 'iso29148') as ProjectExportStandard,
+    prioritizationMethod: (row.prioritizationMethod || 'moscow') as PrioritizationMethod,
+    customPrioritization: row.customPrioritization ?? null,
+    writingSyntax: (row.writingSyntax || 'free') as WritingSyntax,
+    enabledTools: normalizeEnabledTools(row.enabledTools),
+    glossary: row.glossary ?? [],
     questions: rows.map((question) => question.status === 'resolved' && question.answer && question.resolvedAt
       ? { id: question.id, prompt: question.prompt, status: 'resolved' as const, answer: question.answer, resolvedAt: question.resolvedAt.toISOString() }
       : { id: question.id, prompt: question.prompt, status: 'open' as const }),
   };
+}
+
+export async function updateProjectTemplate(id: string, input: ProjectTemplateUpdateInput) {
+  const values = {
+    updatedAt: new Date(),
+    ...(input.domain ? { domain: input.domain } : {}),
+    ...(input.methodology ? { methodology: input.methodology } : {}),
+    ...(input.exportStandard ? { exportStandard: input.exportStandard } : {}),
+    ...(input.prioritizationMethod ? { prioritizationMethod: input.prioritizationMethod } : {}),
+    ...(Object.hasOwn(input, 'customPrioritization') ? { customPrioritization: input.customPrioritization ?? null } : {}),
+    ...(input.writingSyntax ? { writingSyntax: input.writingSyntax } : {}),
+    ...(input.enabledTools ? { enabledTools: input.enabledTools } : {}),
+  };
+  const [updated] = await getDatabase().update(projects).set(values).where(eq(projects.id, id))
+    .returning({
+      id: projects.id,
+      domain: projects.domain,
+      methodology: projects.methodology,
+      exportStandard: projects.exportStandard,
+      prioritizationMethod: projects.prioritizationMethod,
+      customPrioritization: projects.customPrioritization,
+      writingSyntax: projects.writingSyntax,
+      enabledTools: projects.enabledTools,
+    });
+  return updated;
+}
+
+export async function saveProjectGlossary(id: string, terms: ProjectGlossaryTerm[] | null) {
+  const [updated] = await getDatabase().update(projects)
+    .set({ glossary: terms, updatedAt: new Date() })
+    .where(eq(projects.id, id))
+    .returning({ id: projects.id, glossary: projects.glossary });
+  return updated;
 }
 
 export async function renameProject(id: string, name: string) {
@@ -196,6 +290,7 @@ export async function listProjectRequirements(projectId: string) {
     criterionReviewRevision: projectRequirements.criterionReviewRevision,
     priority: projectRequirements.priority,
     priorityRationale: projectRequirements.priorityRationale,
+    priorityData: projectRequirements.priorityData,
     measurements: projectRequirements.measurements,
     checklist: projectRequirements.checklist,
     customTables: projectRequirements.customTables,
@@ -219,6 +314,14 @@ export async function readProjectExportReport(projectId: string) {
       affectedPeople: projects.affectedPeople,
       assumptions: projects.assumptions,
       constraints: projects.constraints,
+      domain: projects.domain,
+      methodology: projects.methodology,
+      exportStandard: projects.exportStandard,
+      prioritizationMethod: projects.prioritizationMethod,
+      customPrioritization: projects.customPrioritization,
+      writingSyntax: projects.writingSyntax,
+      enabledTools: projects.enabledTools,
+      glossary: projects.glossary,
       createdAt: projects.createdAt,
     }).from(projects).where(eq(projects.id, projectId)).limit(1);
     if (!project) return undefined;
@@ -245,6 +348,7 @@ export async function readProjectExportReport(projectId: string) {
       criterionReviewRevision: projectRequirements.criterionReviewRevision,
       priority: projectRequirements.priority,
       priorityRationale: projectRequirements.priorityRationale,
+      priorityData: projectRequirements.priorityData,
       measurements: projectRequirements.measurements,
       checklist: projectRequirements.checklist,
       customTables: projectRequirements.customTables,
@@ -329,12 +433,19 @@ export async function replaceRequirementQuestionLinks(
 }
 
 export async function saveRequirementPriority(projectId: string, requirementId: number, input: RequirementPriorityInput) {
+  const isMoscow = input.category !== null;
   const [requirement] = await getDatabase().update(projectRequirements).set({
-    priority: input.category,
-    priorityRationale: input.rationale,
+    priority: isMoscow ? input.category : null,
+    priorityRationale: isMoscow ? input.rationale : null,
+    priorityData: input.priorityData,
     updatedAt: new Date(),
   }).where(and(eq(projectRequirements.projectId, projectId), eq(projectRequirements.id, requirementId)))
-    .returning({ id: projectRequirements.id, category: projectRequirements.priority, rationale: projectRequirements.priorityRationale });
+    .returning({
+      id: projectRequirements.id,
+      category: projectRequirements.priority,
+      rationale: projectRequirements.priorityRationale,
+      priorityData: projectRequirements.priorityData,
+    });
   return requirement;
 }
 

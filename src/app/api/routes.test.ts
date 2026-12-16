@@ -14,6 +14,8 @@ import { GET as getAttachmentsRoute, POST as postAttachmentRoute } from './proje
 import { GET as getAttachmentBinaryRoute, DELETE as deleteAttachmentRoute } from './projects/[id]/attachments/[attachmentId]/route.ts';
 import { GET as getExportRoute } from './projects/[id]/export/route.ts';
 import { PUT as renameProjectRoute } from './projects/[id]/name/route.ts';
+import { PUT as putTemplateRoute } from './projects/[id]/template/route.ts';
+import { PUT as putGlossaryRoute } from './projects/[id]/glossary/route.ts';
 
 const VALID_UUID = 'f47ac10b-58cc-4372-a567-0e02b2c3d479';
 const SECOND_UUID = '550e8400-e29b-41d4-a716-446655440000';
@@ -229,4 +231,22 @@ test('attachment routes validate IDs, file presence, MIME type (blocking SVG), a
     { params: Promise.resolve({ id: VALID_UUID }) },
   );
   assert.equal(emptyRes.status, 400);
+});
+
+test('PUT template and glossary routes validate IDs and payloads with 400', async () => {
+  assert.equal((await putTemplateRoute(jsonRequest({ domain: 'architecture' }, 'PUT'), {
+    params: Promise.resolve({ id: 'bad' }),
+  })).status, 400);
+
+  assert.equal((await putTemplateRoute(jsonRequest({}, 'PUT'), {
+    params: Promise.resolve({ id: VALID_UUID }),
+  })).status, 400);
+
+  assert.equal((await putGlossaryRoute(jsonRequest({ terms: [] }, 'PUT'), {
+    params: Promise.resolve({ id: 'bad' }),
+  })).status, 400);
+
+  assert.equal((await putGlossaryRoute(jsonRequest({ terms: [{ term: '', definition: 'x' }] }, 'PUT'), {
+    params: Promise.resolve({ id: VALID_UUID }),
+  })).status, 400);
 });
