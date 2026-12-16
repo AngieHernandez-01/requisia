@@ -19,6 +19,13 @@ import {
   type RequirementPriorityFilter,
   type RequirementStatusFilter,
 } from '../../features/discovery/requirement-filters.ts';
+import {
+  DEPENDENCY_RELATION_LABELS,
+  lifecycleStateLabel,
+  type ProjectObjective,
+  type RequirementDependency,
+  type RequirementLifecycleState,
+} from '../../features/discovery/governance.ts';
 import type {
   RequirementChecklistItem,
   RequirementCustomTable,
@@ -40,6 +47,7 @@ import {
   RequirementRichBlocksView,
   type AttachmentSummary,
 } from './requirement-blocks-editor.tsx';
+import { RequirementGovernanceEditor } from './requirement-governance-editor.tsx';
 import {
   CriterionReviewForm,
   RequirementForm,
@@ -62,6 +70,9 @@ export interface WorkspaceRequirement {
   readonly priority: string | null;
   readonly priorityRationale: string | null;
   readonly priorityData?: FlexiblePriorityData | null;
+  readonly lifecycleState?: string;
+  readonly objectiveId?: string | null;
+  readonly dependencies?: readonly RequirementDependency[] | null;
   readonly measurements?: readonly RequirementMeasurement[] | null;
   readonly checklist?: readonly RequirementChecklistItem[] | null;
   readonly customTables?: readonly RequirementCustomTable[] | null;
@@ -74,6 +85,7 @@ export function RequirementsWorkspace({
   sources,
   questions,
   attachments = [],
+  objectives = [],
   prioritizationMethod = 'moscow',
   customPrioritization = null,
   writingSyntax = 'free',
@@ -83,6 +95,7 @@ export function RequirementsWorkspace({
   readonly sources: readonly { id: string; title: string }[];
   readonly questions: readonly { id: string; prompt: string; status: 'open' | 'resolved' }[];
   readonly attachments?: readonly AttachmentSummary[];
+  readonly objectives?: readonly ProjectObjective[];
   readonly prioritizationMethod?: PrioritizationMethod;
   readonly customPrioritization?: ProjectCustomPrioritization | null;
   readonly writingSyntax?: WritingSyntax;
@@ -336,12 +349,24 @@ export function RequirementsWorkspace({
               requirement.priority,
               requirement.priorityRationale,
             );
+            const linkedObjective = requirement.objectiveId
+              ? objectives.find((o) => o.id === requirement.objectiveId)
+              : undefined;
+            const reqDeps = requirement.dependencies ?? [];
             return (
               <li key={requirement.id} className="requirement-item" id={`requirement-${requirement.id}`}>
                 <div className="requirement-heading">
                   <div className="requirement-heading-badges">
                     <strong className="req-id-badge">{displayRequirementId(requirement.codeNumber)}</strong>
                     <span className={`kind-badge kind-${kind}`}>{requirementKindLabel(kind)}</span>
+                    {requirement.lifecycleState && requirement.lifecycleState !== 'draft' && (
+                      <span className={`lifecycle-badge lifecycle-${requirement.lifecycleState}`}>
+                        {lifecycleStateLabel(requirement.lifecycleState)}
+                      </span>
+                    )}
+                    {linkedObjective && (
+                      <span className="meta-pill" title={linkedObjective.title}>{linkedObjective.code}</span>
+                    )}
                     {kind === 'non_functional' && nfrCategoryLabel(requirement.nfrCategory) && (
                       <span className="meta-pill">{nfrCategoryLabel(requirement.nfrCategory)}</span>
                     )}
@@ -363,6 +388,24 @@ export function RequirementsWorkspace({
                 </p>
                 {(flexPriority?.rationale || requirement.priorityRationale) && (
                   <p className="priority-rationale"><strong>Justificación:</strong> {flexPriority?.rationale || requirement.priorityRationale}</p>
+                )}
+                {reqDeps.length > 0 && (
+                  <div className="req-dependencies-strip" aria-label="Dependencias del requisito">
+                    {reqDeps.map((dep, idx) => {
+                      const target = requirements.find((r) => r.id === dep.targetRequirementId);
+                      const code = target ? displayRequirementId(target.codeNumber) : `REQ-${dep.targetRequirementId}`;
+                      return (
+                        <a
+                          key={`${dep.targetRequirementId}-${dep.relation}-${idx}`}
+                          href={`#requirement-${dep.targetRequirementId}`}
+                          className={`dep-chip dep-${dep.relation}`}
+                          title={dep.note || undefined}
+                        >
+                          {DEPENDENCY_RELATION_LABELS[dep.relation]} {code}
+                        </a>
+                      );
+                    })}
+                  </div>
                 )}
                 <dl className="requirement-evidence">
                   <div>
@@ -417,15 +460,27 @@ export function RequirementsWorkspace({
                   />
                 </div>
                 <div className="requirement-card-footer">
-                  <RequirementBlocksEditor
-                    projectId={projectId}
-                    requirementId={requirement.id}
-                    requirementCode={displayRequirementId(requirement.codeNumber)}
-                    initialMeasurements={requirement.measurements ?? []}
-                    initialChecklist={requirement.checklist ?? []}
-                    initialTables={requirement.customTables ?? []}
-                    attachments={attachments.filter((att) => att.requirementId === requirement.id)}
-                  />
+                  <div className="requirement-footer-tools">
+                    <RequirementBlocksEditor
+                      projectId={projectId}
+                      requirementId={requirement.id}
+                      requirementCode={displayRequirementId(requirement.codeNumber)}
+                      initialMeasurements={requirement.measurements ?? []}
+                      initialChecklist={requirement.checklist ?? []}
+                      initialTables={requirement.customTables ?? []}
+                      attachments={attachments.filter((att) => att.requirementId === requirement.id)}
+                    />
+                    <RequirementGovernanceEditor
+                      projectId={projectId}
+                      requirementId={requirement.id}
+                      requirementCode={displayRequirementId(requirement.codeNumber)}
+                      initialLifecycle={(requirement.lifecycleState || 'draft') as RequirementLifecycleState}
+                      initialObjectiveId={requirement.objectiveId ?? null}
+                      initialDependencies={reqDeps}
+                      objectives={objectives}
+                      otherRequirements={requirements.filter((r) => r.id !== requirement.id)}
+                    />
+                  </div>
                   <ConfirmDeleteButton
                     url={`/api/projects/${projectId}/requirements/${requirement.id}`}
                     label={`Eliminar ${displayRequirementId(requirement.codeNumber)}`}

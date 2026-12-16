@@ -3,6 +3,7 @@ import { notFound } from 'next/navigation';
 import { ProjectNoteEditForm, ProjectNoteForm, ProjectSourceEditForm, ProjectSourceForm } from '../../../components/evidence/evidence-forms.tsx';
 import { ProjectContextForm, ProjectRenameForm } from '../../../components/projects/project-forms.tsx';
 import { ProjectGlossarySection } from '../../../components/projects/project-glossary-section.tsx';
+import { ProjectGovernancePanel } from '../../../components/projects/project-governance-panel.tsx';
 import { ProjectTemplateSettingsDrawer } from '../../../components/projects/project-template-fields.tsx';
 import { QuestionEditForm, QuestionForm, QuestionResolutionForm, ReopenQuestionButton } from '../../../components/questions/question-forms.tsx';
 import { ConfirmDeleteButton } from '../../../components/ui/confirm-delete-button.tsx';
@@ -274,6 +275,7 @@ export default async function ProjectPage({ params }: { params: Promise<{ id?: s
       {project.enabledTools.glossary && (
         <ProjectGlossarySection projectId={project.id} terms={project.glossary} />
       )}
+      <ProjectGovernancePanel projectId={project.id} governance={project.governance} />
     </main>
   );
 }

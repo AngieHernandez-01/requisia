@@ -93,6 +93,7 @@ export default async function RequirementsPage({ params }: { params: Promise<{ i
         sources={sources}
         questions={questions}
         attachments={attachments}
+        objectives={project.governance.objectives ?? []}
         prioritizationMethod={project.prioritizationMethod}
         customPrioritization={project.customPrioritization}
         writingSyntax={project.writingSyntax}
