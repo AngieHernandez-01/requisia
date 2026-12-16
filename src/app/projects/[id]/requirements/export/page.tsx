@@ -16,6 +16,16 @@ import {
   reviewStateLabel,
   verificationMethodLabel,
 } from '../../../../../features/discovery/export.ts';
+import {
+  APPROVAL_STATUS_LABELS,
+  computeRiskSeverity,
+  DEPENDENCY_RELATION_LABELS,
+  lifecycleStateLabel,
+  RISK_SCALE_LABELS,
+  RISK_SEVERITY_LABELS,
+  STAKEHOLDER_LEVEL_LABELS,
+  VERSION_STATUS_LABELS,
+} from '../../../../../features/discovery/governance.ts';
 import { analyzeMoscowBalance } from '../../../../../features/discovery/requirement-filters.ts';
 import { readProjectExportReport } from '../../../../../features/discovery/repository.ts';
 import {
@@ -88,6 +98,38 @@ export default async function RequirementsExportPage({
         <p className="export-statement">{requirement.statement}</p>
         <dl className="export-fields">
           <div><dt>Tipo</dt><dd>{requirementKindLabel(kind)}{nfrLabel ? ` · ${nfrLabel}` : ''}</dd></div>
+          {requirement.lifecycleState && requirement.lifecycleState !== 'draft' && (
+            <div><dt>Ciclo de vida</dt><dd>{lifecycleStateLabel(requirement.lifecycleState)}</dd></div>
+          )}
+          {requirement.objectiveId && data.governance?.objectives?.find((o) => o.id === requirement.objectiveId) && (
+            <div>
+              <dt>Objetivo vinculado</dt>
+              <dd>
+                {(() => {
+                  const obj = data.governance?.objectives?.find((o) => o.id === requirement.objectiveId);
+                  return obj ? `${obj.code} · ${obj.title}` : '';
+                })()}
+              </dd>
+            </div>
+          )}
+          {requirement.dependencies?.length ? (
+            <div>
+              <dt>Dependencias / Conflictos</dt>
+              <dd>
+                {requirement.dependencies.map((dep, idx) => {
+                  const target = data.requirements.find((r) => r.id === dep.targetRequirementId);
+                  const code = displayRequirementId(target?.codeNumber ?? dep.targetRequirementId);
+                  return (
+                    <span key={`${dep.targetRequirementId}-${idx}`}>
+                      {idx > 0 ? ' · ' : ''}
+                      <strong>{DEPENDENCY_RELATION_LABELS[dep.relation]} {code}</strong>
+                      {dep.note ? ` (${dep.note})` : ''}
+                    </span>
+                  );
+                })}
+              </dd>
+            </div>
+          ) : null}
           <div><dt>Método de verificación</dt><dd>{verificationMethodLabel(requirement.verificationMethod)}</dd></div>
           <div><dt>Fuente</dt><dd>{source ? <><a href={source.url}>{source.title}</a><span className="export-url">{source.url}</span></> : <span className="export-missing">Falta una fuente de este proyecto</span>}</dd></div>
           <div><dt>{standard === 'agile' ? 'Fit Criterion (BDD)' : 'Criterio de aceptación'}</dt><dd>{requirement.acceptanceCriterion || <span className="export-missing">Falta definir el criterio</span>}</dd></div>
@@ -346,6 +388,34 @@ export default async function RequirementsExportPage({
               <ul>{report.constraints.map((item, index) => <li key={`c-${index}`}>{item}</li>)}</ul>
             </>
           ) : null}
+          {data.governance?.generalObjective ? (
+            <>
+              <h3>Objetivo general</h3>
+              <p>{data.governance.generalObjective}</p>
+            </>
+          ) : null}
+          {data.governance?.objectives?.length ? (
+            <>
+              <h3>Objetivos específicos</h3>
+              <ul>
+                {data.governance.objectives.map((obj) => (
+                  <li key={obj.id}><strong>{obj.code}:</strong> {obj.title}</li>
+                ))}
+              </ul>
+            </>
+          ) : null}
+          {data.governance?.inScope?.length ? (
+            <>
+              <h3>Dentro de alcance (In-Scope)</h3>
+              <ul>{data.governance.inScope.map((item, idx) => <li key={`in-${idx}`}>{item}</li>)}</ul>
+            </>
+          ) : null}
+          {data.governance?.outOfScope?.length ? (
+            <>
+              <h3>Fuera de alcance (Out-of-Scope)</h3>
+              <ul>{data.governance.outOfScope.map((item, idx) => <li key={`out-${idx}`}>{item}</li>)}</ul>
+            </>
+          ) : null}
         </section>
 
         <section className="export-section" aria-labelledby="rtm-export-title">
@@ -445,6 +515,65 @@ export default async function RequirementsExportPage({
           })}</ol> : <p className="export-muted">Aún no hay preguntas resueltas.</p>}
         </section>
 
+        {data.governance?.stakeholders?.length ? (
+          <section className="export-section" aria-labelledby="stakeholders-export-title">
+            <h2 id="stakeholders-export-title">Matriz de Stakeholders</h2>
+            <table className="export-subtable">
+              <thead>
+                <tr>
+                  <th>Interesado</th>
+                  <th>Rol</th>
+                  <th>Nivel de decisión</th>
+                  <th>Interés / Expectativa</th>
+                </tr>
+              </thead>
+              <tbody>
+                {data.governance.stakeholders.map((s) => (
+                  <tr key={s.id}>
+                    <td><strong>{s.name}</strong></td>
+                    <td>{s.role}</td>
+                    <td>{STAKEHOLDER_LEVEL_LABELS[s.decisionLevel]}</td>
+                    <td>{s.interest || '—'}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </section>
+        ) : null}
+
+        {data.governance?.risks?.length ? (
+          <section className="export-section" aria-labelledby="risks-export-title">
+            <h2 id="risks-export-title">Matriz de Riesgos</h2>
+            <table className="export-subtable">
+              <thead>
+                <tr>
+                  <th>Riesgo</th>
+                  <th>Probabilidad</th>
+                  <th>Impacto</th>
+                  <th>Nivel</th>
+                  <th>Plan de mitigación</th>
+                  <th>Responsable</th>
+                </tr>
+              </thead>
+              <tbody>
+                {data.governance.risks.map((r) => {
+                  const sev = computeRiskSeverity(r.probability, r.impact);
+                  return (
+                    <tr key={r.id}>
+                      <td><strong>{r.title}</strong></td>
+                      <td>{RISK_SCALE_LABELS[r.probability]}</td>
+                      <td>{RISK_SCALE_LABELS[r.impact]}</td>
+                      <td><strong>{RISK_SEVERITY_LABELS[sev]}</strong></td>
+                      <td>{r.mitigation}</td>
+                      <td>{r.owner || '—'}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </section>
+        ) : null}
+
         {data.glossary?.length ? (
           <section className="export-section" aria-labelledby="glossary-export-title">
             <h2 id="glossary-export-title">Glosario del proyecto (IREB)</h2>
@@ -460,6 +589,62 @@ export default async function RequirementsExportPage({
                   <tr key={entry.id}>
                     <td><strong>{entry.term}</strong></td>
                     <td>{entry.definition}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </section>
+        ) : null}
+
+        {data.governance?.versions?.length ? (
+          <section className="export-section" aria-labelledby="versions-export-title">
+            <h2 id="versions-export-title">Control de Versiones</h2>
+            <table className="export-subtable">
+              <thead>
+                <tr>
+                  <th>Versión</th>
+                  <th>Fecha</th>
+                  <th>Autor</th>
+                  <th>Estado</th>
+                  <th>Resumen de cambios</th>
+                </tr>
+              </thead>
+              <tbody>
+                {data.governance.versions.map((v) => (
+                  <tr key={v.id}>
+                    <td className="export-nowrap"><strong>{v.version}</strong></td>
+                    <td className="export-nowrap">{v.date}</td>
+                    <td>{v.author}</td>
+                    <td className="export-nowrap">{VERSION_STATUS_LABELS[v.status]}</td>
+                    <td>{v.summary}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </section>
+        ) : null}
+
+        {data.governance?.signoffs?.length ? (
+          <section className="export-section" aria-labelledby="signoffs-export-title">
+            <h2 id="signoffs-export-title">Aprobación y Firmas</h2>
+            <table className="export-subtable">
+              <thead>
+                <tr>
+                  <th>Nombre</th>
+                  <th>Rol / Cargo</th>
+                  <th>Estado</th>
+                  <th>Fecha</th>
+                  <th>Firma</th>
+                </tr>
+              </thead>
+              <tbody>
+                {data.governance.signoffs.map((sig) => (
+                  <tr key={sig.id}>
+                    <td><strong>{sig.name}</strong></td>
+                    <td>{sig.role}</td>
+                    <td className="export-nowrap">{APPROVAL_STATUS_LABELS[sig.status]}</td>
+                    <td className="export-nowrap">{sig.date || '—'}</td>
+                    <td>______________________</td>
                   </tr>
                 ))}
               </tbody>

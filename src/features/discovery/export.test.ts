@@ -141,3 +141,69 @@ test('exports requirement measurements, checklists, custom tables, and attachmen
   assert.match(md, /## Anexo de planos y archivos adjuntos/);
   assert.match(md, /\*\*Presupuesto general\*\* \(`presupuesto\.pdf`\)/);
 });
+
+test('exports governance modules (objectives, risks, stakeholders, versions, signoffs, dependencies) in Markdown', () => {
+  const md = buildMarkdownReport({
+    id: 'f47ac10b-58cc-4372-a567-0e02b2c3d479',
+    name: 'Sistema clínico',
+    problem: 'Trazabilidad.',
+    affectedPeople: ['Médicos'],
+    sources: [],
+    questions: [],
+    governance: {
+      generalObjective: 'Garantizar trazabilidad total.',
+      objectives: [{ id: 'o1', code: 'OBJ-1', title: 'Reducir errores en 90%' }],
+      inScope: ['Toma de muestras'],
+      outOfScope: ['Facturación'],
+      risks: [{ id: 'r1', title: 'Falla de red', probability: 'high', impact: 'high', mitigation: 'Modo offline', owner: 'TI' }],
+      stakeholders: [{ id: 's1', name: 'Dirección', role: 'Sponsor', decisionLevel: 'approver' }],
+      versions: [{ id: 'v1', version: 'v1.0', date: '2026-12-16', author: 'Angie', summary: 'Entrega inicial', status: 'approved' }],
+      signoffs: [{ id: 'sg1', name: 'Comité', role: 'Aprobador', status: 'approved', date: '2026-12-16' }],
+    },
+    requirements: [
+      {
+        id: 1,
+        codeNumber: 1,
+        statement: 'Registrar código de barras.',
+        kind: 'functional',
+        sourceId: null,
+        sourceTitle: null,
+        sourceUrl: null,
+        acceptanceCriterion: null,
+        criterionReviewState: 'not_requested',
+        criterionReviewRevision: 0,
+        priority: null,
+        priorityRationale: null,
+        lifecycleState: 'approved',
+        objectiveId: 'o1',
+        dependencies: [{ targetRequirementId: 2, relation: 'depends_on' }],
+        questionLinks: [],
+      },
+      {
+        id: 2,
+        codeNumber: 2,
+        statement: 'Autenticar personal.',
+        kind: 'functional',
+        sourceId: null,
+        sourceTitle: null,
+        sourceUrl: null,
+        acceptanceCriterion: null,
+        criterionReviewState: 'not_requested',
+        criterionReviewRevision: 0,
+        priority: null,
+        priorityRationale: null,
+        questionLinks: [],
+      },
+    ],
+  });
+
+  assert.match(md, /### Objetivo general/);
+  assert.match(md, /\*\*OBJ-1:\*\* Reducir errores en 90%/);
+  assert.match(md, /## Matriz de Stakeholders/);
+  assert.match(md, /## Matriz de Riesgos/);
+  assert.match(md, /\| \*\*Falla de red\*\* \| Alta \| Alta \| Crítico \| Modo offline \| TI \|/);
+  assert.match(md, /## Control de Versiones/);
+  assert.match(md, /## Aprobación y Firmas/);
+  assert.match(md, /\*\*Ciclo de vida:\*\* Aprobado/);
+  assert.match(md, /\*\*Dependencias \/ Conflictos:\*\* Depende de REQ-002/);
+});

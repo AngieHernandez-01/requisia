@@ -1,3 +1,15 @@
+import {
+  APPROVAL_STATUS_LABELS,
+  computeRiskSeverity,
+  DEPENDENCY_RELATION_LABELS,
+  lifecycleStateLabel,
+  RISK_SCALE_LABELS,
+  RISK_SEVERITY_LABELS,
+  STAKEHOLDER_LEVEL_LABELS,
+  VERSION_STATUS_LABELS,
+  type ProjectGovernanceData,
+  type RequirementDependency,
+} from './governance.ts';
 import type {
   RequirementChecklistItem,
   RequirementCustomTable,
@@ -114,6 +126,7 @@ export interface ExportReportData {
   readonly constraints?: readonly string[] | null;
   readonly prioritizationMethod?: string | null;
   readonly glossary?: readonly ProjectGlossaryTerm[] | null;
+  readonly governance?: ProjectGovernanceData | null;
   readonly sources: readonly { id: string; title: string; url: string }[];
   readonly questions: readonly {
     id: string;
@@ -138,6 +151,9 @@ export interface ExportReportData {
     priority: string | null;
     priorityRationale: string | null;
     priorityData?: FlexiblePriorityData | null;
+    lifecycleState?: string | null;
+    objectiveId?: string | null;
+    dependencies?: readonly RequirementDependency[] | null;
     measurements?: readonly RequirementMeasurement[] | null;
     checklist?: readonly RequirementChecklistItem[] | null;
     customTables?: readonly RequirementCustomTable[] | null;
@@ -246,6 +262,22 @@ export function buildMarkdownReport(report: ExportReportData, standard: ExportSt
     ...(report.constraints?.length
       ? ['', '### Restricciones', ...report.constraints.map((item) => `- ${item}`)]
       : []),
+    ...(report.governance?.generalObjective
+      ? ['', '### Objetivo general', report.governance.generalObjective]
+      : []),
+    ...(report.governance?.objectives?.length
+      ? [
+          '',
+          '### Objetivos específicos',
+          ...report.governance.objectives.map((o) => `- **${o.code}:** ${o.title}`),
+        ]
+      : []),
+    ...(report.governance?.inScope?.length
+      ? ['', '### Dentro de alcance (In-Scope)', ...report.governance.inScope.map((item) => `- ${item}`)]
+      : []),
+    ...(report.governance?.outOfScope?.length
+      ? ['', '### Fuera de alcance (Out-of-Scope)', ...report.governance.outOfScope.map((item) => `- ${item}`)]
+      : []),
     '',
     '## 2. Matriz de Trazabilidad (RTM)',
     '',
@@ -288,16 +320,32 @@ export function buildMarkdownReport(report: ExportReportData, standard: ExportSt
     );
     const nfrLabel = nfrCategoryLabel(req.nfrCategory);
     const effectiveRationale = flex?.rationale || req.priorityRationale;
+    const linkedObjective = req.objectiveId
+      ? report.governance?.objectives?.find((o) => o.id === req.objectiveId)
+      : undefined;
     lines.push(
       `### ${displayRequirementId(req.codeNumber ?? req.id)} · ${requirementKindShortLabel(kind)}${nfrLabel ? ` · ${nfrLabel}` : ''}`,
       '',
       req.statement,
       '',
       `- **Estado:** ${requirementCompletenessLabel({ hasSource: Boolean(req.sourceId), hasCriterion: Boolean(req.acceptanceCriterion) })}`,
+      ...(req.lifecycleState ? [`- **Ciclo de vida:** ${lifecycleStateLabel(req.lifecycleState)}`] : []),
+      ...(linkedObjective ? [`- **Objetivo vinculado:** ${linkedObjective.code} · ${linkedObjective.title}`] : []),
       `- **Tipo:** ${requirementKindLabel(kind)}${nfrLabel ? ` (${nfrLabel})` : ''}`,
       `- **Método de verificación:** ${verificationMethodLabel(req.verificationMethod)}`,
       `- **Prioridad:** ${flex ? flex.label : priorityLabel(priority)}`,
       ...(effectiveRationale ? [`- **Justificación:** ${effectiveRationale}`] : []),
+      ...(req.dependencies?.length
+        ? [
+            `- **Dependencias / Conflictos:** ${req.dependencies
+              .map((dep) => {
+                const target = report.requirements.find((r) => r.id === dep.targetRequirementId);
+                const code = displayRequirementId(target?.codeNumber ?? dep.targetRequirementId);
+                return `${DEPENDENCY_RELATION_LABELS[dep.relation]} ${code}${dep.note ? ` (${dep.note})` : ''}`;
+              })
+              .join('; ')}`,
+          ]
+        : []),
       `- **Fuente:** ${req.sourceTitle && req.sourceUrl ? `[${req.sourceTitle}](${req.sourceUrl})` : 'Falta una fuente de este proyecto'}`,
       `- **${standard === 'agile' ? 'Fit Criterion (BDD)' : 'Criterio de aceptación'}:** ${req.acceptanceCriterion || 'Falta definir el criterio'}`,
       `- **Revisión del criterio:** ${reviewStateLabel(req.criterionReviewState as CriterionReviewState)}`,
@@ -409,11 +457,52 @@ export function buildMarkdownReport(report: ExportReportData, standard: ExportSt
     lines.push('');
   }
 
+  if (report.governance?.stakeholders?.length) {
+    lines.push('## Matriz de Stakeholders', '');
+    lines.push('| Interesado | Rol | Nivel de decisión | Interés |', '|---|---|---|---|');
+    for (const s of report.governance.stakeholders) {
+      lines.push(
+        `| **${s.name.replaceAll('|', '\\|')}** | ${s.role.replaceAll('|', '\\|')} | ${STAKEHOLDER_LEVEL_LABELS[s.decisionLevel]} | ${(s.interest || '—').replaceAll('|', '\\|')} |`,
+      );
+    }
+    lines.push('');
+  }
+
+  if (report.governance?.risks?.length) {
+    lines.push('## Matriz de Riesgos', '');
+    lines.push('| Riesgo | Probabilidad | Impacto | Nivel | Mitigación | Responsable |', '|---|---|---|---|---|---|');
+    for (const r of report.governance.risks) {
+      const sev = computeRiskSeverity(r.probability, r.impact);
+      lines.push(
+        `| **${r.title.replaceAll('|', '\\|')}** | ${RISK_SCALE_LABELS[r.probability]} | ${RISK_SCALE_LABELS[r.impact]} | ${RISK_SEVERITY_LABELS[sev]} | ${r.mitigation.replaceAll('|', '\\|')} | ${(r.owner || '—').replaceAll('|', '\\|')} |`,
+      );
+    }
+    lines.push('');
+  }
+
   if (report.glossary?.length) {
     lines.push('## Glosario del proyecto (IREB)', '');
     lines.push('| Término | Definición |', '|---|---|');
     for (const entry of report.glossary) {
       lines.push(`| **${entry.term.replaceAll('|', '\\|')}** | ${entry.definition.replaceAll('|', '\\|').replaceAll('\n', ' ')} |`);
+    }
+    lines.push('');
+  }
+
+  if (report.governance?.versions?.length) {
+    lines.push('## Control de Versiones', '');
+    lines.push('| Versión | Fecha | Autor | Estado | Resumen de cambios |', '|---|---|---|---|---|');
+    for (const v of report.governance.versions) {
+      lines.push(`| ${v.version} | ${v.date} | ${v.author} | ${VERSION_STATUS_LABELS[v.status]} | ${v.summary.replaceAll('|', '\\|')} |`);
+    }
+    lines.push('');
+  }
+
+  if (report.governance?.signoffs?.length) {
+    lines.push('## Aprobación y Firmas', '');
+    lines.push('| Nombre | Rol | Estado | Fecha |', '|---|---|---|---|');
+    for (const sig of report.governance.signoffs) {
+      lines.push(`| ${sig.name} | ${sig.role} | ${APPROVAL_STATUS_LABELS[sig.status]} | ${sig.date || '—'} |`);
     }
     lines.push('');
   }
