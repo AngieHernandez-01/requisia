@@ -1,4 +1,19 @@
 import type {
+  ApprovalStatus,
+  DependencyRelation,
+  DocumentVersionStatus,
+  ProjectApprovalSignoff,
+  ProjectDocumentVersion,
+  ProjectGovernanceData,
+  ProjectObjective,
+  ProjectRisk,
+  ProjectStakeholder,
+  RequirementDependency,
+  RequirementLifecycleState,
+  RiskScale,
+  StakeholderDecisionLevel,
+} from './governance.ts';
+import type {
   FlexiblePriorityData,
   Iso25010NfrCategory,
   PrioritizationMethod,
@@ -704,4 +719,223 @@ export function parseProjectSourceInput(value: unknown): ProjectSourceInput {
     throw new Error('La URL debe ser una dirección HTTP o HTTPS válida y no incluir credenciales');
   }
   return { title: input.title.trim(), url: parsed.href };
+}
+
+const validRiskScales: readonly RiskScale[] = ['low', 'medium', 'high'];
+const validStakeholderLevels: readonly StakeholderDecisionLevel[] = ['approver', 'key_user', 'technical', 'consulted', 'informed'];
+const validVersionStatuses: readonly DocumentVersionStatus[] = ['draft', 'in_review', 'approved'];
+const validApprovalStatuses: readonly ApprovalStatus[] = ['pending', 'approved', 'rejected'];
+const validLifecycleStates: readonly RequirementLifecycleState[] = ['draft', 'in_review', 'approved', 'implemented', 'verified'];
+const validDependencyRelations: readonly DependencyRelation[] = ['depends_on', 'conflicts_with', 'relates_to'];
+
+export interface RequirementGovernanceInput {
+  readonly lifecycleState?: RequirementLifecycleState;
+  readonly objectiveId?: string | null;
+  readonly dependencies?: readonly RequirementDependency[] | null;
+}
+
+export function parseProjectGovernanceInput(value: unknown): ProjectGovernanceData {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) {
+    throw new Error('Datos de gobernanza no válidos');
+  }
+  const input = value as Record<string, unknown>;
+  const patch: Record<string, unknown> = {};
+
+  if (Object.hasOwn(input, 'generalObjective')) {
+    if (input.generalObjective === null || input.generalObjective === '') {
+      patch.generalObjective = null;
+    } else if (typeof input.generalObjective === 'string' && input.generalObjective.trim().length <= 2000) {
+      patch.generalObjective = input.generalObjective.trim() || null;
+    } else {
+      throw new Error('El objetivo general debe tener hasta 2000 caracteres');
+    }
+  }
+
+  if (Object.hasOwn(input, 'objectives')) {
+    if (!Array.isArray(input.objectives) || input.objectives.length > 30) {
+      throw new Error('Los objetivos específicos admiten hasta 30 elementos');
+    }
+    patch.objectives = input.objectives.map((item, idx): ProjectObjective => {
+      if (!item || typeof item !== 'object' || Array.isArray(item)) throw new Error('Objetivo no válido');
+      const row = item as Record<string, unknown>;
+      const id = typeof row.id === 'string' && row.id.trim() ? row.id.trim().slice(0, 64) : `obj-${idx + 1}`;
+      const code = typeof row.code === 'string' && row.code.trim() ? row.code.trim().slice(0, 20) : `OBJ-${idx + 1}`;
+      const title = typeof row.title === 'string' ? row.title.trim() : '';
+      if (!title || title.length > 300) throw new Error('Cada objetivo específico debe tener entre 1 y 300 caracteres');
+      const description = typeof row.description === 'string' && row.description.trim()
+        ? row.description.trim().slice(0, 1000)
+        : undefined;
+      return { id, code, title, ...(description ? { description } : {}) };
+    });
+  }
+
+  if (Object.hasOwn(input, 'inScope')) {
+    patch.inScope = parseNullableStringList(input.inScope, 'Dentro de alcance', 240) ?? [];
+  }
+
+  if (Object.hasOwn(input, 'outOfScope')) {
+    patch.outOfScope = parseNullableStringList(input.outOfScope, 'Fuera de alcance', 240) ?? [];
+  }
+
+  if (Object.hasOwn(input, 'risks')) {
+    if (!Array.isArray(input.risks) || input.risks.length > 40) {
+      throw new Error('La matriz de riesgos admite hasta 40 riesgos');
+    }
+    patch.risks = input.risks.map((item, idx): ProjectRisk => {
+      if (!item || typeof item !== 'object' || Array.isArray(item)) throw new Error('Riesgo no válido');
+      const row = item as Record<string, unknown>;
+      const id = typeof row.id === 'string' && row.id.trim() ? row.id.trim().slice(0, 64) : `risk-${idx + 1}`;
+      const title = typeof row.title === 'string' ? row.title.trim() : '';
+      const mitigation = typeof row.mitigation === 'string' ? row.mitigation.trim() : '';
+      if (!title || title.length > 240) throw new Error('Cada riesgo debe tener un título de 1 a 240 caracteres');
+      if (!mitigation || mitigation.length > 600) throw new Error('Cada riesgo requiere un plan de mitigación (1 a 600 caracteres)');
+      if (typeof row.probability !== 'string' || !validRiskScales.includes(row.probability as RiskScale)) {
+        throw new Error('La probabilidad del riesgo debe ser baja, media o alta');
+      }
+      if (typeof row.impact !== 'string' || !validRiskScales.includes(row.impact as RiskScale)) {
+        throw new Error('El impacto del riesgo debe ser bajo, medio o alto');
+      }
+      const owner = typeof row.owner === 'string' && row.owner.trim() ? row.owner.trim().slice(0, 120) : undefined;
+      return {
+        id,
+        title,
+        probability: row.probability as RiskScale,
+        impact: row.impact as RiskScale,
+        mitigation,
+        ...(owner ? { owner } : {}),
+      };
+    });
+  }
+
+  if (Object.hasOwn(input, 'stakeholders')) {
+    if (!Array.isArray(input.stakeholders) || input.stakeholders.length > 40) {
+      throw new Error('La matriz de stakeholders admite hasta 40 interesados');
+    }
+    patch.stakeholders = input.stakeholders.map((item, idx): ProjectStakeholder => {
+      if (!item || typeof item !== 'object' || Array.isArray(item)) throw new Error('Stakeholder no válido');
+      const row = item as Record<string, unknown>;
+      const id = typeof row.id === 'string' && row.id.trim() ? row.id.trim().slice(0, 64) : `stk-${idx + 1}`;
+      const name = typeof row.name === 'string' ? row.name.trim() : '';
+      const role = typeof row.role === 'string' ? row.role.trim() : '';
+      if (!name || name.length > 120) throw new Error('Cada stakeholder requiere nombre (1 a 120 caracteres)');
+      if (!role || role.length > 120) throw new Error('Cada stakeholder requiere rol (1 a 120 caracteres)');
+      if (typeof row.decisionLevel !== 'string' || !validStakeholderLevels.includes(row.decisionLevel as StakeholderDecisionLevel)) {
+        throw new Error('El nivel de decisión del stakeholder no es válido');
+      }
+      const interest = typeof row.interest === 'string' && row.interest.trim() ? row.interest.trim().slice(0, 300) : undefined;
+      return { id, name, role, decisionLevel: row.decisionLevel as StakeholderDecisionLevel, ...(interest ? { interest } : {}) };
+    });
+  }
+
+  if (Object.hasOwn(input, 'versions')) {
+    if (!Array.isArray(input.versions) || input.versions.length > 30) {
+      throw new Error('El control de versiones admite hasta 30 entradas');
+    }
+    patch.versions = input.versions.map((item, idx): ProjectDocumentVersion => {
+      if (!item || typeof item !== 'object' || Array.isArray(item)) throw new Error('Versión no válida');
+      const row = item as Record<string, unknown>;
+      const id = typeof row.id === 'string' && row.id.trim() ? row.id.trim().slice(0, 64) : `ver-${idx + 1}`;
+      const version = typeof row.version === 'string' ? row.version.trim() : '';
+      const date = typeof row.date === 'string' ? row.date.trim() : '';
+      const author = typeof row.author === 'string' ? row.author.trim() : '';
+      const summary = typeof row.summary === 'string' ? row.summary.trim() : '';
+      if (!version || version.length > 30) throw new Error('Cada versión requiere código (ej. v1.0)');
+      if (!date || date.length > 30) throw new Error('Cada versión requiere fecha');
+      if (!author || author.length > 120) throw new Error('Cada versión requiere autor');
+      if (!summary || summary.length > 500) throw new Error('Cada versión requiere resumen de cambios');
+      if (typeof row.status !== 'string' || !validVersionStatuses.includes(row.status as DocumentVersionStatus)) {
+        throw new Error('El estado de la versión no es válido');
+      }
+      return { id, version, date, author, summary, status: row.status as DocumentVersionStatus };
+    });
+  }
+
+  if (Object.hasOwn(input, 'signoffs')) {
+    if (!Array.isArray(input.signoffs) || input.signoffs.length > 20) {
+      throw new Error('La tabla de aprobaciones admite hasta 20 firmantes');
+    }
+    patch.signoffs = input.signoffs.map((item, idx): ProjectApprovalSignoff => {
+      if (!item || typeof item !== 'object' || Array.isArray(item)) throw new Error('Firmante no válido');
+      const row = item as Record<string, unknown>;
+      const id = typeof row.id === 'string' && row.id.trim() ? row.id.trim().slice(0, 64) : `sig-${idx + 1}`;
+      const name = typeof row.name === 'string' ? row.name.trim() : '';
+      const role = typeof row.role === 'string' ? row.role.trim() : '';
+      if (!name || name.length > 120) throw new Error('Cada aprobador requiere nombre');
+      if (!role || role.length > 120) throw new Error('Cada aprobador requiere rol');
+      if (typeof row.status !== 'string' || !validApprovalStatuses.includes(row.status as ApprovalStatus)) {
+        throw new Error('El estado de aprobación no es válido');
+      }
+      const date = typeof row.date === 'string' && row.date.trim() ? row.date.trim().slice(0, 30) : undefined;
+      return { id, name, role, status: row.status as ApprovalStatus, ...(date ? { date } : {}) };
+    });
+  }
+
+  if (Object.keys(patch).length === 0) {
+    throw new Error('Incluye al menos una sección de gobernanza para guardar');
+  }
+  return patch as ProjectGovernanceData;
+}
+
+export function parseRequirementGovernanceInput(value: unknown): RequirementGovernanceInput {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) {
+    throw new Error('Datos de ciclo y dependencias no válidos');
+  }
+  const input = value as Record<string, unknown>;
+  const hasLifecycle = Object.hasOwn(input, 'lifecycleState');
+  const hasObjective = Object.hasOwn(input, 'objectiveId');
+  const hasDeps = Object.hasOwn(input, 'dependencies');
+  if (!hasLifecycle && !hasObjective && !hasDeps) {
+    throw new Error('Incluye al menos un campo de ciclo, objetivo o dependencia');
+  }
+
+  let lifecycleState: RequirementLifecycleState | undefined;
+  if (hasLifecycle) {
+    if (typeof input.lifecycleState !== 'string' || !validLifecycleStates.includes(input.lifecycleState as RequirementLifecycleState)) {
+      throw new Error('El estado del ciclo de vida no es válido');
+    }
+    lifecycleState = input.lifecycleState as RequirementLifecycleState;
+  }
+
+  let objectiveId: string | null | undefined;
+  if (hasObjective) {
+    if (input.objectiveId === null || input.objectiveId === '') objectiveId = null;
+    else if (typeof input.objectiveId === 'string' && input.objectiveId.trim().length <= 64) {
+      objectiveId = input.objectiveId.trim();
+    } else {
+      throw new Error('El ID de objetivo no es válido');
+    }
+  }
+
+  let dependencies: RequirementDependency[] | null | undefined;
+  if (hasDeps) {
+    if (input.dependencies === null) dependencies = null;
+    else if (!Array.isArray(input.dependencies) || input.dependencies.length > 20) {
+      throw new Error('Un requisito admite hasta 20 dependencias');
+    } else {
+      const seen = new Set<string>();
+      const parsed = input.dependencies.map((item): RequirementDependency => {
+        if (!item || typeof item !== 'object' || Array.isArray(item)) throw new Error('Dependencia no válida');
+        const row = item as Record<string, unknown>;
+        const target = Number(row.targetRequirementId);
+        if (!Number.isSafeInteger(target) || target <= 0 || target > 2147483647) {
+          throw new Error('El requisito destino de la dependencia no es válido');
+        }
+        if (typeof row.relation !== 'string' || !validDependencyRelations.includes(row.relation as DependencyRelation)) {
+          throw new Error('El tipo de relación debe ser depende de, conflicto con o complementa a');
+        }
+        const key = `${target}:${row.relation}`;
+        if (seen.has(key)) throw new Error('No repitas la misma dependencia en el requisito');
+        seen.add(key);
+        const note = typeof row.note === 'string' && row.note.trim() ? row.note.trim().slice(0, 240) : undefined;
+        return { targetRequirementId: target, relation: row.relation as DependencyRelation, ...(note ? { note } : {}) };
+      });
+      dependencies = parsed.length ? parsed : null;
+    }
+  }
+
+  return {
+    ...(hasLifecycle ? { lifecycleState } : {}),
+    ...(hasObjective ? { objectiveId: objectiveId ?? null } : {}),
+    ...(hasDeps ? { dependencies: dependencies ?? null } : {}),
+  };
 }

@@ -16,6 +16,8 @@ import { GET as getExportRoute } from './projects/[id]/export/route.ts';
 import { PUT as renameProjectRoute } from './projects/[id]/name/route.ts';
 import { PUT as putTemplateRoute } from './projects/[id]/template/route.ts';
 import { PUT as putGlossaryRoute } from './projects/[id]/glossary/route.ts';
+import { PUT as putProjectGovernanceRoute } from './projects/[id]/governance/route.ts';
+import { PUT as putReqGovernanceRoute } from './projects/[id]/requirements/[requirementId]/governance/route.ts';
 
 const VALID_UUID = 'f47ac10b-58cc-4372-a567-0e02b2c3d479';
 const SECOND_UUID = '550e8400-e29b-41d4-a716-446655440000';
@@ -248,5 +250,15 @@ test('PUT template and glossary routes validate IDs and payloads with 400', asyn
 
   assert.equal((await putGlossaryRoute(jsonRequest({ terms: [{ term: '', definition: 'x' }] }, 'PUT'), {
     params: Promise.resolve({ id: VALID_UUID }),
+  })).status, 400);
+});
+
+test('PUT governance routes validate IDs and payloads with 400', async () => {
+  assert.equal((await putProjectGovernanceRoute(jsonRequest({}, 'PUT'), {
+    params: Promise.resolve({ id: VALID_UUID }),
+  })).status, 400);
+
+  assert.equal((await putReqGovernanceRoute(jsonRequest({ lifecycleState: 'bad' }, 'PUT'), {
+    params: Promise.resolve({ id: VALID_UUID, requirementId: '1' }),
   })).status, 400);
 });

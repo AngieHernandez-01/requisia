@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { addQuestion, createProject, type DiscoveryProject } from './domain.ts';
 import { getDatabase } from './database.ts';
 import { projectAttachments, projectNotes, projectQuestions, projectRequirementQuestions, projectRequirements, projectSources, projects } from './schema.ts';
+import type { ProjectGovernanceData } from './governance.ts';
 import {
   getDomainPreset,
   normalizeEnabledTools,
@@ -15,7 +16,7 @@ import {
   type ProjectMethodology,
   type WritingSyntax,
 } from './templates.ts';
-import { transitionCriterionReview, type CriterionReviewState, type ProjectContextUpdateInput, type ProjectFormInput, type ProjectNoteInput, type ProjectSourceInput, type ProjectTemplateUpdateInput, type QuestionResolutionInput, type RequirementBlocksInput, type RequirementInput, type RequirementPriorityInput, type RequirementQuestionLinksInput } from './web.ts';
+import { transitionCriterionReview, type CriterionReviewState, type ProjectContextUpdateInput, type ProjectFormInput, type ProjectNoteInput, type ProjectSourceInput, type ProjectTemplateUpdateInput, type QuestionResolutionInput, type RequirementBlocksInput, type RequirementGovernanceInput, type RequirementInput, type RequirementPriorityInput, type RequirementQuestionLinksInput } from './web.ts';
 
 export async function listProjects() {
   return getDatabase().select({ id: projects.id, name: projects.name, createdAt: projects.createdAt })
@@ -93,6 +94,7 @@ export async function readProject(id: string): Promise<(DiscoveryProject & {
   writingSyntax: WritingSyntax;
   enabledTools: ProjectEnabledTools;
   glossary: readonly ProjectGlossaryTerm[];
+  governance: ProjectGovernanceData;
 }) | undefined> {
   const db = getDatabase();
   const [row] = await db.select().from(projects).where(eq(projects.id, id)).limit(1);
@@ -113,6 +115,7 @@ export async function readProject(id: string): Promise<(DiscoveryProject & {
     writingSyntax: (row.writingSyntax || 'free') as WritingSyntax,
     enabledTools: normalizeEnabledTools(row.enabledTools),
     glossary: row.glossary ?? [],
+    governance: row.governance ?? {},
     questions: rows.map((question) => question.status === 'resolved' && question.answer && question.resolvedAt
       ? { id: question.id, prompt: question.prompt, status: 'resolved' as const, answer: question.answer, resolvedAt: question.resolvedAt.toISOString() }
       : { id: question.id, prompt: question.prompt, status: 'open' as const }),
@@ -150,6 +153,74 @@ export async function saveProjectGlossary(id: string, terms: ProjectGlossaryTerm
     .where(eq(projects.id, id))
     .returning({ id: projects.id, glossary: projects.glossary });
   return updated;
+}
+
+export async function saveProjectGovernance(id: string, patch: ProjectGovernanceData) {
+  const db = getDatabase();
+  return db.transaction(async (tx) => {
+    const [existing] = await tx.select({ governance: projects.governance })
+      .from(projects).where(eq(projects.id, id)).for('update').limit(1);
+    if (!existing) return undefined;
+    const merged: ProjectGovernanceData = {
+      ...(existing.governance ?? {}),
+      ...patch,
+    };
+    const [updated] = await tx.update(projects)
+      .set({ governance: merged, updatedAt: new Date() })
+      .where(eq(projects.id, id))
+      .returning({ id: projects.id, governance: projects.governance });
+    return updated;
+  });
+}
+
+export async function saveRequirementGovernance(
+  projectId: string,
+  requirementId: number,
+  input: RequirementGovernanceInput,
+) {
+  const db = getDatabase();
+  return db.transaction(async (tx) => {
+    const [current] = await tx.select({ id: projectRequirements.id })
+      .from(projectRequirements)
+      .where(and(eq(projectRequirements.projectId, projectId), eq(projectRequirements.id, requirementId)))
+      .for('update').limit(1);
+    if (!current) return undefined;
+
+    if (input.dependencies?.length) {
+      if (input.dependencies.some((dep) => dep.targetRequirementId === requirementId)) {
+        throw new Error('Un requisito no puede depender de sí mismo');
+      }
+      const targetIds = [...new Set(input.dependencies.map((d) => d.targetRequirementId))];
+      const validTargets = await tx.select({ id: projectRequirements.id })
+        .from(projectRequirements)
+        .where(and(
+          eq(projectRequirements.projectId, projectId),
+          inArray(projectRequirements.id, targetIds),
+        ));
+      if (validTargets.length !== targetIds.length) {
+        throw new Error('Todos los requisitos vinculados deben pertenecer a este proyecto');
+      }
+    }
+
+    const values = {
+      updatedAt: new Date(),
+      ...(input.lifecycleState ? { lifecycleState: input.lifecycleState } : {}),
+      ...(Object.hasOwn(input, 'objectiveId') ? { objectiveId: input.objectiveId ?? null } : {}),
+      ...(Object.hasOwn(input, 'dependencies')
+        ? { dependencies: input.dependencies ? [...input.dependencies] : null }
+        : {}),
+    };
+    const [updated] = await tx.update(projectRequirements)
+      .set(values)
+      .where(and(eq(projectRequirements.projectId, projectId), eq(projectRequirements.id, requirementId)))
+      .returning({
+        id: projectRequirements.id,
+        lifecycleState: projectRequirements.lifecycleState,
+        objectiveId: projectRequirements.objectiveId,
+        dependencies: projectRequirements.dependencies,
+      });
+    return updated;
+  });
 }
 
 export async function renameProject(id: string, name: string) {
@@ -291,6 +362,9 @@ export async function listProjectRequirements(projectId: string) {
     priority: projectRequirements.priority,
     priorityRationale: projectRequirements.priorityRationale,
     priorityData: projectRequirements.priorityData,
+    lifecycleState: projectRequirements.lifecycleState,
+    objectiveId: projectRequirements.objectiveId,
+    dependencies: projectRequirements.dependencies,
     measurements: projectRequirements.measurements,
     checklist: projectRequirements.checklist,
     customTables: projectRequirements.customTables,
@@ -322,6 +396,7 @@ export async function readProjectExportReport(projectId: string) {
       writingSyntax: projects.writingSyntax,
       enabledTools: projects.enabledTools,
       glossary: projects.glossary,
+      governance: projects.governance,
       createdAt: projects.createdAt,
     }).from(projects).where(eq(projects.id, projectId)).limit(1);
     if (!project) return undefined;
@@ -349,6 +424,9 @@ export async function readProjectExportReport(projectId: string) {
       priority: projectRequirements.priority,
       priorityRationale: projectRequirements.priorityRationale,
       priorityData: projectRequirements.priorityData,
+      lifecycleState: projectRequirements.lifecycleState,
+      objectiveId: projectRequirements.objectiveId,
+      dependencies: projectRequirements.dependencies,
       measurements: projectRequirements.measurements,
       checklist: projectRequirements.checklist,
       customTables: projectRequirements.customTables,

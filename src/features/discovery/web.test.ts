@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { attachmentIdFromRoute, projectIdFromRoute, parseProjectGlossaryInput, parseProjectInput, parseProjectContextUpdateInput, parseProjectNoteInput, parseProjectSourceInput, parseProjectTemplateUpdateInput, parseQuestionInput, parseRequirementBlocksInput, parseRequirementInput, parseRequirementPriorityInput, parseRequirementQuestionLinksInput, parseCriterionReviewInput, transitionCriterionReview, requirementIdFromRoute, parseQuestionResolutionInput } from './web.ts';
+import { attachmentIdFromRoute, projectIdFromRoute, parseProjectGlossaryInput, parseProjectGovernanceInput, parseProjectInput, parseProjectContextUpdateInput, parseProjectNoteInput, parseProjectSourceInput, parseProjectTemplateUpdateInput, parseQuestionInput, parseRequirementBlocksInput, parseRequirementGovernanceInput, parseRequirementInput, parseRequirementPriorityInput, parseRequirementQuestionLinksInput, parseCriterionReviewInput, transitionCriterionReview, requirementIdFromRoute, parseQuestionResolutionInput } from './web.ts';
 
 test('validates and normalizes a nonblank question resolution answer', () => {
   assert.deepEqual(parseQuestionResolutionInput({ answer: '  Confirmado con el equipo.  ' }), { answer: 'Confirmado con el equipo.' });
@@ -299,4 +299,30 @@ test('validates requirement rich blocks (measurements, checklist, customTables) 
       }),
     /número de columnas/i,
   );
+});
+
+test('validates project governance (objectives, risks, stakeholders, versions, signoffs) and requirement dependencies', () => {
+  const gov = parseProjectGovernanceInput({
+    generalObjective: '  Estandarizar reservas del laboratorio.  ',
+    objectives: [{ id: 'o1', code: 'OBJ-1', title: 'Reducir choques de horario' }],
+    inScope: ['Reserva de cámaras'],
+    outOfScope: ['Facturación externa'],
+    risks: [{ id: 'r1', title: 'Falta de inventario actualizado', probability: 'high', impact: 'high', mitigation: 'Sincronización diaria' }],
+    stakeholders: [{ id: 's1', name: 'Coordinación', role: 'Sponsor', decisionLevel: 'approver' }],
+    versions: [{ id: 'v1', version: 'v1.0', date: '2026-12-16', author: 'Angie', summary: 'Versión inicial', status: 'approved' }],
+    signoffs: [{ id: 'sg1', name: 'Dirección', role: 'Aprobador', status: 'approved', date: '2026-12-16' }],
+  });
+  assert.equal(gov.generalObjective, 'Estandarizar reservas del laboratorio.');
+  assert.equal(gov.risks?.[0]?.probability, 'high');
+  assert.equal(gov.stakeholders?.[0]?.decisionLevel, 'approver');
+  assert.throws(() => parseProjectGovernanceInput({}), /al menos una sección/i);
+
+  const reqGov = parseRequirementGovernanceInput({
+    lifecycleState: 'approved',
+    objectiveId: 'o1',
+    dependencies: [{ targetRequirementId: 2, relation: 'depends_on', note: 'Requiere autenticación previa' }],
+  });
+  assert.equal(reqGov.lifecycleState, 'approved');
+  assert.equal(reqGov.dependencies?.[0]?.targetRequirementId, 2);
+  assert.throws(() => parseRequirementGovernanceInput({ lifecycleState: 'invalid' }), /ciclo de vida/i);
 });
