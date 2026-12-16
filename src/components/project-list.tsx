@@ -13,7 +13,7 @@ import {
 import { ExampleProjectButton } from './projects/example-project-button.tsx';
 import { ConfirmDeleteButton } from './ui/confirm-delete-button.tsx';
 import { EmptyState } from './ui/empty-state.tsx';
-import { FileTextIcon, ListChecksIcon } from './ui/icons.tsx';
+import { FileTextIcon, ListChecksIcon, SearchIcon, SlidersIcon } from './ui/icons.tsx';
 
 interface ProjectListItem {
   readonly id: string;
@@ -36,6 +36,7 @@ export function ProjectList({ projects }: { readonly projects: readonly ProjectL
   const [methodologyFilter, setMethodologyFilter] = useState('all');
   const [priorityFilter, setPriorityFilter] = useState('all');
   const [progressFilter, setProgressFilter] = useState<ProjectProgressFilter>('all');
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const searchInput = useRef<HTMLInputElement>(null);
 
   const indexedProjects = projects.map((project, index) => ({ project, index }));
@@ -50,11 +51,34 @@ export function ProjectList({ projects }: { readonly projects: readonly ProjectL
     return true;
   });
 
-  const hasFilters =
-    domainFilter !== 'all' ||
-    methodologyFilter !== 'all' ||
-    priorityFilter !== 'all' ||
-    progressFilter !== 'all';
+  const activeFilterChips: { key: string; label: string; clear: () => void }[] = [
+    ...(domainFilter !== 'all'
+      ? [{ key: 'domain', label: `Ámbito: ${getDomainPreset(domainFilter).label.split(' / ')[0]}`, clear: () => setDomainFilter('all') }]
+      : []),
+    ...(methodologyFilter !== 'all'
+      ? [{
+          key: 'methodology',
+          label: `Metodología: ${METHODOLOGY_OPTIONS.find((m) => m.id === methodologyFilter)?.label.split(' (')[0] ?? methodologyFilter}`,
+          clear: () => setMethodologyFilter('all'),
+        }]
+      : []),
+    ...(priorityFilter !== 'all'
+      ? [{ key: 'priority', label: `Priorización: ${getPrioritizationMeta(priorityFilter).shortLabel}`, clear: () => setPriorityFilter('all') }]
+      : []),
+    ...(progressFilter !== 'all'
+      ? [{
+          key: 'progress',
+          label: progressFilter === 'with_open_questions'
+            ? 'Con preguntas abiertas'
+            : progressFilter === 'has_ready'
+              ? 'Con requisitos listos'
+              : 'Sin requisitos aún',
+          clear: () => setProgressFilter('all'),
+        }]
+      : []),
+  ];
+
+  const hasFilters = activeFilterChips.length > 0;
   const isSearching = query.trim().length > 0 || hasFilters;
   const hasExampleProject = projects.some((project) => project.name === 'Préstamo de equipos de laboratorio');
 
@@ -70,73 +94,124 @@ export function ProjectList({ projects }: { readonly projects: readonly ProjectL
   return (
     <section id="projects" className="projects-section" aria-label="Lista de proyectos">
       {projects.length > 0 && (
-        <div className="project-toolbar">
-          <div className="project-search">
-            <label htmlFor="project-search-input">Buscar por nombre</label>
-            <div className="project-search-controls">
-              <input
-                ref={searchInput}
-                id="project-search-input"
-                type="search"
-                value={query}
-                onChange={(event) => setQuery(event.target.value)}
-                aria-controls="project-list-results"
-                placeholder="Filtrar proyectos…"
-                autoComplete="off"
-              />
-              <button
-                type="button"
-                className="secondary-button"
-                onClick={clearAll}
-                disabled={query.length === 0 && !hasFilters}
-              >
-                Limpiar búsqueda
-              </button>
+        <div className="project-toolbar-card">
+          <div className="project-toolbar">
+            <div className="project-search">
+              <label htmlFor="project-search-input" className="sr-only">Buscar por nombre</label>
+              <div className="project-search-controls">
+                <div className="search-input-wrap">
+                  <SearchIcon size={16} className="search-input-icon" />
+                  <input
+                    ref={searchInput}
+                    id="project-search-input"
+                    type="search"
+                    value={query}
+                    onChange={(event) => setQuery(event.target.value)}
+                    aria-controls="project-list-results"
+                    placeholder="Buscar proyecto por nombre…"
+                    autoComplete="off"
+                  />
+                </div>
+                <button
+                  type="button"
+                  className={`secondary-button filter-toggle-btn${filtersOpen || hasFilters ? ' is-active' : ''}`}
+                  aria-expanded={filtersOpen}
+                  onClick={() => setFiltersOpen((prev) => !prev)}
+                >
+                  <SlidersIcon size={15} />
+                  <span>Filtros</span>
+                  {hasFilters && <span className="trigger-badge">{activeFilterChips.length}</span>}
+                </button>
+                <button
+                  type="button"
+                  className="secondary-button"
+                  onClick={clearAll}
+                  disabled={query.length === 0 && !hasFilters}
+                >
+                  Limpiar búsqueda
+                </button>
+              </div>
             </div>
-            <div className="project-filters-row" role="group" aria-label="Filtrar proyectos">
-              <select
-                aria-label="Filtrar por ámbito"
-                value={domainFilter}
-                onChange={(e) => setDomainFilter(e.target.value)}
-              >
-                <option value="all">Ámbito: todos</option>
-                {DOMAIN_PRESETS.map((preset) => (
-                  <option key={preset.id} value={preset.id}>{preset.label.split(' / ')[0]}</option>
-                ))}
-              </select>
-              <select
-                aria-label="Filtrar por metodología"
-                value={methodologyFilter}
-                onChange={(e) => setMethodologyFilter(e.target.value)}
-              >
-                <option value="all">Metodología: todas</option>
-                {METHODOLOGY_OPTIONS.map((opt) => (
-                  <option key={opt.id} value={opt.id}>{opt.label.split(' (')[0]}</option>
-                ))}
-              </select>
-              <select
-                aria-label="Filtrar por priorización"
-                value={priorityFilter}
-                onChange={(e) => setPriorityFilter(e.target.value)}
-              >
-                <option value="all">Priorización: todas</option>
-                {PRIORITIZATION_METHODS.map((m) => (
-                  <option key={m.id} value={m.id}>{m.shortLabel}</option>
-                ))}
-              </select>
-              <select
-                aria-label="Filtrar por avance"
-                value={progressFilter}
-                onChange={(e) => setProgressFilter(e.target.value as ProjectProgressFilter)}
-              >
-                <option value="all">Avance: todos</option>
-                <option value="with_open_questions">Con preguntas abiertas</option>
-                <option value="has_ready">Con requisitos listos</option>
-                <option value="no_requirements">Sin requisitos aún</option>
-              </select>
-            </div>
+            {!hasExampleProject && <ExampleProjectButton />}
           </div>
-          {!hasExampleProject && <ExampleProjectButton />}
+
+          {filtersOpen && (
+            <div className="project-filters-tray" role="group" aria-label="Filtrar proyectos">
+              <label className="filter-field">
+                <span>Ámbito</span>
+                <select
+                  aria-label="Filtrar por ámbito"
+                  className={domainFilter !== 'all' ? 'is-filtered' : ''}
+                  value={domainFilter}
+                  onChange={(e) => setDomainFilter(e.target.value)}
+                >
+                  <option value="all">Todos</option>
+                  {DOMAIN_PRESETS.map((preset) => (
+                    <option key={preset.id} value={preset.id}>{preset.label.split(' / ')[0]}</option>
+                  ))}
+                </select>
+              </label>
+              <label className="filter-field">
+                <span>Metodología</span>
+                <select
+                  aria-label="Filtrar por metodología"
+                  className={methodologyFilter !== 'all' ? 'is-filtered' : ''}
+                  value={methodologyFilter}
+                  onChange={(e) => setMethodologyFilter(e.target.value)}
+                >
+                  <option value="all">Todas</option>
+                  {METHODOLOGY_OPTIONS.map((opt) => (
+                    <option key={opt.id} value={opt.id}>{opt.label.split(' (')[0]}</option>
+                  ))}
+                </select>
+              </label>
+              <label className="filter-field">
+                <span>Priorización</span>
+                <select
+                  aria-label="Filtrar por priorización"
+                  className={priorityFilter !== 'all' ? 'is-filtered' : ''}
+                  value={priorityFilter}
+                  onChange={(e) => setPriorityFilter(e.target.value)}
+                >
+                  <option value="all">Todas</option>
+                  {PRIORITIZATION_METHODS.map((m) => (
+                    <option key={m.id} value={m.id}>{m.shortLabel}</option>
+                  ))}
+                </select>
+              </label>
+              <label className="filter-field">
+                <span>Avance</span>
+                <select
+                  aria-label="Filtrar por avance"
+                  className={progressFilter !== 'all' ? 'is-filtered' : ''}
+                  value={progressFilter}
+                  onChange={(e) => setProgressFilter(e.target.value as ProjectProgressFilter)}
+                >
+                  <option value="all">Todos</option>
+                  <option value="with_open_questions">Con preguntas abiertas</option>
+                  <option value="has_ready">Con requisitos listos</option>
+                  <option value="no_requirements">Sin requisitos aún</option>
+                </select>
+              </label>
+            </div>
+          )}
+
+          {hasFilters && (
+            <div className="active-filter-chips" aria-label="Filtros activos">
+              {activeFilterChips.map((chip) => (
+                <button
+                  key={chip.key}
+                  type="button"
+                  className="active-filter-chip"
+                  onClick={chip.clear}
+                  title={`Quitar ${chip.label}`}
+                >
+                  <span>{chip.label}</span>
+                  <span aria-hidden="true">×</span>
+                </button>
+              ))}
+            </div>
+          )}
         </div>
       )}
 

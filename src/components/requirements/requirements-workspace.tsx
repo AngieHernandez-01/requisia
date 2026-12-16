@@ -42,7 +42,7 @@ import {
 } from '../../features/discovery/templates.ts';
 import type { CriterionReviewState, RequirementKind, RequirementPriorityCategory } from '../../features/discovery/web.ts';
 import { ConfirmDeleteButton } from '../ui/confirm-delete-button.tsx';
-import { LayoutGridIcon, TableIcon } from '../ui/icons.tsx';
+import { LayoutGridIcon, SearchIcon, SlidersIcon, TableIcon } from '../ui/icons.tsx';
 import {
   RequirementBlocksEditor,
   RequirementRichBlocksView,
@@ -108,6 +108,7 @@ export function RequirementsWorkspace({
   const [lifecycleFilter, setLifecycleFilter] = useState('all');
   const [objectiveFilter, setObjectiveFilter] = useState('all');
   const [query, setQuery] = useState('');
+  const [filtersOpen, setFiltersOpen] = useState(false);
 
   const balance = analyzeMoscowBalance(requirements);
 
@@ -122,13 +123,14 @@ export function RequirementsWorkspace({
     }),
   );
 
-  const hasActiveFilters =
-    statusFilter !== 'all' ||
-    priorityFilter !== 'all' ||
-    kindFilter !== 'all' ||
-    lifecycleFilter !== 'all' ||
-    objectiveFilter !== 'all' ||
-    query.trim().length > 0;
+  const activeFilterCount =
+    (statusFilter !== 'all' ? 1 : 0) +
+    (priorityFilter !== 'all' ? 1 : 0) +
+    (kindFilter !== 'all' ? 1 : 0) +
+    (lifecycleFilter !== 'all' ? 1 : 0) +
+    (objectiveFilter !== 'all' ? 1 : 0);
+
+  const hasActiveFilters = activeFilterCount > 0 || query.trim().length > 0;
 
   function resetFilters() {
     setStatusFilter('all');
@@ -168,95 +170,38 @@ export function RequirementsWorkspace({
       )}
 
       {requirements.length > 0 && (
-        <div className="requirements-toolbar">
-          <div className="filter-controls" role="group" aria-label="Filtrar requisitos">
-            <input
-              type="search"
-              className="filter-search-input"
-              aria-label="Buscar requisitos"
-              placeholder="Buscar por ID o texto…"
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-            />
-            <select
-              aria-label="Filtrar por estado"
-              value={statusFilter}
-              onChange={(event) => setStatusFilter(event.target.value as RequirementStatusFilter)}
-            >
-              <option value="all">Estado: todos</option>
-              <option value="incomplete">Solo incompletos</option>
-              <option value="complete">Campos completos</option>
-              <option value="pending_review">Revisión pendiente</option>
-            </select>
-
-            {(() => {
-              const priorityMeta = getPrioritizationMeta(prioritizationMethod);
-              const filterLabel =
-                prioritizationMethod === 'moscow'
-                  ? 'Filtrar por prioridad MoSCoW'
-                  : `Filtrar por prioridad (${customPrioritization?.name || priorityMeta.shortLabel})`;
-              return (
-                <select
-                  aria-label={filterLabel}
-                  value={priorityFilter}
-                  onChange={(event) => setPriorityFilter(event.target.value as RequirementPriorityFilter)}
-                >
-                  <option value="all">Prioridad: todas</option>
-                  {priorityMeta.mode === 'categorical' && priorityMeta.options ? (
-                    priorityMeta.options.map((opt) => (
-                      <option key={opt.value} value={opt.value}>{opt.short}</option>
-                    ))
-                  ) : (
-                    <option value="prioritized">Priorizados</option>
-                  )}
-                  <option value="none">Sin priorizar</option>
-                </select>
-              );
-            })()}
-
-            <select
-              aria-label="Filtrar por tipo"
-              value={kindFilter}
-              onChange={(event) => setKindFilter(event.target.value as RequirementKindFilter)}
-            >
-              <option value="all">Tipo: FR y NFR</option>
-              <option value="functional">Funcionales (FR)</option>
-              <option value="non_functional">No funcionales (NFR)</option>
-            </select>
-
-            <select
-              aria-label="Filtrar por ciclo de vida"
-              value={lifecycleFilter}
-              onChange={(event) => setLifecycleFilter(event.target.value)}
-            >
-              <option value="all">Ciclo: todos</option>
-              {LIFECYCLE_STATE_OPTIONS.map((opt) => (
-                <option key={opt.id} value={opt.id}>{opt.label}</option>
-              ))}
-            </select>
-
-            {objectives.length > 0 && (
-              <select
-                aria-label="Filtrar por objetivo"
-                value={objectiveFilter}
-                onChange={(event) => setObjectiveFilter(event.target.value)}
+        <div className="project-toolbar-card requirements-filter-card">
+          <div className="requirements-toolbar">
+            <div className="project-search-controls" role="group" aria-label="Buscar y filtrar requisitos">
+              <div className="search-input-wrap">
+                <SearchIcon size={16} className="search-input-icon" />
+                <input
+                  type="search"
+                  className="filter-search-input"
+                  aria-label="Buscar requisitos"
+                  placeholder="Buscar por ID o texto…"
+                  value={query}
+                  onChange={(event) => setQuery(event.target.value)}
+                />
+              </div>
+              <button
+                type="button"
+                className={`secondary-button filter-toggle-btn${filtersOpen || activeFilterCount > 0 ? ' is-active' : ''}`}
+                aria-expanded={filtersOpen}
+                onClick={() => setFiltersOpen((prev) => !prev)}
               >
-                <option value="all">Objetivo: todos</option>
-                {objectives.map((obj) => (
-                  <option key={obj.id} value={obj.id}>{obj.code} · {obj.title.slice(0, 32)}</option>
-                ))}
-                <option value="none">Sin objetivo</option>
-              </select>
-            )}
-
-            {hasActiveFilters && (
-              <button type="button" className="secondary-button compact-button" onClick={resetFilters}>
-                Limpiar filtros
+                <SlidersIcon size={15} />
+                <span>Filtros</span>
+                {activeFilterCount > 0 && <span className="trigger-badge">{activeFilterCount}</span>}
               </button>
-            )}
-          </div>
+              {hasActiveFilters && (
+                <button type="button" className="secondary-button compact-button" onClick={resetFilters}>
+                  Limpiar filtros
+                </button>
+              )}
+            </div>
 
-          <div className="view-toggle" role="group" aria-label="Cambiar vista de requisitos">
+            <div className="view-toggle" role="group" aria-label="Cambiar vista de requisitos">
             <button
               type="button"
               className={`view-toggle-btn${view === 'cards' ? ' is-active' : ''}`}
@@ -276,6 +221,102 @@ export function RequirementsWorkspace({
               <span>Matriz RTM</span>
             </button>
           </div>
+          </div>
+
+          {filtersOpen && (
+            <div className="project-filters-tray" role="group" aria-label="Filtros de requisitos">
+              <label className="filter-field">
+                <span>Estado</span>
+                <select
+                  aria-label="Filtrar por estado"
+                  className={statusFilter !== 'all' ? 'is-filtered' : ''}
+                  value={statusFilter}
+                  onChange={(event) => setStatusFilter(event.target.value as RequirementStatusFilter)}
+                >
+                  <option value="all">Todos</option>
+                  <option value="incomplete">Solo incompletos</option>
+                  <option value="complete">Campos completos</option>
+                  <option value="pending_review">Revisión pendiente</option>
+                </select>
+              </label>
+
+              {(() => {
+                const priorityMeta = getPrioritizationMeta(prioritizationMethod);
+                const filterLabel =
+                  prioritizationMethod === 'moscow'
+                    ? 'Filtrar por prioridad MoSCoW'
+                    : `Filtrar por prioridad (${customPrioritization?.name || priorityMeta.shortLabel})`;
+                return (
+                  <label className="filter-field">
+                    <span>Prioridad</span>
+                    <select
+                      aria-label={filterLabel}
+                      className={priorityFilter !== 'all' ? 'is-filtered' : ''}
+                      value={priorityFilter}
+                      onChange={(event) => setPriorityFilter(event.target.value as RequirementPriorityFilter)}
+                    >
+                      <option value="all">Todas</option>
+                      {priorityMeta.mode === 'categorical' && priorityMeta.options ? (
+                        priorityMeta.options.map((opt) => (
+                          <option key={opt.value} value={opt.value}>{opt.short}</option>
+                        ))
+                      ) : (
+                        <option value="prioritized">Priorizados</option>
+                      )}
+                      <option value="none">Sin priorizar</option>
+                    </select>
+                  </label>
+                );
+              })()}
+
+              <label className="filter-field">
+                <span>Tipo</span>
+                <select
+                  aria-label="Filtrar por tipo"
+                  className={kindFilter !== 'all' ? 'is-filtered' : ''}
+                  value={kindFilter}
+                  onChange={(event) => setKindFilter(event.target.value as RequirementKindFilter)}
+                >
+                  <option value="all">FR y NFR</option>
+                  <option value="functional">Funcionales (FR)</option>
+                  <option value="non_functional">No funcionales (NFR)</option>
+                </select>
+              </label>
+
+              <label className="filter-field">
+                <span>Ciclo de vida</span>
+                <select
+                  aria-label="Filtrar por ciclo de vida"
+                  className={lifecycleFilter !== 'all' ? 'is-filtered' : ''}
+                  value={lifecycleFilter}
+                  onChange={(event) => setLifecycleFilter(event.target.value)}
+                >
+                  <option value="all">Todos</option>
+                  {LIFECYCLE_STATE_OPTIONS.map((opt) => (
+                    <option key={opt.id} value={opt.id}>{opt.label}</option>
+                  ))}
+                </select>
+              </label>
+
+              {objectives.length > 0 && (
+                <label className="filter-field">
+                  <span>Objetivo</span>
+                  <select
+                    aria-label="Filtrar por objetivo"
+                    className={objectiveFilter !== 'all' ? 'is-filtered' : ''}
+                    value={objectiveFilter}
+                    onChange={(event) => setObjectiveFilter(event.target.value)}
+                  >
+                    <option value="all">Todos</option>
+                    {objectives.map((obj) => (
+                      <option key={obj.id} value={obj.id}>{obj.code} · {obj.title.slice(0, 32)}</option>
+                    ))}
+                    <option value="none">Sin objetivo</option>
+                  </select>
+                </label>
+              )}
+            </div>
+          )}
         </div>
       )}
 
