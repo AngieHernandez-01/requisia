@@ -24,6 +24,13 @@ import type {
   RequirementCustomTable,
   RequirementMeasurement,
 } from '../../features/discovery/schema.ts';
+import {
+  formatFlexiblePriority,
+  type FlexiblePriorityData,
+  type PrioritizationMethod,
+  type ProjectCustomPrioritization,
+  type WritingSyntax,
+} from '../../features/discovery/templates.ts';
 import type { CriterionReviewState, RequirementKind, RequirementPriorityCategory } from '../../features/discovery/web.ts';
 import { ConfirmDeleteButton } from '../ui/confirm-delete-button.tsx';
 import { LayoutGridIcon, TableIcon } from '../ui/icons.tsx';
@@ -53,6 +60,7 @@ export interface WorkspaceRequirement {
   readonly criterionReviewRevision: number;
   readonly priority: string | null;
   readonly priorityRationale: string | null;
+  readonly priorityData?: FlexiblePriorityData | null;
   readonly measurements?: readonly RequirementMeasurement[] | null;
   readonly checklist?: readonly RequirementChecklistItem[] | null;
   readonly customTables?: readonly RequirementCustomTable[] | null;
@@ -65,12 +73,18 @@ export function RequirementsWorkspace({
   sources,
   questions,
   attachments = [],
+  prioritizationMethod = 'moscow',
+  customPrioritization = null,
+  writingSyntax = 'free',
 }: {
   readonly projectId: string;
   readonly requirements: readonly WorkspaceRequirement[];
   readonly sources: readonly { id: string; title: string }[];
   readonly questions: readonly { id: string; prompt: string; status: 'open' | 'resolved' }[];
   readonly attachments?: readonly AttachmentSummary[];
+  readonly prioritizationMethod?: PrioritizationMethod;
+  readonly customPrioritization?: ProjectCustomPrioritization | null;
+  readonly writingSyntax?: WritingSyntax;
 }) {
   const [view, setView] = useState<'cards' | 'matrix'>('cards');
   const [statusFilter, setStatusFilter] = useState<RequirementStatusFilter>('all');
@@ -108,7 +122,7 @@ export function RequirementsWorkspace({
         </span>
       </div>
 
-      {balance.prioritizedTotal > 0 && (
+      {prioritizationMethod === 'moscow' && balance.prioritizedTotal > 0 && (
         <div className="moscow-balance-card" aria-label="Equilibrio de prioridades MoSCoW">
           <div className="moscow-balance-header">
             <span>Distribución MoSCoW ({balance.prioritizedTotal} priorizados)</span>
@@ -261,19 +275,21 @@ export function RequirementsWorkspace({
                       ) : <span className="muted">—</span>}
                     </td>
                     <td>
-                      <span className="requirement-priority" data-priority={requirement.priority ?? 'none'}>
-                        <span className="priority-badge" title={priorityLabel(priority)}>
-                          {requirement.priority === 'must'
-                            ? 'Must'
-                            : requirement.priority === 'should'
-                              ? 'Should'
-                              : requirement.priority === 'could'
-                                ? 'Could'
-                                : requirement.priority === 'wont'
-                                  ? "Won't"
-                                  : 'Sin priorizar'}
-                        </span>
-                      </span>
+                      {(() => {
+                        const flex = formatFlexiblePriority(
+                          prioritizationMethod,
+                          requirement.priorityData,
+                          requirement.priority,
+                          requirement.priorityRationale,
+                        );
+                        return (
+                          <span className="requirement-priority" data-priority={requirement.priority ?? (flex?.tone ?? 'none')}>
+                            <span className="priority-badge" title={flex?.label ?? priorityLabel(priority)}>
+                              {flex ? flex.short : 'Sin priorizar'}
+                            </span>
+                          </span>
+                        );
+                      })()}
                     </td>
                     <td>
                       {requirement.acceptanceCriterion ? (
@@ -301,6 +317,12 @@ export function RequirementsWorkspace({
             const priority = requirement.priority
               ? { category: requirement.priority as RequirementPriorityCategory, rationale: requirement.priorityRationale ?? '' }
               : undefined;
+            const flexPriority = formatFlexiblePriority(
+              prioritizationMethod,
+              requirement.priorityData,
+              requirement.priority,
+              requirement.priorityRationale,
+            );
             return (
               <li key={requirement.id} className="requirement-item" id={`requirement-${requirement.id}`}>
                 <div className="requirement-heading">
@@ -322,12 +344,12 @@ export function RequirementsWorkspace({
                   </span>
                 </div>
                 <p className="requirement-statement">{requirement.statement}</p>
-                <p className="requirement-priority" data-priority={requirement.priority ?? 'none'}>
+                <p className="requirement-priority" data-priority={requirement.priority ?? (flexPriority?.tone ?? 'none')}>
                   <strong>Prioridad:</strong>{' '}
-                  <span className="priority-badge">{priorityLabel(priority)}</span>
+                  <span className="priority-badge">{flexPriority ? flexPriority.label : priorityLabel(priority)}</span>
                 </p>
-                {requirement.priorityRationale && (
-                  <p className="priority-rationale"><strong>Justificación:</strong> {requirement.priorityRationale}</p>
+                {(flexPriority?.rationale || requirement.priorityRationale) && (
+                  <p className="priority-rationale"><strong>Justificación:</strong> {flexPriority?.rationale || requirement.priorityRationale}</p>
                 )}
                 <dl className="requirement-evidence">
                   <div>
@@ -372,9 +394,14 @@ export function RequirementsWorkspace({
                   <RequirementQuestionLinksForm projectId={projectId} requirement={requirement} questions={questions} />
                   <details className="requirement-edit">
                     <summary>Editar {displayRequirementId(requirement.codeNumber)}</summary>
-                    <RequirementForm projectId={projectId} sources={sources} requirement={requirement} />
+                    <RequirementForm projectId={projectId} sources={sources} requirement={requirement} writingSyntax={writingSyntax} />
                   </details>
-                  <RequirementPriorityForm projectId={projectId} requirement={requirement} />
+                  <RequirementPriorityForm
+                    projectId={projectId}
+                    requirement={requirement}
+                    prioritizationMethod={prioritizationMethod}
+                    customPrioritization={customPrioritization}
+                  />
                 </div>
                 <div className="requirement-card-footer">
                   <RequirementBlocksEditor

@@ -3,6 +3,12 @@ import type {
   RequirementCustomTable,
   RequirementMeasurement,
 } from './schema.ts';
+import {
+  formatFlexiblePriority,
+  type FlexiblePriorityData,
+  type PrioritizationMethod,
+  type ProjectGlossaryTerm,
+} from './templates.ts';
 import type { CriterionReviewState, NfrCategory, RequirementKind, RequirementPriorityCategory, VerificationMethod } from './web.ts';
 
 export type ExportStandard = 'iso29148' | 'ieee830' | 'agile' | 'volere' | 'technical_sheet';
@@ -106,6 +112,8 @@ export interface ExportReportData {
   readonly affectedPeople: readonly string[] | null;
   readonly assumptions?: readonly string[] | null;
   readonly constraints?: readonly string[] | null;
+  readonly prioritizationMethod?: string | null;
+  readonly glossary?: readonly ProjectGlossaryTerm[] | null;
   readonly sources: readonly { id: string; title: string; url: string }[];
   readonly questions: readonly {
     id: string;
@@ -129,6 +137,7 @@ export interface ExportReportData {
     criterionReviewRevision: number;
     priority: string | null;
     priorityRationale: string | null;
+    priorityData?: FlexiblePriorityData | null;
     measurements?: readonly RequirementMeasurement[] | null;
     checklist?: readonly RequirementChecklistItem[] | null;
     customTables?: readonly RequirementCustomTable[] | null;
@@ -180,6 +189,12 @@ export function buildTraceabilityCsv(report: ExportReportData): string {
     const priority = req.priority
       ? { category: req.priority as RequirementPriorityCategory, rationale: req.priorityRationale ?? '' }
       : undefined;
+    const flex = formatFlexiblePriority(
+      (report.prioritizationMethod || 'moscow') as PrioritizationMethod,
+      req.priorityData,
+      req.priority,
+      req.priorityRationale,
+    );
     const questionsText = req.questionLinks
       .map((q) => `${q.prompt} (${q.status === 'open' ? 'abierta' : 'resuelta'})`)
       .join(' | ');
@@ -188,8 +203,8 @@ export function buildTraceabilityCsv(report: ExportReportData): string {
       requirementKindLabel(kind),
       req.statement,
       requirementCompletenessLabel({ hasSource: Boolean(req.sourceId), hasCriterion: Boolean(req.acceptanceCriterion) }),
-      priorityLabel(priority),
-      req.priorityRationale ?? '',
+      flex ? flex.label : priorityLabel(priority),
+      flex?.rationale ?? req.priorityRationale ?? '',
       req.sourceTitle ?? '',
       req.sourceUrl ?? '',
       req.acceptanceCriterion ?? '',
@@ -377,6 +392,15 @@ export function buildMarkdownReport(report: ExportReportData, standard: ExportSt
   } else {
     for (const q of resolvedQuestions) {
       lines.push(`- [x] **${q.prompt}** — ${q.answer ?? ''}`);
+    }
+    lines.push('');
+  }
+
+  if (report.glossary?.length) {
+    lines.push('## Glosario del proyecto (IREB)', '');
+    lines.push('| Término | Definición |', '|---|---|');
+    for (const entry of report.glossary) {
+      lines.push(`| **${entry.term.replaceAll('|', '\\|')}** | ${entry.definition.replaceAll('|', '\\|').replaceAll('\n', ' ')} |`);
     }
     lines.push('');
   }

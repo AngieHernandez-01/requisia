@@ -23,9 +23,9 @@ export default async function RequirementsPage({ params }: { params: Promise<{ i
   ]);
 
   const incompleteCount = requirements.filter((req) => !req.sourceId || !req.acceptanceCriterion).length;
-  const unprioritizedCount = requirements.filter((req) => !req.priority).length;
+  const unprioritizedCount = requirements.filter((req) => !req.priority && !req.priorityData).length;
   const pendingReviewCount = requirements.filter((req) => req.criterionReviewState === 'pending').length;
-  const readyCount = requirements.filter((req) => Boolean(req.sourceId && req.acceptanceCriterion && req.priority)).length;
+  const readyCount = requirements.filter((req) => Boolean(req.sourceId && req.acceptanceCriterion && (req.priority || req.priorityData))).length;
 
   return (
     <main className="shell detail-shell requirements-shell">
@@ -82,11 +82,14 @@ export default async function RequirementsPage({ params }: { params: Promise<{ i
         sources={sources}
         questions={questions}
         attachments={attachments}
+        prioritizationMethod={project.prioritizationMethod}
+        customPrioritization={project.customPrioritization}
+        writingSyntax={project.writingSyntax}
       />
 
       <section id="new-requirement" className="panel new-requirement-panel" aria-labelledby="new-requirement-heading">
         <h2 id="new-requirement-heading">Nuevo requisito</h2>
-        <RequirementForm projectId={id} sources={sources} />
+        <RequirementForm projectId={id} sources={sources} writingSyntax={project.writingSyntax} />
       </section>
     </main>
   );

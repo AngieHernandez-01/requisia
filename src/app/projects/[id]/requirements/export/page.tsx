@@ -19,15 +19,14 @@ import {
 } from '../../../../../features/discovery/export.ts';
 import { analyzeMoscowBalance } from '../../../../../features/discovery/requirement-filters.ts';
 import { readProjectExportReport } from '../../../../../features/discovery/repository.ts';
+import {
+  EXPORT_STANDARD_OPTIONS,
+  formatFlexiblePriority,
+  type PrioritizationMethod,
+} from '../../../../../features/discovery/templates.ts';
 import { isImageMimeType, projectIdFromRoute, type CriterionReviewState, type RequirementKind, type RequirementPriorityCategory } from '../../../../../features/discovery/web.ts';
 
 export const dynamic = 'force-dynamic';
-
-const STANDARDS: readonly { id: ExportStandard; short: string; badge: string }[] = [
-  { id: 'iso29148', short: 'ISO/IEC/IEEE 29148:2018', badge: 'Vigente' },
-  { id: 'ieee830', short: 'IEEE 830', badge: 'Clásico' },
-  { id: 'agile', short: 'Ágil / Volere', badge: 'MoSCoW' },
-];
 
 export default async function RequirementsExportPage({
   params,
@@ -38,10 +37,12 @@ export default async function RequirementsExportPage({
 }) {
   let id: string;
   try { id = projectIdFromRoute((await params).id); } catch { notFound(); }
-  const standard = parseExportStandard((await searchParams).standard);
   const report = await readProjectExportReport(id);
   if (!report) notFound();
   const data = report;
+  const projectDefaultStandard = parseExportStandard(data.exportStandard);
+  const standard = parseExportStandard((await searchParams).standard, projectDefaultStandard);
+  const prioritizationMethod = (data.prioritizationMethod || 'moscow') as PrioritizationMethod;
 
   const questionNumbers = new Map(data.questions.map((question, index) => [question.id, index + 1]));
   const openQuestionsCount = data.questions.filter((q) => q.status === 'open').length;
@@ -88,7 +89,13 @@ export default async function RequirementsExportPage({
           <div><dt>Fuente</dt><dd>{source ? <><a href={source.url}>{source.title}</a><span className="export-url">{source.url}</span></> : <span className="export-missing">Falta una fuente de este proyecto</span>}</dd></div>
           <div><dt>{standard === 'agile' ? 'Fit Criterion (BDD)' : 'Criterio de aceptación'}</dt><dd>{requirement.acceptanceCriterion || <span className="export-missing">Falta definir el criterio</span>}</dd></div>
           <div><dt>Estado de revisión del criterio</dt><dd>{reviewStateLabel(requirement.criterionReviewState as CriterionReviewState)}{requirement.criterionReviewState === 'pending' && ` · revisión ${requirement.criterionReviewRevision}`}</dd></div>
-          <div><dt>Prioridad MoSCoW</dt><dd>{priorityLabel(priority)}{priority && <span className="export-rationale">Justificación: {priority.rationale}</span>}</dd></div>
+          <div><dt>Prioridad</dt><dd>{(() => {
+            const flex = formatFlexiblePriority(prioritizationMethod, requirement.priorityData, requirement.priority, requirement.priorityRationale);
+            if (flex) {
+              return <>{flex.label}{flex.rationale && <span className="export-rationale">Justificación: {flex.rationale}</span>}</>;
+            }
+            return <>{priorityLabel(priority)}{priority && <span className="export-rationale">Justificación: {priority.rationale}</span>}</>;
+          })()}</dd></div>
           <div><dt>Preguntas vinculadas</dt><dd>{requirement.questionLinks.length ? <ul className="export-linked-questions">{requirement.questionLinks.map((question) => <li key={question.id}><a href={`#${questionAnchorId(question.id)}`}>{question.prompt} <span>({question.status === 'open' ? 'abierta' : 'resuelta'} · pregunta {questionNumbers.get(question.id) ?? 'sin número'})</span></a></li>)}</ul> : <span className="export-muted">Ninguna</span>}</dd></div>
         </dl>
         {hasRichBlocks && (
@@ -214,7 +221,7 @@ export default async function RequirementsExportPage({
           <div className="export-standard-bar" role="group" aria-label="Elegir estándar de especificación">
             <span className="export-standard-label">Estándar del documento:</span>
             <div className="export-standard-pills">
-              {STANDARDS.map((item) => (
+              {EXPORT_STANDARD_OPTIONS.map((item) => (
                 <Link
                   key={item.id}
                   href={`/projects/${id}/requirements/export?standard=${item.id}`}
@@ -418,6 +425,28 @@ export default async function RequirementsExportPage({
             return <li key={question.id} id={questionAnchorId(question.id)}><strong>Pregunta {index + 1}</strong><p>{question.prompt}</p><span className="export-state">Resuelta</span><p><strong>Respuesta registrada:</strong> {question.answer}</p></li>;
           })}</ol> : <p className="export-muted">Aún no hay preguntas resueltas.</p>}
         </section>
+
+        {data.glossary?.length ? (
+          <section className="export-section" aria-labelledby="glossary-export-title">
+            <h2 id="glossary-export-title">Glosario del proyecto (IREB)</h2>
+            <table className="export-subtable">
+              <thead>
+                <tr>
+                  <th>Término</th>
+                  <th>Definición</th>
+                </tr>
+              </thead>
+              <tbody>
+                {data.glossary.map((entry) => (
+                  <tr key={entry.id}>
+                    <td><strong>{entry.term}</strong></td>
+                    <td>{entry.definition}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </section>
+        ) : null}
 
         {projectLevelAttachments.length > 0 && (
           <section className="export-section" aria-labelledby="attachments-annex-title">

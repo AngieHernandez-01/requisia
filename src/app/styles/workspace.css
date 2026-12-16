@@ -2495,3 +2495,39 @@ select:hover {
   font: inherit;
   font-size: 13.5px;
 }
+
+.priority-metrics-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 8px;
+}
+
+.priority-metrics-grid label {
+  display: grid;
+  gap: 4px;
+  font-size: 12.5px;
+}
+
+.requirement-priority[data-priority="critical"] .priority-badge {
+  border-color: var(--error-border);
+  background: var(--error-soft);
+  color: var(--error);
+}
+
+.requirement-priority[data-priority="high"] .priority-badge {
+  border-color: var(--warning-border);
+  background: var(--warning-soft);
+  color: var(--warning);
+}
+
+.requirement-priority[data-priority="medium"] .priority-badge {
+  border-color: var(--info-border);
+  background: var(--info-soft);
+  color: var(--info);
+}
+
+.requirement-priority[data-priority="low"] .priority-badge {
+  border-color: var(--success-border);
+  background: var(--success-soft);
+  color: var(--success);
+}
