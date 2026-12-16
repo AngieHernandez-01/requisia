@@ -15,13 +15,13 @@ import {
   requirementKindShortLabel,
   reviewStateLabel,
   verificationMethodLabel,
-  type ExportStandard,
 } from '../../../../../features/discovery/export.ts';
 import { analyzeMoscowBalance } from '../../../../../features/discovery/requirement-filters.ts';
 import { readProjectExportReport } from '../../../../../features/discovery/repository.ts';
 import {
   EXPORT_STANDARD_OPTIONS,
   formatFlexiblePriority,
+  getPrioritizationMeta,
   type PrioritizationMethod,
 } from '../../../../../features/discovery/templates.ts';
 import { isImageMimeType, projectIdFromRoute, type CriterionReviewState, type RequirementKind, type RequirementPriorityCategory } from '../../../../../features/discovery/web.ts';
@@ -50,6 +50,9 @@ export default async function RequirementsExportPage({
   const incompleteReqCount = data.requirements.filter((r) => !r.sourceId || !r.acceptanceCriterion).length;
   const pendingReviewCount = data.requirements.filter((r) => r.criterionReviewState === 'pending').length;
   const balance = analyzeMoscowBalance(data.requirements);
+  const priorityMeta = getPrioritizationMeta(prioritizationMethod);
+  const unprioritizedReqCount = data.requirements.filter((r) => !r.priority && !r.priorityData).length;
+  const prioritizedReqCount = data.requirements.length - unprioritizedReqCount;
   const functionalReqs = data.requirements.filter((r) => (r.kind || 'functional') !== 'non_functional');
   const nonFunctionalReqs = data.requirements.filter((r) => r.kind === 'non_functional');
   const outOfScopeRequirements = data.requirements.filter((r) => r.priority === 'wont');
@@ -267,8 +270,8 @@ export default async function RequirementsExportPage({
               <strong>{pendingReviewCount}</strong> {pendingReviewCount === 1 ? 'criterio pendiente' : 'criterios pendientes'} de revisión
             </li>
             <li>
-              <strong>{balance.unprioritized}</strong> {balance.unprioritized === 1 ? 'requisito sin priorizar' : 'requisitos sin priorizar'}
-              {balance.exceedsSixtyPercent ? ` · Alerta MoSCoW: ${balance.mustPercent}% en Must (> 60%)` : ''}
+              <strong>{unprioritizedReqCount}</strong> {unprioritizedReqCount === 1 ? 'requisito sin priorizar' : 'requisitos sin priorizar'}
+              {prioritizationMethod === 'moscow' && balance.exceedsSixtyPercent ? ` · Alerta MoSCoW: ${balance.mustPercent}% en Must (> 60%)` : ''}
             </li>
           </ul>
         </aside>
@@ -299,7 +302,11 @@ export default async function RequirementsExportPage({
                 <th>Total requisitos</th>
                 <th>Funcionales (FR)</th>
                 <th>No funcionales (NFR)</th>
-                <th>Must / Should / Could / Won&apos;t</th>
+                <th>
+                  {prioritizationMethod === 'moscow'
+                    ? "Must / Should / Could / Won't"
+                    : `Priorizados (${data.customPrioritization?.name || priorityMeta.shortLabel})`}
+                </th>
                 <th>Preguntas (Abiertas / Resueltas)</th>
               </tr>
             </thead>
@@ -308,7 +315,11 @@ export default async function RequirementsExportPage({
                 <td><strong>{report.requirements.length}</strong></td>
                 <td>{functionalReqs.length}</td>
                 <td>{nonFunctionalReqs.length}</td>
-                <td>{balance.must} / {balance.should} / {balance.could} / {balance.wont}</td>
+                <td>
+                  {prioritizationMethod === 'moscow'
+                    ? `${balance.must} / ${balance.should} / ${balance.could} / ${balance.wont}`
+                    : `${prioritizedReqCount} / ${report.requirements.length}`}
+                </td>
                 <td>{openQuestionsCount} / {resolvedQuestionsCount}</td>
               </tr>
             </tbody>
@@ -357,12 +368,20 @@ export default async function RequirementsExportPage({
                   {report.requirements.map((req) => {
                     const kind = (req.kind || 'functional') as RequirementKind;
                     const isIncomplete = !req.sourceId || !req.acceptanceCriterion;
+                    const flex = formatFlexiblePriority(
+                      prioritizationMethod,
+                      req.priorityData,
+                      req.priority,
+                      req.priorityRationale,
+                    );
                     return (
                       <tr key={req.id}>
                         <td className="export-nowrap"><strong>{displayRequirementId(req.codeNumber)}</strong></td>
                         <td className="export-nowrap">{requirementKindShortLabel(kind)}</td>
                         <td>{req.statement}</td>
-                        <td className="export-nowrap">{req.priority ? req.priority.toUpperCase() : 'Sin priorizar'}</td>
+                        <td className="export-nowrap">
+                          {flex ? flex.short : req.priority ? req.priority.toUpperCase() : 'Sin priorizar'}
+                        </td>
                         <td className="export-nowrap">{verificationMethodLabel(req.verificationMethod)}</td>
                         <td>{req.sourceTitle ?? <span className="export-missing">Falta fuente</span>}</td>
                         <td className="export-nowrap">{isIncomplete ? <span className="export-missing">Incompleto</span> : 'Completo'}</td>

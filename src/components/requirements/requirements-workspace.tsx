@@ -26,6 +26,7 @@ import type {
 } from '../../features/discovery/schema.ts';
 import {
   formatFlexiblePriority,
+  getPrioritizationMeta,
   type FlexiblePriorityData,
   type PrioritizationMethod,
   type ProjectCustomPrioritization,
@@ -163,18 +164,30 @@ export function RequirementsWorkspace({
               <option value="pending_review">Revisión pendiente</option>
             </select>
 
-            <select
-              aria-label="Filtrar por prioridad MoSCoW"
-              value={priorityFilter}
-              onChange={(event) => setPriorityFilter(event.target.value as RequirementPriorityFilter)}
-            >
-              <option value="all">Prioridad: todas</option>
-              <option value="must">Must</option>
-              <option value="should">Should</option>
-              <option value="could">Could</option>
-              <option value="wont">Won&apos;t</option>
-              <option value="none">Sin priorizar</option>
-            </select>
+            {(() => {
+              const priorityMeta = getPrioritizationMeta(prioritizationMethod);
+              const filterLabel =
+                prioritizationMethod === 'moscow'
+                  ? 'Filtrar por prioridad MoSCoW'
+                  : `Filtrar por prioridad (${customPrioritization?.name || priorityMeta.shortLabel})`;
+              return (
+                <select
+                  aria-label={filterLabel}
+                  value={priorityFilter}
+                  onChange={(event) => setPriorityFilter(event.target.value as RequirementPriorityFilter)}
+                >
+                  <option value="all">Prioridad: todas</option>
+                  {priorityMeta.mode === 'categorical' && priorityMeta.options ? (
+                    priorityMeta.options.map((opt) => (
+                      <option key={opt.value} value={opt.value}>{opt.short}</option>
+                    ))
+                  ) : (
+                    <option value="prioritized">Priorizados</option>
+                  )}
+                  <option value="none">Sin priorizar</option>
+                </select>
+              );
+            })()}
 
             <select
               aria-label="Filtrar por tipo"

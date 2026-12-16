@@ -2,7 +2,7 @@ import { matchesProjectName } from './project-search.ts';
 import type { CriterionReviewState, RequirementKind, RequirementPriorityCategory } from './web.ts';
 
 export type RequirementStatusFilter = 'all' | 'incomplete' | 'complete' | 'pending_review';
-export type RequirementPriorityFilter = 'all' | 'none' | RequirementPriorityCategory;
+export type RequirementPriorityFilter = 'all' | 'none' | 'prioritized' | RequirementPriorityCategory | (string & {});
 export type RequirementKindFilter = 'all' | RequirementKind;
 
 export interface RequirementFilterCriteria {
@@ -21,6 +21,7 @@ export interface FilterableRequirement {
   readonly acceptanceCriterion: string | null;
   readonly criterionReviewState: string;
   readonly priority: string | null;
+  readonly priorityData?: { readonly value: string } | null;
 }
 
 export function matchesRequirementFilters(
@@ -29,13 +30,20 @@ export function matchesRequirementFilters(
 ): boolean {
   const isIncomplete = !requirement.sourceId || !requirement.acceptanceCriterion;
   const reviewState = requirement.criterionReviewState as CriterionReviewState;
+  const effectivePriority = requirement.priorityData?.value ?? requirement.priority;
 
   if (filters.status === 'incomplete' && !isIncomplete) return false;
   if (filters.status === 'complete' && isIncomplete) return false;
   if (filters.status === 'pending_review' && reviewState !== 'pending') return false;
 
-  if (filters.priority === 'none' && requirement.priority !== null) return false;
-  if (filters.priority !== 'all' && filters.priority !== 'none' && requirement.priority !== filters.priority) {
+  if (filters.priority === 'none' && effectivePriority !== null) return false;
+  if (filters.priority === 'prioritized' && effectivePriority === null) return false;
+  if (
+    filters.priority !== 'all' &&
+    filters.priority !== 'none' &&
+    filters.priority !== 'prioritized' &&
+    effectivePriority !== filters.priority
+  ) {
     return false;
   }
 

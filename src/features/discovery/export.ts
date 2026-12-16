@@ -262,8 +262,14 @@ export function buildMarkdownReport(report: ExportReportData, standard: ExportSt
         const priority = req.priority
           ? { category: req.priority as RequirementPriorityCategory, rationale: req.priorityRationale ?? '' }
           : undefined;
+        const flex = formatFlexiblePriority(
+          (report.prioritizationMethod || 'moscow') as PrioritizationMethod,
+          req.priorityData,
+          req.priority,
+          req.priorityRationale,
+        );
         const isIncomplete = !req.sourceId || !req.acceptanceCriterion;
-        return `| ${displayRequirementId(req.codeNumber ?? req.id)} | ${requirementKindShortLabel(kind)} | ${req.statement.replaceAll('|', '\\|').replaceAll('\n', ' ')} | ${priorityLabel(priority)} | ${verificationMethodLabel(req.verificationMethod)} | ${req.sourceTitle ?? 'Falta fuente'} | ${isIncomplete ? 'Incompleto' : 'Completo'} |`;
+        return `| ${displayRequirementId(req.codeNumber ?? req.id)} | ${requirementKindShortLabel(kind)} | ${req.statement.replaceAll('|', '\\|').replaceAll('\n', ' ')} | ${flex ? flex.short : priorityLabel(priority)} | ${verificationMethodLabel(req.verificationMethod)} | ${req.sourceTitle ?? 'Falta fuente'} | ${isIncomplete ? 'Incompleto' : 'Completo'} |`;
       }),
       '',
     );
@@ -274,7 +280,14 @@ export function buildMarkdownReport(report: ExportReportData, standard: ExportSt
     const priority = req.priority
       ? { category: req.priority as RequirementPriorityCategory, rationale: req.priorityRationale ?? '' }
       : undefined;
+    const flex = formatFlexiblePriority(
+      (report.prioritizationMethod || 'moscow') as PrioritizationMethod,
+      req.priorityData,
+      req.priority,
+      req.priorityRationale,
+    );
     const nfrLabel = nfrCategoryLabel(req.nfrCategory);
+    const effectiveRationale = flex?.rationale || req.priorityRationale;
     lines.push(
       `### ${displayRequirementId(req.codeNumber ?? req.id)} · ${requirementKindShortLabel(kind)}${nfrLabel ? ` · ${nfrLabel}` : ''}`,
       '',
@@ -283,8 +296,8 @@ export function buildMarkdownReport(report: ExportReportData, standard: ExportSt
       `- **Estado:** ${requirementCompletenessLabel({ hasSource: Boolean(req.sourceId), hasCriterion: Boolean(req.acceptanceCriterion) })}`,
       `- **Tipo:** ${requirementKindLabel(kind)}${nfrLabel ? ` (${nfrLabel})` : ''}`,
       `- **Método de verificación:** ${verificationMethodLabel(req.verificationMethod)}`,
-      `- **Prioridad MoSCoW:** ${priorityLabel(priority)}`,
-      ...(req.priorityRationale ? [`- **Justificación:** ${req.priorityRationale}`] : []),
+      `- **Prioridad:** ${flex ? flex.label : priorityLabel(priority)}`,
+      ...(effectiveRationale ? [`- **Justificación:** ${effectiveRationale}`] : []),
       `- **Fuente:** ${req.sourceTitle && req.sourceUrl ? `[${req.sourceTitle}](${req.sourceUrl})` : 'Falta una fuente de este proyecto'}`,
       `- **${standard === 'agile' ? 'Fit Criterion (BDD)' : 'Criterio de aceptación'}:** ${req.acceptanceCriterion || 'Falta definir el criterio'}`,
       `- **Revisión del criterio:** ${reviewStateLabel(req.criterionReviewState as CriterionReviewState)}`,

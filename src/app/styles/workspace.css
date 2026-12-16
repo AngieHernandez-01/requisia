@@ -2356,10 +2356,20 @@ select:hover {
   padding-top: 8px;
 }
 
+.new-project-shell {
+  max-width: 780px;
+}
+
+.new-project-form .form-card {
+  max-width: 740px;
+  width: 100%;
+}
+
 .template-two-col {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
   gap: 12px;
+  align-items: start;
 }
 
 .template-field-group {
@@ -2375,6 +2385,10 @@ select:hover {
   min-width: 0;
 }
 
+.template-field-group select {
+  min-height: 44px;
+}
+
 .custom-priority-box {
   padding: 12px;
   border: 1px solid var(--accent-border);
@@ -2386,16 +2400,17 @@ select:hover {
 
 .tools-fieldset {
   margin: 0;
-  padding: 12px;
+  padding: 14px 14px 12px;
   border: 1px solid var(--line);
   border-radius: var(--radius-sm);
   background: var(--surface-subtle);
 }
 
 .tools-fieldset legend {
-  padding: 0 6px;
+  padding: 0 8px;
   font-size: 12.5px;
   font-weight: 700;
+  line-height: 1.35;
   color: var(--ink-secondary);
 }
 

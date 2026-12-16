@@ -83,7 +83,7 @@ export function ProjectForm() {
         name="name"
         required
         maxLength={120}
-        placeholder="Ej. Préstamo de equipos"
+        placeholder={preset.namePlaceholder}
       />
       <label htmlFor="project-domain">Tipo o ámbito del proyecto</label>
       <select

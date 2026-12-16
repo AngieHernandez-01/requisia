@@ -104,6 +104,7 @@ export interface DomainPreset {
   readonly defaultPrioritization: PrioritizationMethod;
   readonly defaultSyntax: WritingSyntax;
   readonly defaultTools: ProjectEnabledTools;
+  readonly namePlaceholder: string;
   readonly problemPlaceholder: string;
   readonly peoplePlaceholder: string;
   readonly starterQuestions: readonly string[];
@@ -128,6 +129,7 @@ export const DOMAIN_PRESETS: readonly DomainPreset[] = [
       assumptionsConstraints: true,
     },
     problemPlaceholder: 'Ej. Los estudiantes pierden tiempo reservando equipos por correo y se generan choques de horario.',
+    namePlaceholder: 'Ej. Préstamo de equipos',
     peoplePlaceholder: 'Estudiantes\nPersonal técnico\nAdministradores',
     starterQuestions: [
       '¿Qué roles de usuario interactuarán con el sistema y qué permisos necesita cada uno?',
@@ -154,6 +156,7 @@ export const DOMAIN_PRESETS: readonly DomainPreset[] = [
       assumptionsConstraints: true,
     },
     problemPlaceholder: 'Ej. Adecuar una planta de 120 m² para estudio de diseño con iluminación natural y control acústico.',
+    namePlaceholder: 'Ej. Remodelación estudio planta baja',
     peoplePlaceholder: 'Propietario / Cliente\nArquitecto director\nContratista de obra\nInterventoría',
     starterQuestions: [
       '¿Cuáles son las dimensiones exactas del lote/espacio, alturas libres y restricciones estructurales?',
@@ -180,6 +183,7 @@ export const DOMAIN_PRESETS: readonly DomainPreset[] = [
       assumptionsConstraints: true,
     },
     problemPlaceholder: 'Ej. Diseñar un sensor portátil de temperatura con autonomía mínima de 48 horas y protección IP65.',
+    namePlaceholder: 'Ej. Sensor portátil de temperatura IP65',
     peoplePlaceholder: 'Ingeniería de diseño\nCalidad / Pruebas\nProducción\nUsuario operador',
     starterQuestions: [
       '¿Cuáles son los límites físicos, tolerancias, peso, consumo energético y condiciones ambientales?',
@@ -206,6 +210,7 @@ export const DOMAIN_PRESETS: readonly DomainPreset[] = [
       assumptionsConstraints: true,
     },
     problemPlaceholder: 'Ej. Estandarizar el protocolo de toma y cadena de frío de muestras clínicas en sede ambulatoria.',
+    namePlaceholder: 'Ej. Protocolo cadena de frío ambulatoria',
     peoplePlaceholder: 'Personal clínico\nPacientes\nComité de ética / calidad\nLaboratorio',
     starterQuestions: [
       '¿Qué regulaciones sanitarias, guías clínicas o normas de bioseguridad son obligatorias?',
@@ -232,6 +237,7 @@ export const DOMAIN_PRESETS: readonly DomainPreset[] = [
       assumptionsConstraints: true,
     },
     problemPlaceholder: 'Ej. Reducir el tiempo de aprobación de contratos con proveedores de 15 días a menos de 5 días hábiles.',
+    namePlaceholder: 'Ej. Flujo de aprobación de contratos',
     peoplePlaceholder: 'Dirección operativa\nÁrea legal / compras\nProveedores\nClientes internos',
     starterQuestions: [
       '¿Qué objetivo de negocio o indicador (KPI) medirá el éxito de este proyecto?',
@@ -258,6 +264,7 @@ export const DOMAIN_PRESETS: readonly DomainPreset[] = [
       assumptionsConstraints: true,
     },
     problemPlaceholder: 'Ej. Formular los requisitos y criterios de validación de un prototipo educativo para estudiantes de primer año.',
+    namePlaceholder: 'Ej. Tesis: Prototipo de aprendizaje activo',
     peoplePlaceholder: 'Estudiantes\nDocentes / Tutores\nJurado evaluador\nInstitución educativa',
     starterQuestions: [
       '¿Cuál es el objetivo general y qué objetivos específicos deben quedar trazados y verificados?',
@@ -276,6 +283,7 @@ export const DOMAIN_PRESETS: readonly DomainPreset[] = [
     defaultSyntax: 'free',
     defaultTools: DEFAULT_ENABLED_TOOLS,
     problemPlaceholder: 'Describe la necesidad, situación actual o reto que quieres analizar.',
+    namePlaceholder: 'Ej. Plan integral de proyecto',
     peoplePlaceholder: 'Personas o grupos involucrados (uno por línea)',
     starterQuestions: [
       '¿Qué necesidad principal o problema concreto debe resolver este proyecto?',
@@ -516,7 +524,7 @@ export interface FlexiblePriorityData {
 }
 
 export function formatFlexiblePriority(
-  method: PrioritizationMethod,
+  _method: PrioritizationMethod,
   priorityData: FlexiblePriorityData | null | undefined,
   legacyMoscowPriority: string | null | undefined,
   legacyRationale: string | null | undefined,
