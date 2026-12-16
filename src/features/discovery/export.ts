@@ -186,12 +186,15 @@ function csvCell(value: string): string {
 }
 
 export function buildTraceabilityCsv(report: ExportReportData): string {
+  const priorityHeader = report.prioritizationMethod && report.prioritizationMethod !== 'moscow'
+    ? 'Prioridad'
+    : 'Prioridad MoSCoW';
   const header = [
     'ID',
     'Tipo',
     'Enunciado',
     'Estado',
-    'Prioridad MoSCoW',
+    priorityHeader,
     'Justificación',
     'Fuente',
     'URL de fuente',

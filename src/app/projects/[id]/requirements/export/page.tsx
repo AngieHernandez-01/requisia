@@ -518,137 +518,147 @@ export default async function RequirementsExportPage({
         {data.governance?.stakeholders?.length ? (
           <section className="export-section" aria-labelledby="stakeholders-export-title">
             <h2 id="stakeholders-export-title">Matriz de Stakeholders</h2>
-            <table className="export-subtable">
-              <thead>
-                <tr>
-                  <th>Interesado</th>
-                  <th>Rol</th>
-                  <th>Nivel de decisión</th>
-                  <th>Interés / Expectativa</th>
-                </tr>
-              </thead>
-              <tbody>
-                {data.governance.stakeholders.map((s) => (
-                  <tr key={s.id}>
-                    <td><strong>{s.name}</strong></td>
-                    <td>{s.role}</td>
-                    <td>{STAKEHOLDER_LEVEL_LABELS[s.decisionLevel]}</td>
-                    <td>{s.interest || '—'}</td>
+            <div className="export-table-wrap">
+              <table className="export-subtable export-wide-table">
+                <thead>
+                  <tr>
+                    <th>Interesado</th>
+                    <th>Rol</th>
+                    <th>Nivel de decisión</th>
+                    <th>Interés / Expectativa</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {data.governance.stakeholders.map((s) => (
+                    <tr key={s.id}>
+                      <td><strong>{s.name}</strong></td>
+                      <td>{s.role}</td>
+                      <td className="export-nowrap">{STAKEHOLDER_LEVEL_LABELS[s.decisionLevel]}</td>
+                      <td>{s.interest || '—'}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </section>
         ) : null}
 
         {data.governance?.risks?.length ? (
           <section className="export-section" aria-labelledby="risks-export-title">
             <h2 id="risks-export-title">Matriz de Riesgos</h2>
-            <table className="export-subtable">
-              <thead>
-                <tr>
-                  <th>Riesgo</th>
-                  <th>Probabilidad</th>
-                  <th>Impacto</th>
-                  <th>Nivel</th>
-                  <th>Plan de mitigación</th>
-                  <th>Responsable</th>
-                </tr>
-              </thead>
-              <tbody>
-                {data.governance.risks.map((r) => {
-                  const sev = computeRiskSeverity(r.probability, r.impact);
-                  return (
-                    <tr key={r.id}>
-                      <td><strong>{r.title}</strong></td>
-                      <td>{RISK_SCALE_LABELS[r.probability]}</td>
-                      <td>{RISK_SCALE_LABELS[r.impact]}</td>
-                      <td><strong>{RISK_SEVERITY_LABELS[sev]}</strong></td>
-                      <td>{r.mitigation}</td>
-                      <td>{r.owner || '—'}</td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+            <div className="export-table-wrap">
+              <table className="export-subtable export-wide-table">
+                <thead>
+                  <tr>
+                    <th>Riesgo</th>
+                    <th>Probabilidad</th>
+                    <th>Impacto</th>
+                    <th>Nivel</th>
+                    <th>Plan de mitigación</th>
+                    <th>Responsable</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {data.governance.risks.map((r) => {
+                    const sev = computeRiskSeverity(r.probability, r.impact);
+                    return (
+                      <tr key={r.id}>
+                        <td><strong>{r.title}</strong></td>
+                        <td className="export-nowrap">{RISK_SCALE_LABELS[r.probability]}</td>
+                        <td className="export-nowrap">{RISK_SCALE_LABELS[r.impact]}</td>
+                        <td className="export-nowrap"><strong>{RISK_SEVERITY_LABELS[sev]}</strong></td>
+                        <td>{r.mitigation}</td>
+                        <td>{r.owner || '—'}</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
           </section>
         ) : null}
 
         {data.glossary?.length ? (
           <section className="export-section" aria-labelledby="glossary-export-title">
             <h2 id="glossary-export-title">Glosario del proyecto (IREB)</h2>
-            <table className="export-subtable">
-              <thead>
-                <tr>
-                  <th>Término</th>
-                  <th>Definición</th>
-                </tr>
-              </thead>
-              <tbody>
-                {data.glossary.map((entry) => (
-                  <tr key={entry.id}>
-                    <td><strong>{entry.term}</strong></td>
-                    <td>{entry.definition}</td>
+            <div className="export-table-wrap">
+              <table className="export-subtable">
+                <thead>
+                  <tr>
+                    <th>Término</th>
+                    <th>Definición</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {data.glossary.map((entry) => (
+                    <tr key={entry.id}>
+                      <td><strong>{entry.term}</strong></td>
+                      <td>{entry.definition}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </section>
         ) : null}
 
         {data.governance?.versions?.length ? (
           <section className="export-section" aria-labelledby="versions-export-title">
             <h2 id="versions-export-title">Control de Versiones</h2>
-            <table className="export-subtable">
-              <thead>
-                <tr>
-                  <th>Versión</th>
-                  <th>Fecha</th>
-                  <th>Autor</th>
-                  <th>Estado</th>
-                  <th>Resumen de cambios</th>
-                </tr>
-              </thead>
-              <tbody>
-                {data.governance.versions.map((v) => (
-                  <tr key={v.id}>
-                    <td className="export-nowrap"><strong>{v.version}</strong></td>
-                    <td className="export-nowrap">{v.date}</td>
-                    <td>{v.author}</td>
-                    <td className="export-nowrap">{VERSION_STATUS_LABELS[v.status]}</td>
-                    <td>{v.summary}</td>
+            <div className="export-table-wrap">
+              <table className="export-subtable export-wide-table">
+                <thead>
+                  <tr>
+                    <th>Versión</th>
+                    <th>Fecha</th>
+                    <th>Autor</th>
+                    <th>Estado</th>
+                    <th>Resumen de cambios</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {data.governance.versions.map((v) => (
+                    <tr key={v.id}>
+                      <td className="export-nowrap"><strong>{v.version}</strong></td>
+                      <td className="export-nowrap">{v.date}</td>
+                      <td>{v.author}</td>
+                      <td className="export-nowrap">{VERSION_STATUS_LABELS[v.status]}</td>
+                      <td>{v.summary}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </section>
         ) : null}
 
         {data.governance?.signoffs?.length ? (
           <section className="export-section" aria-labelledby="signoffs-export-title">
             <h2 id="signoffs-export-title">Aprobación y Firmas</h2>
-            <table className="export-subtable">
-              <thead>
-                <tr>
-                  <th>Nombre</th>
-                  <th>Rol / Cargo</th>
-                  <th>Estado</th>
-                  <th>Fecha</th>
-                  <th>Firma</th>
-                </tr>
-              </thead>
-              <tbody>
-                {data.governance.signoffs.map((sig) => (
-                  <tr key={sig.id}>
-                    <td><strong>{sig.name}</strong></td>
-                    <td>{sig.role}</td>
-                    <td className="export-nowrap">{APPROVAL_STATUS_LABELS[sig.status]}</td>
-                    <td className="export-nowrap">{sig.date || '—'}</td>
-                    <td>______________________</td>
+            <div className="export-table-wrap">
+              <table className="export-subtable export-wide-table">
+                <thead>
+                  <tr>
+                    <th>Nombre</th>
+                    <th>Rol / Cargo</th>
+                    <th>Estado</th>
+                    <th>Fecha</th>
+                    <th>Firma</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {data.governance.signoffs.map((sig) => (
+                    <tr key={sig.id}>
+                      <td><strong>{sig.name}</strong></td>
+                      <td>{sig.role}</td>
+                      <td className="export-nowrap">{APPROVAL_STATUS_LABELS[sig.status]}</td>
+                      <td className="export-nowrap">{sig.date || '—'}</td>
+                      <td className="export-nowrap"><span className="export-signature-line" aria-hidden="true" /></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </section>
         ) : null}
 
