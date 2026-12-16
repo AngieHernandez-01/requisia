@@ -628,7 +628,26 @@
 
 .project-search {
   flex: 1 1 320px;
-  max-width: 520px;
+  max-width: 780px;
+}
+
+.project-filters-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.project-filters-row select {
+  min-height: 38px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+  max-width: 100%;
 }
 
 .project-search label {

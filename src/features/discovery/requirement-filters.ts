@@ -9,6 +9,8 @@ export interface RequirementFilterCriteria {
   readonly status: RequirementStatusFilter;
   readonly priority: RequirementPriorityFilter;
   readonly kind: RequirementKindFilter;
+  readonly lifecycle?: string;
+  readonly objectiveId?: string;
   readonly query?: string;
 }
 
@@ -22,6 +24,8 @@ export interface FilterableRequirement {
   readonly criterionReviewState: string;
   readonly priority: string | null;
   readonly priorityData?: { readonly value: string } | null;
+  readonly lifecycleState?: string;
+  readonly objectiveId?: string | null;
 }
 
 export function matchesRequirementFilters(
@@ -49,6 +53,15 @@ export function matchesRequirementFilters(
 
   if (filters.kind !== 'all' && (requirement.kind || 'functional') !== filters.kind) {
     return false;
+  }
+
+  if (filters.lifecycle && filters.lifecycle !== 'all' && (requirement.lifecycleState || 'draft') !== filters.lifecycle) {
+    return false;
+  }
+
+  if (filters.objectiveId && filters.objectiveId !== 'all') {
+    if (filters.objectiveId === 'none' && requirement.objectiveId) return false;
+    if (filters.objectiveId !== 'none' && requirement.objectiveId !== filters.objectiveId) return false;
   }
 
   if (filters.query?.trim()) {

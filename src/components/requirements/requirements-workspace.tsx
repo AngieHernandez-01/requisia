@@ -21,6 +21,7 @@ import {
 } from '../../features/discovery/requirement-filters.ts';
 import {
   DEPENDENCY_RELATION_LABELS,
+  LIFECYCLE_STATE_OPTIONS,
   lifecycleStateLabel,
   type ProjectObjective,
   type RequirementDependency,
@@ -104,6 +105,8 @@ export function RequirementsWorkspace({
   const [statusFilter, setStatusFilter] = useState<RequirementStatusFilter>('all');
   const [priorityFilter, setPriorityFilter] = useState<RequirementPriorityFilter>('all');
   const [kindFilter, setKindFilter] = useState<RequirementKindFilter>('all');
+  const [lifecycleFilter, setLifecycleFilter] = useState('all');
+  const [objectiveFilter, setObjectiveFilter] = useState('all');
   const [query, setQuery] = useState('');
 
   const balance = analyzeMoscowBalance(requirements);
@@ -113,17 +116,26 @@ export function RequirementsWorkspace({
       status: statusFilter,
       priority: priorityFilter,
       kind: kindFilter,
+      lifecycle: lifecycleFilter,
+      objectiveId: objectiveFilter,
       query,
     }),
   );
 
   const hasActiveFilters =
-    statusFilter !== 'all' || priorityFilter !== 'all' || kindFilter !== 'all' || query.trim().length > 0;
+    statusFilter !== 'all' ||
+    priorityFilter !== 'all' ||
+    kindFilter !== 'all' ||
+    lifecycleFilter !== 'all' ||
+    objectiveFilter !== 'all' ||
+    query.trim().length > 0;
 
   function resetFilters() {
     setStatusFilter('all');
     setPriorityFilter('all');
     setKindFilter('all');
+    setLifecycleFilter('all');
+    setObjectiveFilter('all');
     setQuery('');
   }
 
@@ -211,6 +223,31 @@ export function RequirementsWorkspace({
               <option value="functional">Funcionales (FR)</option>
               <option value="non_functional">No funcionales (NFR)</option>
             </select>
+
+            <select
+              aria-label="Filtrar por ciclo de vida"
+              value={lifecycleFilter}
+              onChange={(event) => setLifecycleFilter(event.target.value)}
+            >
+              <option value="all">Ciclo: todos</option>
+              {LIFECYCLE_STATE_OPTIONS.map((opt) => (
+                <option key={opt.id} value={opt.id}>{opt.label}</option>
+              ))}
+            </select>
+
+            {objectives.length > 0 && (
+              <select
+                aria-label="Filtrar por objetivo"
+                value={objectiveFilter}
+                onChange={(event) => setObjectiveFilter(event.target.value)}
+              >
+                <option value="all">Objetivo: todos</option>
+                {objectives.map((obj) => (
+                  <option key={obj.id} value={obj.id}>{obj.code} · {obj.title.slice(0, 32)}</option>
+                ))}
+                <option value="none">Sin objetivo</option>
+              </select>
+            )}
 
             {hasActiveFilters && (
               <button type="button" className="secondary-button compact-button" onClick={resetFilters}>

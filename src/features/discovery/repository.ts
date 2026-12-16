@@ -28,6 +28,8 @@ export async function listProjectSummaries() {
     id: projects.id,
     name: projects.name,
     domain: projects.domain,
+    methodology: projects.methodology,
+    exportStandard: projects.exportStandard,
     prioritizationMethod: projects.prioritizationMethod,
     createdAt: projects.createdAt,
     openQuestionCount: sql<number>`count(DISTINCT ${projectQuestions.id}) FILTER (WHERE ${projectQuestions.status} = 'open')`.mapWith(Number),

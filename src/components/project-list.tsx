@@ -3,7 +3,13 @@
 import Link from 'next/link';
 import { useRef, useState } from 'react';
 import { matchesProjectName } from '../features/discovery/project-search.ts';
-import { getDomainPreset, getPrioritizationMeta } from '../features/discovery/templates.ts';
+import {
+  DOMAIN_PRESETS,
+  getDomainPreset,
+  getPrioritizationMeta,
+  METHODOLOGY_OPTIONS,
+  PRIORITIZATION_METHODS,
+} from '../features/discovery/templates.ts';
 import { ExampleProjectButton } from './projects/example-project-button.tsx';
 import { ConfirmDeleteButton } from './ui/confirm-delete-button.tsx';
 import { EmptyState } from './ui/empty-state.tsx';
@@ -13,6 +19,8 @@ interface ProjectListItem {
   readonly id: string;
   readonly name: string;
   readonly domain?: string;
+  readonly methodology?: string;
+  readonly exportStandard?: string;
   readonly prioritizationMethod?: string;
   readonly createdAtLabel: string;
   readonly openQuestionCount: number;
@@ -20,13 +28,44 @@ interface ProjectListItem {
   readonly readyRequirementCount: number;
 }
 
+type ProjectProgressFilter = 'all' | 'with_open_questions' | 'no_requirements' | 'has_ready';
+
 export function ProjectList({ projects }: { readonly projects: readonly ProjectListItem[] }) {
   const [query, setQuery] = useState('');
+  const [domainFilter, setDomainFilter] = useState('all');
+  const [methodologyFilter, setMethodologyFilter] = useState('all');
+  const [priorityFilter, setPriorityFilter] = useState('all');
+  const [progressFilter, setProgressFilter] = useState<ProjectProgressFilter>('all');
   const searchInput = useRef<HTMLInputElement>(null);
+
   const indexedProjects = projects.map((project, index) => ({ project, index }));
-  const filteredProjects = indexedProjects.filter(({ project }) => matchesProjectName(project.name, query));
-  const isSearching = query.trim().length > 0;
+  const filteredProjects = indexedProjects.filter(({ project }) => {
+    if (!matchesProjectName(project.name, query)) return false;
+    if (domainFilter !== 'all' && (project.domain || 'software') !== domainFilter) return false;
+    if (methodologyFilter !== 'all' && (project.methodology || 'hybrid') !== methodologyFilter) return false;
+    if (priorityFilter !== 'all' && (project.prioritizationMethod || 'moscow') !== priorityFilter) return false;
+    if (progressFilter === 'with_open_questions' && project.openQuestionCount === 0) return false;
+    if (progressFilter === 'no_requirements' && project.requirementCount > 0) return false;
+    if (progressFilter === 'has_ready' && project.readyRequirementCount === 0) return false;
+    return true;
+  });
+
+  const hasFilters =
+    domainFilter !== 'all' ||
+    methodologyFilter !== 'all' ||
+    priorityFilter !== 'all' ||
+    progressFilter !== 'all';
+  const isSearching = query.trim().length > 0 || hasFilters;
   const hasExampleProject = projects.some((project) => project.name === 'Préstamo de equipos de laboratorio');
+
+  function clearAll() {
+    setQuery('');
+    setDomainFilter('all');
+    setMethodologyFilter('all');
+    setPriorityFilter('all');
+    setProgressFilter('all');
+    searchInput.current?.focus();
+  }
 
   return (
     <section id="projects" className="projects-section" aria-label="Lista de proyectos">
@@ -48,14 +87,53 @@ export function ProjectList({ projects }: { readonly projects: readonly ProjectL
               <button
                 type="button"
                 className="secondary-button"
-                onClick={() => {
-                  setQuery('');
-                  searchInput.current?.focus();
-                }}
-                disabled={query.length === 0}
+                onClick={clearAll}
+                disabled={query.length === 0 && !hasFilters}
               >
                 Limpiar búsqueda
               </button>
+            </div>
+            <div className="project-filters-row" role="group" aria-label="Filtrar proyectos">
+              <select
+                aria-label="Filtrar por ámbito"
+                value={domainFilter}
+                onChange={(e) => setDomainFilter(e.target.value)}
+              >
+                <option value="all">Ámbito: todos</option>
+                {DOMAIN_PRESETS.map((preset) => (
+                  <option key={preset.id} value={preset.id}>{preset.label.split(' / ')[0]}</option>
+                ))}
+              </select>
+              <select
+                aria-label="Filtrar por metodología"
+                value={methodologyFilter}
+                onChange={(e) => setMethodologyFilter(e.target.value)}
+              >
+                <option value="all">Metodología: todas</option>
+                {METHODOLOGY_OPTIONS.map((opt) => (
+                  <option key={opt.id} value={opt.id}>{opt.label.split(' (')[0]}</option>
+                ))}
+              </select>
+              <select
+                aria-label="Filtrar por priorización"
+                value={priorityFilter}
+                onChange={(e) => setPriorityFilter(e.target.value)}
+              >
+                <option value="all">Priorización: todas</option>
+                {PRIORITIZATION_METHODS.map((m) => (
+                  <option key={m.id} value={m.id}>{m.shortLabel}</option>
+                ))}
+              </select>
+              <select
+                aria-label="Filtrar por avance"
+                value={progressFilter}
+                onChange={(e) => setProgressFilter(e.target.value as ProjectProgressFilter)}
+              >
+                <option value="all">Avance: todos</option>
+                <option value="with_open_questions">Con preguntas abiertas</option>
+                <option value="has_ready">Con requisitos listos</option>
+                <option value="no_requirements">Sin requisitos aún</option>
+              </select>
             </div>
           </div>
           {!hasExampleProject && <ExampleProjectButton />}
@@ -65,7 +143,9 @@ export function ProjectList({ projects }: { readonly projects: readonly ProjectL
       <p className="project-search-status" role="status" aria-live="polite" aria-atomic="true">
         {isSearching
           ? filteredProjects.length === 0
-            ? `No hay proyectos que coincidan con «${query.trim()}».`
+            ? query.trim()
+              ? `No hay proyectos que coincidan con «${query.trim()}».`
+              : 'No hay proyectos que coincidan con los filtros activos.'
             : `${filteredProjects.length} ${filteredProjects.length === 1 ? 'proyecto encontrado' : 'proyectos encontrados'}.`
           : ''}
       </p>
