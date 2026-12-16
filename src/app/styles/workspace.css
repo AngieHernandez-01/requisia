@@ -2423,9 +2423,15 @@ select:hover {
   max-width: 1080px;
 }
 
+.new-project-form {
+  width: 100%;
+  max-width: none;
+}
+
 .new-project-layout {
+  width: 100%;
   display: grid;
-  gap: 20px;
+  gap: 24px;
   align-items: start;
 }
 
