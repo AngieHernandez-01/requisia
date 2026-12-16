@@ -2,11 +2,19 @@
 
 import { useRouter } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
+import {
+  DEFAULT_TEMPLATE_CONFIG,
+  DOMAIN_PRESETS,
+  getDomainPreset,
+  type ProjectDomain,
+  type ProjectTemplateConfig,
+} from '../../features/discovery/templates.ts';
 import { DisclosureSection } from '../ui/disclosure-section.tsx';
 import { FormError, FormSuccess, SubmitButton } from '../ui/form-feedback.tsx';
 import { PencilIcon } from '../ui/icons.tsx';
 import { SlideDrawer } from '../ui/slide-drawer.tsx';
 import { useFormMutation } from '../ui/use-form-mutation.ts';
+import { ProjectTemplateFields } from './project-template-fields.tsx';
 
 function parseAffectedPeople(raw: FormDataEntryValue | null): string[] {
   return String(raw ?? '')
@@ -18,6 +26,23 @@ function parseAffectedPeople(raw: FormDataEntryValue | null): string[] {
 export function ProjectForm() {
   const router = useRouter();
   const { pending, error, errorRef, mutate } = useFormMutation();
+  const [template, setTemplate] = useState<ProjectTemplateConfig>(DEFAULT_TEMPLATE_CONFIG);
+  const [includeStarterQuestions, setIncludeStarterQuestions] = useState(false);
+
+  const preset = getDomainPreset(template.domain);
+
+  function handleDomainQuickSelect(nextDomain: ProjectDomain) {
+    const nextPreset = getDomainPreset(nextDomain);
+    setTemplate({
+      domain: nextDomain,
+      methodology: nextPreset.defaultMethodology,
+      exportStandard: nextPreset.defaultExportStandard,
+      prioritizationMethod: nextPreset.defaultPrioritization,
+      customPrioritization: null,
+      writingSyntax: nextPreset.defaultSyntax,
+      enabledTools: nextPreset.defaultTools,
+    });
+  }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -31,6 +56,16 @@ export function ProjectForm() {
         name: data.get('name'),
         problem: data.get('problem'),
         ...(affectedPeople.length ? { affectedPeople } : {}),
+        domain: template.domain,
+        methodology: template.methodology,
+        exportStandard: template.exportStandard,
+        prioritizationMethod: template.prioritizationMethod,
+        ...(template.prioritizationMethod === 'custom' && template.customPrioritization
+          ? { customPrioritization: template.customPrioritization }
+          : {}),
+        writingSyntax: template.writingSyntax,
+        enabledTools: template.enabledTools,
+        ...(includeStarterQuestions ? { includeStarterQuestions: true } : {}),
       },
       fallbackError: 'No se pudo guardar el proyecto.',
       keepPendingOnSuccess: true,
@@ -50,8 +85,35 @@ export function ProjectForm() {
         maxLength={120}
         placeholder="Ej. Préstamo de equipos"
       />
+      <label htmlFor="project-domain">Tipo o ámbito del proyecto</label>
+      <select
+        id="project-domain"
+        name="domain"
+        value={template.domain}
+        onChange={(e) => handleDomainQuickSelect(e.target.value as ProjectDomain)}
+      >
+        {DOMAIN_PRESETS.map((item) => (
+          <option key={item.id} value={item.id}>{item.label}</option>
+        ))}
+      </select>
       <FormError error={error} errorRef={errorRef} id="project-error" />
       <SubmitButton pending={pending} label="Crear proyecto" pendingLabel="Creando…" />
+
+      <DisclosureSection
+        className="template-disclosure"
+        summary="Personalizar plantilla, metodología, priorización y preguntas guía"
+        badge="Asistente"
+      >
+        <ProjectTemplateFields
+          value={template}
+          onChange={setTemplate}
+          showDomainSelect={false}
+          showStarterQuestionsOption
+          includeStarterQuestions={includeStarterQuestions}
+          onIncludeStarterQuestionsChange={setIncludeStarterQuestions}
+        />
+      </DisclosureSection>
+
       <DisclosureSection
         className="context-disclosure"
         summary="Añadir contexto"
@@ -60,14 +122,20 @@ export function ProjectForm() {
       >
         <div className="context-fields">
           <label htmlFor="project-problem">¿Qué problema quieres comprender?</label>
-          <textarea id="project-problem" name="problem" rows={2} maxLength={2000} />
+          <textarea
+            id="project-problem"
+            name="problem"
+            rows={2}
+            maxLength={2000}
+            placeholder={preset.problemPlaceholder}
+          />
           <label htmlFor="affected-people">¿A quién afecta?</label>
           <textarea
             id="affected-people"
             name="affectedPeople"
             rows={2}
             maxLength={2400}
-            placeholder="Ej. Estudiantes y docentes"
+            placeholder={preset.peoplePlaceholder}
           />
           <p className="field-hint">Puedes incluir hasta 20 grupos, uno por línea.</p>
         </div>

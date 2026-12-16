@@ -2,12 +2,15 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { ProjectNoteEditForm, ProjectNoteForm, ProjectSourceEditForm, ProjectSourceForm } from '../../../components/evidence/evidence-forms.tsx';
 import { ProjectContextForm, ProjectRenameForm } from '../../../components/projects/project-forms.tsx';
+import { ProjectGlossarySection } from '../../../components/projects/project-glossary-section.tsx';
+import { ProjectTemplateSettingsDrawer } from '../../../components/projects/project-template-fields.tsx';
 import { QuestionEditForm, QuestionForm, QuestionResolutionForm, ReopenQuestionButton } from '../../../components/questions/question-forms.tsx';
 import { ConfirmDeleteButton } from '../../../components/ui/confirm-delete-button.tsx';
 import { Breadcrumbs } from '../../../components/ui/breadcrumbs.tsx';
 import { ProjectTabs } from '../../../components/ui/project-tabs.tsx';
 import { ProgressBar } from '../../../components/ui/progress-bar.tsx';
 import { listProjectNotes, listProjectSources, readProject } from '../../../features/discovery/repository.ts';
+import { getDomainPreset, getPrioritizationMeta } from '../../../features/discovery/templates.ts';
 import { projectIdFromRoute } from '../../../features/discovery/web.ts';
 
 export const dynamic = 'force-dynamic';
@@ -25,6 +28,8 @@ export default async function ProjectPage({ params }: { params: Promise<{ id?: s
   const notes = await listProjectNotes(id);
   const openQuestions = project.questions.filter((question) => question.status === 'open');
   const resolvedQuestions = project.questions.filter((question) => question.status === 'resolved');
+  const domainPreset = getDomainPreset(project.domain);
+  const priorityMeta = getPrioritizationMeta(project.prioritizationMethod);
 
   return (
     <main className="shell detail-shell">
@@ -32,8 +37,23 @@ export default async function ProjectPage({ params }: { params: Promise<{ id?: s
       <section className="intro detail-intro" aria-labelledby="page-title">
         <div className="detail-intro-header">
           <div>
-            <p className="eyebrow">LEVANTAMIENTO</p>
+            <p className="eyebrow">ETAPA 1 · LEVANTAMIENTO · {domainPreset.label.toUpperCase()}</p>
             <h1 id="page-title" className="detail-title">{project.name}</h1>
+            <div className="project-template-badges">
+              <span className="meta-pill">Priorización: {project.customPrioritization?.name || priorityMeta.shortLabel}</span>
+              <ProjectTemplateSettingsDrawer
+                projectId={project.id}
+                initialConfig={{
+                  domain: project.domain,
+                  methodology: project.methodology,
+                  exportStandard: project.exportStandard,
+                  prioritizationMethod: project.prioritizationMethod,
+                  customPrioritization: project.customPrioritization,
+                  writingSyntax: project.writingSyntax,
+                  enabledTools: project.enabledTools,
+                }}
+              />
+            </div>
           </div>
           <ProjectTabs projectId={project.id} active="discovery" />
         </div>
@@ -240,6 +260,9 @@ export default async function ProjectPage({ params }: { params: Promise<{ id?: s
         ) : <p className="empty-notes">Aún no hay notas guardadas.</p>}
         <ProjectNoteForm projectId={project.id} sources={sources} questions={project.questions} />
       </section>
+      {project.enabledTools.glossary && (
+        <ProjectGlossarySection projectId={project.id} terms={project.glossary} />
+      )}
     </main>
   );
 }

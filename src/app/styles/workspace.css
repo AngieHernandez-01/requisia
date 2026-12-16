@@ -2309,3 +2309,189 @@ select:hover {
   width: 34px;
   text-align: center;
 }
+
+/* ==========================================================================
+   Project Stepper, Adaptive Templates & IREB Glossary
+   ========================================================================== */
+.step-num {
+  display: inline-grid;
+  place-items: center;
+  width: 19px;
+  height: 19px;
+  border-radius: 999px;
+  background: var(--surface-subtle);
+  border: 1px solid var(--line);
+  font: 700 11px/1 var(--mono);
+  color: var(--muted);
+  flex: 0 0 auto;
+}
+
+.project-tab.is-active .step-num {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+
+.project-tab.is-done .step-num {
+  background: var(--success-soft);
+  border-color: var(--success-border);
+  color: var(--success);
+}
+
+.project-template-badges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.template-disclosure {
+  margin-top: 10px;
+}
+
+.template-fields-stack {
+  display: grid;
+  gap: 12px;
+  padding-top: 8px;
+}
+
+.template-two-col {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px;
+}
+
+.template-field-group {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.template-field-group select,
+.custom-priority-box input,
+.custom-priority-box textarea {
+  width: 100%;
+  min-width: 0;
+}
+
+.custom-priority-box {
+  padding: 12px;
+  border: 1px solid var(--accent-border);
+  border-radius: var(--radius-sm);
+  background: var(--accent-soft);
+  display: grid;
+  gap: 8px;
+}
+
+.tools-fieldset {
+  margin: 0;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface-subtle);
+}
+
+.tools-fieldset legend {
+  padding: 0 6px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--ink-secondary);
+}
+
+.tools-checkbox-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 8px;
+}
+
+.tool-checkbox-item {
+  display: flex !important;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 13.5px !important;
+  font-weight: 500 !important;
+  cursor: pointer;
+}
+
+.tool-checkbox-item input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  margin-top: 2px;
+  accent-color: var(--accent);
+  flex: 0 0 auto;
+}
+
+.starter-questions-box {
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  display: grid;
+  gap: 4px;
+}
+
+.glossary-panel {
+  margin-top: 18px;
+}
+
+.glossary-heading-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.glossary-list {
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 10px;
+}
+
+.glossary-entry {
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface-subtle);
+}
+
+.glossary-entry dt {
+  font-weight: 700;
+  font-size: 14px;
+  color: var(--ink);
+}
+
+.glossary-entry dd {
+  margin: 4px 0 0;
+  font-size: 13.5px;
+  color: var(--ink-secondary);
+  overflow-wrap: anywhere;
+}
+
+.glossary-edit-card {
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface-subtle);
+  display: grid;
+  gap: 8px;
+}
+
+.glossary-edit-top {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 6px;
+  align-items: center;
+}
+
+.glossary-edit-card textarea {
+  width: 100%;
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 13.5px;
+}
