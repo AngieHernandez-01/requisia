@@ -7,6 +7,7 @@ import { ProjectTemplateSettingsDrawer } from '../../../components/projects/proj
 import { QuestionEditForm, QuestionForm, QuestionResolutionForm, ReopenQuestionButton } from '../../../components/questions/question-forms.tsx';
 import { ConfirmDeleteButton } from '../../../components/ui/confirm-delete-button.tsx';
 import { Breadcrumbs } from '../../../components/ui/breadcrumbs.tsx';
+import { NextStepBar } from '../../../components/ui/next-step-bar.tsx';
 import { ProjectTabs } from '../../../components/ui/project-tabs.tsx';
 import { ProgressBar } from '../../../components/ui/progress-bar.tsx';
 import { listProjectNotes, listProjectSources, readProject } from '../../../features/discovery/repository.ts';
@@ -83,6 +84,16 @@ export default async function ProjectPage({ params }: { params: Promise<{ id?: s
             detail={`${resolvedQuestions.length} de ${project.questions.length} resueltas`}
           />
         )}
+        <NextStepBar
+          stageLabel="Siguiente paso recomendado"
+          summary={
+            openQuestions.length > 0
+              ? `Tienes ${openQuestions.length} ${openQuestions.length === 1 ? 'pregunta abierta' : 'preguntas abiertas'} y ${sources.length} ${sources.length === 1 ? 'fuente' : 'fuentes'}. Cuando tengas evidencia base, pasa a redactar requisitos.`
+              : 'Levantamiento al día. Ya puedes convertir esta información en requisitos trazables y priorizados.'
+          }
+          actionLabel="Continuar a Requisitos →"
+          href={`/projects/${project.id}/requirements`}
+        />
       </section>
       <div className="detail-grid">
         <section className="panel questions-panel" aria-labelledby="questions-heading">

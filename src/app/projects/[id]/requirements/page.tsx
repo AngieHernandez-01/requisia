@@ -3,6 +3,7 @@ import { notFound } from 'next/navigation';
 import { RequirementForm } from '../../../../components/requirements/requirement-forms.tsx';
 import { RequirementsWorkspace } from '../../../../components/requirements/requirements-workspace.tsx';
 import { Breadcrumbs } from '../../../../components/ui/breadcrumbs.tsx';
+import { NextStepBar } from '../../../../components/ui/next-step-bar.tsx';
 import { ProgressBar } from '../../../../components/ui/progress-bar.tsx';
 import { ProjectTabs } from '../../../../components/ui/project-tabs.tsx';
 import { listProjectAttachments, listProjectQuestions, listProjectRequirements, listProjectSources, readProject } from '../../../../features/discovery/repository.ts';
@@ -74,6 +75,16 @@ export default async function RequirementsPage({ params }: { params: Promise<{ i
             detail={`${readyCount} de ${requirements.length} listos`}
           />
         )}
+        <NextStepBar
+          stageLabel="Siguiente paso recomendado"
+          summary={
+            requirements.length === 0
+              ? 'Crea tu primer requisito abajo para comenzar a estructurar el documento entregable.'
+              : `${readyCount} de ${requirements.length} requisitos completos y priorizados. Revisa la trazabilidad y genera el entregable final.`
+          }
+          actionLabel="Revisar y Exportar SRS →"
+          href={`/projects/${id}/requirements/export`}
+        />
       </section>
 
       <RequirementsWorkspace

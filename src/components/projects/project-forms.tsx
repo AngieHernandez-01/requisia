@@ -5,7 +5,11 @@ import { useState, type FormEvent } from 'react';
 import {
   DEFAULT_TEMPLATE_CONFIG,
   DOMAIN_PRESETS,
+  EXPORT_STANDARD_OPTIONS,
   getDomainPreset,
+  getPrioritizationMeta,
+  METHODOLOGY_OPTIONS,
+  WRITING_SYNTAX_OPTIONS,
   type ProjectDomain,
   type ProjectTemplateConfig,
 } from '../../features/discovery/templates.ts';
@@ -30,6 +34,19 @@ export function ProjectForm() {
   const [includeStarterQuestions, setIncludeStarterQuestions] = useState(false);
 
   const preset = getDomainPreset(template.domain);
+  const methodologyLabel = METHODOLOGY_OPTIONS.find((m) => m.id === template.methodology)?.label ?? template.methodology;
+  const standardLabel = EXPORT_STANDARD_OPTIONS.find((s) => s.id === template.exportStandard)?.short ?? template.exportStandard;
+  const priorityMeta = getPrioritizationMeta(template.prioritizationMethod);
+  const syntaxLabel = WRITING_SYNTAX_OPTIONS.find((s) => s.id === template.writingSyntax)?.label ?? template.writingSyntax;
+  const activeToolsList = [
+    template.enabledTools.attachments && 'Planos y archivos',
+    template.enabledTools.measurements && 'Medidas',
+    template.enabledTools.checklist && 'Checklists',
+    template.enabledTools.customTables && 'Tablas',
+    template.enabledTools.nfrIso25010 && 'ISO 25010:2023',
+    template.enabledTools.glossary && 'Glosario IREB',
+    template.enabledTools.assumptionsConstraints && 'Supuestos / Restricciones',
+  ].filter(Boolean) as string[];
 
   function handleDomainQuickSelect(nextDomain: ProjectDomain) {
     const nextPreset = getDomainPreset(nextDomain);
@@ -76,71 +93,117 @@ export function ProjectForm() {
   }
 
   return (
-    <form className="form-card" onSubmit={submit}>
-      <label htmlFor="project-name">Nombre del proyecto</label>
-      <input
-        id="project-name"
-        name="name"
-        required
-        maxLength={120}
-        placeholder={preset.namePlaceholder}
-      />
-      <label htmlFor="project-domain">Tipo o ámbito del proyecto</label>
-      <select
-        id="project-domain"
-        name="domain"
-        value={template.domain}
-        onChange={(e) => handleDomainQuickSelect(e.target.value as ProjectDomain)}
-      >
-        {DOMAIN_PRESETS.map((item) => (
-          <option key={item.id} value={item.id}>{item.label}</option>
-        ))}
-      </select>
-      <FormError error={error} errorRef={errorRef} id="project-error" />
-      <SubmitButton pending={pending} label="Crear proyecto" pendingLabel="Creando…" />
-
-      <DisclosureSection
-        className="template-disclosure"
-        summary="Personalizar plantilla, metodología, priorización y preguntas guía"
-        badge="Asistente"
-      >
-        <ProjectTemplateFields
-          value={template}
-          onChange={setTemplate}
-          showDomainSelect={false}
-          showStarterQuestionsOption
-          includeStarterQuestions={includeStarterQuestions}
-          onIncludeStarterQuestionsChange={setIncludeStarterQuestions}
+    <div className="new-project-layout">
+      <form className="form-card" onSubmit={submit}>
+        <label htmlFor="project-name">Nombre del proyecto</label>
+        <input
+          id="project-name"
+          name="name"
+          required
+          maxLength={120}
+          placeholder={preset.namePlaceholder}
         />
-      </DisclosureSection>
+        <label htmlFor="project-domain">Tipo o ámbito del proyecto</label>
+        <select
+          id="project-domain"
+          name="domain"
+          value={template.domain}
+          onChange={(e) => handleDomainQuickSelect(e.target.value as ProjectDomain)}
+        >
+          {DOMAIN_PRESETS.map((item) => (
+            <option key={item.id} value={item.id}>{item.label}</option>
+          ))}
+        </select>
+        <FormError error={error} errorRef={errorRef} id="project-error" />
+        <SubmitButton pending={pending} label="Crear proyecto" pendingLabel="Creando…" />
 
-      <DisclosureSection
-        className="context-disclosure"
-        summary="Añadir contexto"
-        badge="Opcional"
-        dataContextDetails
-      >
-        <div className="context-fields">
-          <label htmlFor="project-problem">¿Qué problema quieres comprender?</label>
-          <textarea
-            id="project-problem"
-            name="problem"
-            rows={2}
-            maxLength={2000}
-            placeholder={preset.problemPlaceholder}
+        <DisclosureSection
+          className="template-disclosure"
+          summary="Personalizar plantilla, metodología, priorización y preguntas guía"
+          badge="Asistente"
+        >
+          <ProjectTemplateFields
+            value={template}
+            onChange={setTemplate}
+            showDomainSelect={false}
+            showStarterQuestionsOption
+            includeStarterQuestions={includeStarterQuestions}
+            onIncludeStarterQuestionsChange={setIncludeStarterQuestions}
           />
-          <label htmlFor="affected-people">¿A quién afecta?</label>
-          <textarea
-            id="affected-people"
-            name="affectedPeople"
-            rows={2}
-            maxLength={2400}
-            placeholder={preset.peoplePlaceholder}
-          />
-          <p className="field-hint">Puedes incluir hasta 20 grupos, uno por línea.</p>
+        </DisclosureSection>
+
+        <DisclosureSection
+          className="context-disclosure"
+          summary="Añadir contexto"
+          badge="Opcional"
+          dataContextDetails
+        >
+          <div className="context-fields">
+            <label htmlFor="project-problem">¿Qué problema quieres comprender?</label>
+            <textarea
+              id="project-problem"
+              name="problem"
+              rows={2}
+              maxLength={2000}
+              placeholder={preset.problemPlaceholder}
+            />
+            <label htmlFor="affected-people">¿A quién afecta?</label>
+            <textarea
+              id="affected-people"
+              name="affectedPeople"
+              rows={2}
+              maxLength={2400}
+              placeholder={preset.peoplePlaceholder}
+            />
+            <p className="field-hint">Puedes incluir hasta 20 grupos, uno por línea.</p>
+          </div>
+        </DisclosureSection>
+      </form>
+
+      <aside className="template-preview-card" aria-label="Vista previa de la plantilla seleccionada">
+        <p className="eyebrow">VISTA PREVIA DE TU PLANTILLA</p>
+        <h2>{preset.label}</h2>
+        <p className="muted">{preset.summary}</p>
+        <dl className="template-preview-list">
+          <div>
+            <dt>Metodología</dt>
+            <dd>{methodologyLabel}</dd>
+          </div>
+          <div>
+            <dt>Estándar de entrega</dt>
+            <dd>{standardLabel}</dd>
+          </div>
+          <div>
+            <dt>Priorización</dt>
+            <dd>
+              {template.prioritizationMethod === 'custom' && template.customPrioritization?.name
+                ? template.customPrioritization.name
+                : priorityMeta.shortLabel}
+            </dd>
+          </div>
+          <div>
+            <dt>Asistente de redacción</dt>
+            <dd>{syntaxLabel}</dd>
+          </div>
+          <div>
+            <dt>Preguntas guía iniciales</dt>
+            <dd>
+              {includeStarterQuestions
+                ? `Sí · ${preset.starterQuestions.length} preguntas abiertas de arranque`
+                : 'No · empezar en blanco'}
+            </dd>
+          </div>
+        </dl>
+        <div className="template-preview-tools">
+          <span className="preview-tools-label">Bloques activos ({activeToolsList.length})</span>
+          <div className="preview-tools-chips">
+            {activeToolsList.map((tool) => (
+              <span key={tool} className="meta-pill">{tool}</span>
+            ))}
+          </div>
         </div>
-      </DisclosureSection>
-    </form>
+      </aside>
+    </div>
   );
 }
 

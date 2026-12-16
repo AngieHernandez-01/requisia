@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useRef, useState } from 'react';
 import { matchesProjectName } from '../features/discovery/project-search.ts';
+import { getDomainPreset, getPrioritizationMeta } from '../features/discovery/templates.ts';
 import { ExampleProjectButton } from './projects/example-project-button.tsx';
 import { ConfirmDeleteButton } from './ui/confirm-delete-button.tsx';
 import { EmptyState } from './ui/empty-state.tsx';
@@ -11,6 +12,8 @@ import { FileTextIcon, ListChecksIcon } from './ui/icons.tsx';
 interface ProjectListItem {
   readonly id: string;
   readonly name: string;
+  readonly domain?: string;
+  readonly prioritizationMethod?: string;
   readonly createdAtLabel: string;
   readonly openQuestionCount: number;
   readonly requirementCount: number;
@@ -93,6 +96,8 @@ export function ProjectList({ projects }: { readonly projects: readonly ProjectL
                 const maturity = project.requirementCount > 0
                   ? Math.round((project.readyRequirementCount / project.requirementCount) * 100)
                   : 0;
+                const domainShort = getDomainPreset(project.domain).label.split(' / ')[0];
+                const priorityShort = getPrioritizationMeta(project.prioritizationMethod).shortLabel;
                 return (
                   <li key={project.id} className="project-item-row">
                     <Link className="project-row" href={`/projects/${project.id}`}>
@@ -100,7 +105,7 @@ export function ProjectList({ projects }: { readonly projects: readonly ProjectL
                       <span className="project-info">
                         <strong>{project.name}</strong>
                         <small>
-                          Creado el {project.createdAtLabel} · {project.requirementCount} {project.requirementCount === 1 ? 'requisito' : 'requisitos'}
+                          {domainShort} · {priorityShort} · {project.createdAtLabel} · {project.requirementCount} {project.requirementCount === 1 ? 'requisito' : 'requisitos'}
                           {project.requirementCount > 0 ? ` · ${maturity}% listos` : ''}
                         </small>
                         {project.requirementCount > 0 && (

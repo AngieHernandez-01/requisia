@@ -1152,13 +1152,20 @@
 }
 
 .requirement-item {
-  padding: 18px;
+  padding: 20px;
   border: 1px solid var(--line);
   border-radius: var(--radius-md);
-  background: var(--surface-subtle);
+  background: var(--surface);
+  box-shadow: var(--shadow-xs);
   display: grid;
-  gap: 12px;
+  gap: 14px;
   min-width: 0;
+  transition: border-color 140ms ease, box-shadow 140ms ease;
+}
+
+.requirement-item:hover {
+  border-color: var(--line-strong);
+  box-shadow: var(--shadow-sm);
 }
 
 .requirement-heading {
@@ -1338,10 +1345,66 @@
   color: var(--ink-secondary);
 }
 
-.requirement-actions-stack,
-.requirement-actions-grid {
+.requirement-actions-stack {
   display: grid;
   gap: 8px;
+}
+
+.requirement-actions-grid {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 8px;
+  padding-top: 4px;
+}
+
+.requirement-actions-grid > details {
+  flex: 0 0 auto;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface-subtle);
+  transition: border-color 140ms ease, background 140ms ease;
+}
+
+.requirement-actions-grid > details:hover {
+  border-color: var(--accent-border);
+  background: var(--accent-soft);
+}
+
+.requirement-actions-grid > details > summary {
+  padding: 7px 12px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink-secondary);
+  cursor: pointer;
+  list-style: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.requirement-actions-grid > details > summary::-webkit-details-marker {
+  display: none;
+}
+
+.requirement-actions-grid > details[open] {
+  flex: 1 1 100%;
+  background: var(--surface);
+  border-color: var(--accent-border);
+  box-shadow: var(--shadow-xs);
+}
+
+.requirement-actions-grid > details[open] > summary {
+  width: 100%;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface-subtle);
+  color: var(--accent);
+}
+
+.requirement-actions-grid > details[open] > form,
+.requirement-actions-grid > details[open] > .requirement-question-form,
+.requirement-actions-grid > details[open] > .priority-form {
+  padding: 14px;
 }
 
 .requirement-heading-badges {
@@ -2357,12 +2420,100 @@ select:hover {
 }
 
 .new-project-shell {
-  max-width: 780px;
+  max-width: 1080px;
+}
+
+.new-project-layout {
+  display: grid;
+  gap: 20px;
+  align-items: start;
 }
 
 .new-project-form .form-card {
-  max-width: 740px;
   width: 100%;
+  max-width: none;
+}
+
+.template-preview-card {
+  padding: 20px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
+.template-preview-card h2 {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.template-preview-card > p {
+  margin: 0;
+}
+
+.template-preview-list {
+  margin: 0;
+  display: grid;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
+
+.template-preview-list > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 10px;
+  font-size: 13px;
+}
+
+.template-preview-list dt {
+  color: var(--muted);
+  font-weight: 500;
+}
+
+.template-preview-list dd {
+  margin: 0;
+  color: var(--ink);
+  font-weight: 600;
+  text-align: right;
+}
+
+.template-preview-tools {
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+  display: grid;
+  gap: 8px;
+}
+
+.preview-tools-label {
+  font-size: 11.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--muted);
+}
+
+.preview-tools-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+@media (min-width: 920px) {
+  .new-project-layout {
+    grid-template-columns: minmax(0, 1.35fr) minmax(290px, 0.85fr);
+  }
+
+  .template-preview-card {
+    position: sticky;
+    top: 78px;
+  }
 }
 
 .template-two-col {
@@ -2545,4 +2696,47 @@ select:hover {
   border-color: var(--success-border);
   background: var(--success-soft);
   color: var(--success);
+}
+
+/* ==========================================================================
+   Next-Step Guide Bar (Guided Process Flow)
+   ========================================================================== */
+.next-step-bar {
+  margin-top: 14px;
+  padding: 12px 16px;
+  border: 1px solid var(--accent-border);
+  border-radius: var(--radius-md);
+  background: var(--accent-soft);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.next-step-copy {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  flex: 1 1 260px;
+}
+
+.next-step-kicker {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+
+.next-step-copy p {
+  margin: 0;
+  font-size: 13.5px;
+  color: var(--ink);
+  line-height: 1.45;
+}
+
+.next-step-cta {
+  white-space: nowrap;
+  flex-shrink: 0;
 }
