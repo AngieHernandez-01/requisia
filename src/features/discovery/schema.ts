@@ -1,6 +1,10 @@
 import { check, foreignKey, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 import { sql } from 'drizzle-orm';
 import type {
+  ProjectGovernanceData,
+  RequirementDependency,
+} from './governance.ts';
+import type {
   FlexiblePriorityData,
   ProjectCustomPrioritization,
   ProjectEnabledTools,
@@ -41,6 +45,7 @@ export const projects = pgTable('projects', {
   writingSyntax: text('writing_syntax').default('free').notNull(),
   enabledTools: jsonb('enabled_tools').$type<ProjectEnabledTools>(),
   glossary: jsonb('glossary').$type<ProjectGlossaryTerm[]>(),
+  governance: jsonb('governance').$type<ProjectGovernanceData>(),
   nextRequirementNumber: integer('next_requirement_number').default(1).notNull(),
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
@@ -115,6 +120,9 @@ export const projectRequirements = pgTable('project_requirements', {
   priority: text('priority'),
   priorityRationale: text('priority_rationale'),
   priorityData: jsonb('priority_data').$type<FlexiblePriorityData>(),
+  lifecycleState: text('lifecycle_state').default('draft').notNull(),
+  objectiveId: text('objective_id'),
+  dependencies: jsonb('dependencies').$type<RequirementDependency[]>(),
   measurements: jsonb('measurements').$type<RequirementMeasurement[]>(),
   checklist: jsonb('checklist').$type<RequirementChecklistItem[]>(),
   customTables: jsonb('custom_tables').$type<RequirementCustomTable[]>(),
@@ -155,6 +163,7 @@ export const projectRequirements = pgTable('project_requirements', {
     ${table.verificationMethod} IS NULL OR ${table.verificationMethod} IN ('test', 'inspection', 'demonstration', 'analysis')
   )`),
   check('project_requirements_criterion_review_state_valid', sql`${table.criterionReviewState} IN ('not_requested', 'pending', 'reviewed')`),
+  check('project_requirements_lifecycle_state_valid', sql`${table.lifecycleState} IN ('draft', 'in_review', 'approved', 'implemented', 'verified')`),
   check('project_requirements_criterion_review_revision_nonnegative', sql`${table.criterionReviewRevision} >= 0`),
   check('project_requirements_criterion_review_requires_criterion', sql`(
     ${table.criterionReviewState} = 'not_requested' OR (
