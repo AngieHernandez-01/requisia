@@ -1,5 +1,11 @@
 import { check, foreignKey, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 import { sql } from 'drizzle-orm';
+import type {
+  FlexiblePriorityData,
+  ProjectCustomPrioritization,
+  ProjectEnabledTools,
+  ProjectGlossaryTerm,
+} from './templates.ts';
 
 export interface RequirementMeasurement {
   readonly label: string;
@@ -27,12 +33,25 @@ export const projects = pgTable('projects', {
   affectedPeople: text('affected_people').array(),
   assumptions: text('assumptions').array(),
   constraints: text('constraints').array(),
+  domain: text('domain').default('software').notNull(),
+  methodology: text('methodology').default('hybrid').notNull(),
+  exportStandard: text('export_standard').default('iso29148').notNull(),
+  prioritizationMethod: text('prioritization_method').default('moscow').notNull(),
+  customPrioritization: jsonb('custom_prioritization').$type<ProjectCustomPrioritization>(),
+  writingSyntax: text('writing_syntax').default('free').notNull(),
+  enabledTools: jsonb('enabled_tools').$type<ProjectEnabledTools>(),
+  glossary: jsonb('glossary').$type<ProjectGlossaryTerm[]>(),
   nextRequirementNumber: integer('next_requirement_number').default(1).notNull(),
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
 }, (table) => [
   index('projects_created_at_id_idx').on(table.createdAt, table.id),
   check('projects_next_requirement_number_positive', sql`${table.nextRequirementNumber} >= 1`),
+  check('projects_domain_valid', sql`${table.domain} IN ('software', 'architecture', 'engineering', 'health', 'business', 'academic', 'custom')`),
+  check('projects_methodology_valid', sql`${table.methodology} IN ('predictive', 'scrum', 'kanban', 'hybrid', 'volere', 'technical')`),
+  check('projects_export_standard_valid', sql`${table.exportStandard} IN ('iso29148', 'ieee830', 'agile', 'volere', 'technical_sheet')`),
+  check('projects_prioritization_method_valid', sql`${table.prioritizationMethod} IN ('moscow', 'rag', 'eisenhower', 'impact_effort', 'rice', 'wsjf', 'kano', 'expert_judgment', 'weighted_matrix', 'simple', 'custom')`),
+  check('projects_writing_syntax_valid', sql`${table.writingSyntax} IN ('free', 'ears', 'user_story')`),
 ]);
 
 export const projectQuestions = pgTable('project_questions', {
@@ -95,6 +114,7 @@ export const projectRequirements = pgTable('project_requirements', {
   criterionReviewRevision: integer('criterion_review_revision').default(0).notNull(),
   priority: text('priority'),
   priorityRationale: text('priority_rationale'),
+  priorityData: jsonb('priority_data').$type<FlexiblePriorityData>(),
   measurements: jsonb('measurements').$type<RequirementMeasurement[]>(),
   checklist: jsonb('checklist').$type<RequirementChecklistItem[]>(),
   customTables: jsonb('custom_tables').$type<RequirementCustomTable[]>(),
@@ -117,7 +137,18 @@ export const projectRequirements = pgTable('project_requirements', {
   check('project_requirements_nfr_category_valid', sql`(
     ${table.nfrCategory} IS NULL OR (
       ${table.kind} = 'non_functional'
-      AND ${table.nfrCategory} IN ('performance', 'security', 'usability', 'reliability', 'maintainability', 'compatibility')
+      AND ${table.nfrCategory} IN (
+        'functional_suitability',
+        'performance',
+        'compatibility',
+        'interaction',
+        'usability',
+        'reliability',
+        'security',
+        'maintainability',
+        'flexibility',
+        'safety'
+      )
     )
   )`),
   check('project_requirements_verification_method_valid', sql`(

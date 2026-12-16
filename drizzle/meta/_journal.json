@@ -99,6 +99,13 @@
       "when": 1796249836683,
       "tag": "0013_requirement_rich_blocks",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1797457416026,
+      "tag": "0014_project_templates_glossary_iso25010",
+      "breakpoints": true
     }
   ]
 }
