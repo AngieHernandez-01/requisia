@@ -884,6 +884,12 @@ export async function deleteProjectAttachment(projectId: string, attachmentId: s
 export async function seedExampleProject() {
   const db = getDatabase();
   return db.transaction(async (tx) => {
+    const [existingExample] = await tx.select({ id: projects.id, name: projects.name })
+      .from(projects)
+      .where(eq(projects.name, 'Préstamo de equipos de laboratorio'))
+      .limit(1);
+    if (existingExample) return existingExample;
+
     const projectId = randomUUID();
     const [savedProject] = await tx.insert(projects).values({
       id: projectId,

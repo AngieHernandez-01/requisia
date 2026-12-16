@@ -26,6 +26,7 @@ export function ProjectList({ projects }: { readonly projects: readonly ProjectL
   const indexedProjects = projects.map((project, index) => ({ project, index }));
   const filteredProjects = indexedProjects.filter(({ project }) => matchesProjectName(project.name, query));
   const isSearching = query.trim().length > 0;
+  const hasExampleProject = projects.some((project) => project.name === 'Préstamo de equipos de laboratorio');
 
   return (
     <section id="projects" className="projects-section" aria-label="Lista de proyectos">
@@ -57,7 +58,7 @@ export function ProjectList({ projects }: { readonly projects: readonly ProjectL
               </button>
             </div>
           </div>
-          <ExampleProjectButton />
+          {!hasExampleProject && <ExampleProjectButton />}
         </div>
       )}
 

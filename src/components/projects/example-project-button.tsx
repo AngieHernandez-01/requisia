@@ -1,7 +1,7 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { SparklesIcon } from '../ui/icons.tsx';
+import { FileTextIcon } from '../ui/icons.tsx';
 import { FormError } from '../ui/form-feedback.tsx';
 import { useFormMutation } from '../ui/use-form-mutation.ts';
 
@@ -25,7 +25,7 @@ export function ExampleProjectButton() {
   return (
     <div className="example-project-action">
       <button type="button" className="secondary-button" onClick={loadExample} disabled={pending}>
-        <SparklesIcon size={15} />
+        <FileTextIcon size={15} />
         <span>{pending ? 'Cargando ejemplo…' : 'Cargar proyecto de ejemplo'}</span>
       </button>
       <FormError error={error} errorRef={errorRef} />
