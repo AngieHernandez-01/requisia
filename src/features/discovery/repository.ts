@@ -640,10 +640,22 @@ async function assertProjectSource(projectId: string, sourceId: string, db = get
 }
 
 export async function deleteProject(projectId: string) {
-  const [deleted] = await getDatabase().delete(projects)
-    .where(eq(projects.id, projectId))
-    .returning({ id: projects.id });
-  return deleted;
+  const db = getDatabase();
+  return db.transaction(async (tx) => {
+    const [existing] = await tx.select({ id: projects.id }).from(projects).where(eq(projects.id, projectId)).limit(1);
+    if (!existing) return undefined;
+    // Delete child tables in dependency order so composite FKs without ON DELETE CASCADE never block deletion
+    await tx.delete(projectAttachments).where(eq(projectAttachments.projectId, projectId));
+    await tx.delete(projectRequirementQuestions).where(eq(projectRequirementQuestions.projectId, projectId));
+    await tx.delete(projectNotes).where(eq(projectNotes.projectId, projectId));
+    await tx.delete(projectRequirements).where(eq(projectRequirements.projectId, projectId));
+    await tx.delete(projectQuestions).where(eq(projectQuestions.projectId, projectId));
+    await tx.delete(projectSources).where(eq(projectSources.projectId, projectId));
+    const [deleted] = await tx.delete(projects)
+      .where(eq(projects.id, projectId))
+      .returning({ id: projects.id });
+    return deleted;
+  });
 }
 
 export async function reopenProjectQuestion(projectId: string, questionId: string) {
