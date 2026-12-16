@@ -352,7 +352,7 @@ export const PRIORITIZATION_METHODS: readonly PrioritizationMethodMeta[] = [
       { value: 'must', label: 'Must · imprescindible para la entrega', short: 'Must', tone: 'critical' },
       { value: 'should', label: 'Should · importante, con alternativa temporal', short: 'Should', tone: 'high' },
       { value: 'could', label: 'Could · aporta valor si hay capacidad', short: 'Could', tone: 'medium' },
-      { value: 'wont', label: "Won't · fuera de alcance en esta entrega", short: "Won't", tone: 'neutral' },
+      { value: 'wont', label: "Won't · no en esta entrega", short: "Won't", tone: 'neutral' },
     ],
   },
   {
