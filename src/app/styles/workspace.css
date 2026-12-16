@@ -675,11 +675,11 @@
   pointer-events: none;
 }
 
-.search-input-wrap input {
+.project-toolbar-card .search-input-wrap input {
   width: 100%;
   min-width: 0;
   min-height: 40px;
-  padding: 0 12px 0 36px;
+  padding: 0 12px 0 38px;
   border: 1px solid var(--line);
   border-radius: var(--radius-sm);
   background: var(--surface-subtle);
@@ -689,7 +689,7 @@
   transition: border-color 140ms ease, background 140ms ease, box-shadow 140ms ease;
 }
 
-.search-input-wrap input:focus {
+.project-toolbar-card .search-input-wrap input:focus {
   outline: none;
   background: var(--surface);
   border-color: var(--accent);
@@ -731,13 +731,14 @@
   color: var(--muted);
 }
 
-.filter-field select,
+.project-toolbar-card .filter-field select,
 .filter-controls select {
   appearance: none;
   -webkit-appearance: none;
+  -moz-appearance: none;
   width: 100%;
   min-height: 36px;
-  padding: 0 30px 0 11px;
+  padding: 0 32px 0 11px;
   border: 1px solid var(--line);
   border-radius: var(--radius-sm);
   background-color: var(--surface-subtle);
