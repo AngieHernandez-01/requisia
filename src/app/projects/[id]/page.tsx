@@ -1,5 +1,7 @@
+import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
+import { PRIVATE_PAGE_ROBOTS } from '../../../lib/seo.ts';
 import { ProjectNoteEditForm, ProjectNoteForm, ProjectSourceEditForm, ProjectSourceForm } from '../../../components/evidence/evidence-forms.tsx';
 import { ProjectAttachmentsPanel } from '../../../components/projects/project-attachments-panel.tsx';
 import { ProjectContextForm, ProjectRenameForm } from '../../../components/projects/project-forms.tsx';
@@ -18,6 +20,11 @@ import { getDomainPreset, getPrioritizationMeta } from '../../../features/discov
 import { projectIdFromRoute } from '../../../features/discovery/web.ts';
 
 export const dynamic = 'force-dynamic';
+
+export const metadata: Metadata = {
+  title: 'Proyecto y levantamiento',
+  robots: PRIVATE_PAGE_ROBOTS,
+};
 
 export default async function ProjectPage({ params }: { params: Promise<{ id?: string }> }) {
   let id: string;

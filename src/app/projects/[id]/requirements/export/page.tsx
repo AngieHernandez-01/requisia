@@ -1,5 +1,7 @@
+import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
+import { PRIVATE_PAGE_ROBOTS } from '../../../../../lib/seo.ts';
 import { PrintReportButton } from '../../../../../components/print-report-button.tsx';
 import { Breadcrumbs } from '../../../../../components/ui/breadcrumbs.tsx';
 import { DownloadIcon, PencilIcon } from '../../../../../components/ui/icons.tsx';
@@ -38,6 +40,11 @@ import {
 import { isImageMimeType, projectIdFromRoute, type CriterionReviewState, type RequirementKind, type RequirementPriorityCategory } from '../../../../../features/discovery/web.ts';
 
 export const dynamic = 'force-dynamic';
+
+export const metadata: Metadata = {
+  title: 'Especificación SRS y exportación',
+  robots: PRIVATE_PAGE_ROBOTS,
+};
 
 export default async function RequirementsExportPage({
   params,

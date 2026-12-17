@@ -1,8 +1,15 @@
+import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 import { AuthForm } from '../../components/auth/auth-form.tsx';
 import { getCurrentUser, isGoogleOAuthConfigured } from '../../features/auth/session.ts';
 
 export const dynamic = 'force-dynamic';
+
+export const metadata: Metadata = {
+  title: 'Iniciar sesión',
+  description: 'Accede a tu cuenta de Requisia para gestionar tus proyectos, requisitos trazables y especificaciones SRS.',
+  alternates: { canonical: '/login' },
+};
 
 export default async function LoginPage({
   searchParams,

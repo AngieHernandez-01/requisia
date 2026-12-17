@@ -1,5 +1,7 @@
+import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
+import { PRIVATE_PAGE_ROBOTS } from '../../../../lib/seo.ts';
 import { RequirementForm } from '../../../../components/requirements/requirement-forms.tsx';
 import { RequirementsWorkspace } from '../../../../components/requirements/requirements-workspace.tsx';
 import { Breadcrumbs } from '../../../../components/ui/breadcrumbs.tsx';
@@ -11,6 +13,11 @@ import { listProjectAttachments, listProjectQuestions, listProjectRequirements, 
 import { projectIdFromRoute } from '../../../../features/discovery/web.ts';
 
 export const dynamic = 'force-dynamic';
+
+export const metadata: Metadata = {
+  title: 'Requisitos y trazabilidad',
+  robots: PRIVATE_PAGE_ROBOTS,
+};
 
 export default async function RequirementsPage({ params }: { params: Promise<{ id?: string }> }) {
   let id: string;

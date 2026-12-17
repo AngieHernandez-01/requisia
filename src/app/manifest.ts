@@ -1,10 +1,11 @@
 import type { MetadataRoute } from 'next';
+import { SITE_DESCRIPTION, SITE_NAME } from '../lib/seo.ts';
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: 'Requisia · Gestión educativa de requisitos',
-    short_name: 'Requisia',
-    description: 'Transforma problemas difusos en requisitos trazables, verificables y priorizados con MoSCoW.',
+    name: `${SITE_NAME} · Gestión de requisitos y especificación SRS`,
+    short_name: SITE_NAME,
+    description: SITE_DESCRIPTION,
     start_url: '/',
     display: 'standalone',
     background_color: '#f6f7fb',

@@ -1,9 +1,16 @@
+import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 import { ProjectForm } from '../../../components/projects/project-forms.tsx';
 import { Breadcrumbs } from '../../../components/ui/breadcrumbs.tsx';
 import { resolveActor } from '../../../features/auth/session.ts';
+import { PRIVATE_PAGE_ROBOTS } from '../../../lib/seo.ts';
 
 export const dynamic = 'force-dynamic';
+
+export const metadata: Metadata = {
+  title: 'Nuevo proyecto',
+  robots: PRIVATE_PAGE_ROBOTS,
+};
 
 export default async function NewProjectPage() {
   const actor = await resolveActor();
