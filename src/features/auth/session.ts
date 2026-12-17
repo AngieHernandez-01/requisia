@@ -92,6 +92,17 @@ export async function getCurrentUser(): Promise<AuthUser | null> {
   }
 }
 
+export async function resolveActor(): Promise<
+  | { readonly status: 'ok'; readonly userId: string | null; readonly user: AuthUser | null }
+  | { readonly status: 'unauthorized' }
+> {
+  const user = await getCurrentUser();
+  if (!user && isAuthRequired()) {
+    return { status: 'unauthorized' };
+  }
+  return { status: 'ok', userId: user?.id ?? null, user };
+}
+
 export async function deleteCurrentSession(): Promise<void> {
   try {
     const cookieStore = await cookies();

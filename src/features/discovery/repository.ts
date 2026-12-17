@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
 import { addQuestion, createProject, type DiscoveryProject } from './domain.ts';
 import { getDatabase } from './database.ts';
@@ -18,13 +18,21 @@ import {
 } from './templates.ts';
 import { transitionCriterionReview, type CriterionReviewState, type ProjectContextUpdateInput, type ProjectFormInput, type ProjectNoteInput, type ProjectSourceInput, type ProjectTemplateUpdateInput, type QuestionResolutionInput, type RequirementBlocksInput, type RequirementGovernanceInput, type RequirementInput, type RequirementPriorityInput, type RequirementQuestionLinksInput } from './web.ts';
 
-export async function listProjects() {
-  return getDatabase().select({ id: projects.id, name: projects.name, createdAt: projects.createdAt })
-    .from(projects).orderBy(asc(projects.createdAt), asc(projects.id));
+function projectOwnerCondition(userId?: string | null) {
+  if (userId === undefined) return undefined;
+  return userId === null ? isNull(projects.userId) : eq(projects.userId, userId);
 }
 
-export async function listProjectSummaries() {
-  return getDatabase().select({
+export async function listProjects(userId?: string | null) {
+  const ownerWhere = projectOwnerCondition(userId);
+  const query = getDatabase().select({ id: projects.id, name: projects.name, createdAt: projects.createdAt })
+    .from(projects);
+  return (ownerWhere ? query.where(ownerWhere) : query).orderBy(asc(projects.createdAt), asc(projects.id));
+}
+
+export async function listProjectSummaries(userId?: string | null) {
+  const ownerWhere = projectOwnerCondition(userId);
+  const base = getDatabase().select({
     id: projects.id,
     name: projects.name,
     domain: projects.domain,
@@ -37,12 +45,14 @@ export async function listProjectSummaries() {
     readyRequirementCount: sql<number>`(SELECT count(*)::int FROM ${projectRequirements} WHERE ${projectRequirements.projectId} = ${projects.id} AND ${projectRequirements.sourceId} IS NOT NULL AND ${projectRequirements.acceptanceCriterion} IS NOT NULL AND (${projectRequirements.priority} IS NOT NULL OR ${projectRequirements.priorityData} IS NOT NULL))`.mapWith(Number),
   })
     .from(projects)
-    .leftJoin(projectQuestions, eq(projects.id, projectQuestions.projectId))
+    .leftJoin(projectQuestions, eq(projects.id, projectQuestions.projectId));
+
+  return (ownerWhere ? base.where(ownerWhere) : base)
     .groupBy(projects.id)
     .orderBy(desc(projects.createdAt), desc(projects.id));
 }
 
-export async function saveProject(input: ProjectFormInput) {
+export async function saveProject(input: ProjectFormInput, userId: string | null = null) {
   const id = randomUUID();
   const project = createProject({ id, ...(input.problem ? { problem: input.problem } : {}), ...(input.affectedPeople ? { affectedPeople: input.affectedPeople } : {}) });
   const preset = getDomainPreset(input.domain);
@@ -56,6 +66,7 @@ export async function saveProject(input: ProjectFormInput) {
   return getDatabase().transaction(async (tx) => {
     const [saved] = await tx.insert(projects).values({
       id: project.id,
+      userId,
       name: input.name,
       problem: project.problem ?? null,
       affectedPeople: project.affectedPeople ? [...project.affectedPeople] : null,
@@ -83,7 +94,7 @@ export async function saveProject(input: ProjectFormInput) {
   });
 }
 
-export async function readProject(id: string): Promise<(DiscoveryProject & {
+export async function readProject(id: string, userId?: string | null): Promise<(DiscoveryProject & {
   name: string;
   createdAt: Date;
   assumptions?: readonly string[];
@@ -99,7 +110,10 @@ export async function readProject(id: string): Promise<(DiscoveryProject & {
   governance: ProjectGovernanceData;
 }) | undefined> {
   const db = getDatabase();
-  const [row] = await db.select().from(projects).where(eq(projects.id, id)).limit(1);
+  const ownerWhere = projectOwnerCondition(userId);
+  const [row] = await db.select().from(projects)
+    .where(ownerWhere ? and(eq(projects.id, id), ownerWhere) : eq(projects.id, id))
+    .limit(1);
   if (!row) return undefined;
   const rows = await db.select().from(projectQuestions).where(eq(projectQuestions.projectId, id))
     .orderBy(asc(projectQuestions.createdAt), asc(projectQuestions.id));
@@ -380,8 +394,9 @@ export async function listProjectRequirements(projectId: string) {
   return requirements.map((requirement) => ({ ...requirement, questionLinks: byRequirement.get(requirement.id) ?? [] }));
 }
 
-export async function readProjectExportReport(projectId: string) {
+export async function readProjectExportReport(projectId: string, userId?: string | null) {
   const db = getDatabase();
+  const ownerWhere = projectOwnerCondition(userId);
   return db.transaction(async (tx) => {
     const [project] = await tx.select({
       id: projects.id,
@@ -400,7 +415,9 @@ export async function readProjectExportReport(projectId: string) {
       glossary: projects.glossary,
       governance: projects.governance,
       createdAt: projects.createdAt,
-    }).from(projects).where(eq(projects.id, projectId)).limit(1);
+    }).from(projects)
+      .where(ownerWhere ? and(eq(projects.id, projectId), ownerWhere) : eq(projects.id, projectId))
+      .limit(1);
     if (!project) return undefined;
 
     const sources = await tx.select({ id: projectSources.id, title: projectSources.title, url: projectSources.url })
@@ -883,18 +900,24 @@ export async function deleteProjectAttachment(projectId: string, attachmentId: s
   return deleted;
 }
 
-export async function seedExampleProject() {
+export async function seedExampleProject(userId: string | null = null) {
   const db = getDatabase();
+  const ownerWhere = projectOwnerCondition(userId);
   return db.transaction(async (tx) => {
     const [existingExample] = await tx.select({ id: projects.id, name: projects.name })
       .from(projects)
-      .where(eq(projects.name, 'Préstamo de equipos de laboratorio'))
+      .where(
+        ownerWhere
+          ? and(eq(projects.name, 'Préstamo de equipos de laboratorio'), ownerWhere)
+          : eq(projects.name, 'Préstamo de equipos de laboratorio'),
+      )
       .limit(1);
     if (existingExample) return existingExample;
 
     const projectId = randomUUID();
     const [savedProject] = await tx.insert(projects).values({
       id: projectId,
+      userId,
       name: 'Préstamo de equipos de laboratorio',
       problem: 'Los estudiantes necesitan una forma predecible de reservar cámaras y micrófonos compartidos del laboratorio para planificar sus entregas académicas sin choques de horario.',
       affectedPeople: ['Estudiantes de medios audiovisuales', 'Personal técnico del laboratorio', 'Docentes de taller'],

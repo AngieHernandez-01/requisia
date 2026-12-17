@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { notFound } from 'next/navigation';
+import { notFound, redirect } from 'next/navigation';
 import { PrintReportButton } from '../../../../../components/print-report-button.tsx';
 import { Breadcrumbs } from '../../../../../components/ui/breadcrumbs.tsx';
 import { DownloadIcon, PencilIcon } from '../../../../../components/ui/icons.tsx';
@@ -27,6 +27,7 @@ import {
   VERSION_STATUS_LABELS,
 } from '../../../../../features/discovery/governance.ts';
 import { analyzeMoscowBalance } from '../../../../../features/discovery/requirement-filters.ts';
+import { resolveActor } from '../../../../../features/auth/session.ts';
 import { readProjectExportReport } from '../../../../../features/discovery/repository.ts';
 import {
   EXPORT_STANDARD_OPTIONS,
@@ -47,7 +48,9 @@ export default async function RequirementsExportPage({
 }) {
   let id: string;
   try { id = projectIdFromRoute((await params).id); } catch { notFound(); }
-  const report = await readProjectExportReport(id);
+  const actor = await resolveActor();
+  if (actor.status === 'unauthorized') redirect('/login');
+  const report = await readProjectExportReport(id, actor.userId);
   if (!report) notFound();
   const data = report;
   const projectDefaultStandard = parseExportStandard(data.exportStandard);

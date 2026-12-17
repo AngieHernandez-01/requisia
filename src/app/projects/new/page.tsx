@@ -1,7 +1,13 @@
+import { redirect } from 'next/navigation';
 import { ProjectForm } from '../../../components/projects/project-forms.tsx';
 import { Breadcrumbs } from '../../../components/ui/breadcrumbs.tsx';
+import { resolveActor } from '../../../features/auth/session.ts';
 
-export default function NewProjectPage() {
+export const dynamic = 'force-dynamic';
+
+export default async function NewProjectPage() {
+  const actor = await resolveActor();
+  if (actor.status === 'unauthorized') redirect('/login');
   return (
     <main className="shell new-project-shell">
       <Breadcrumbs items={[{ label: 'Tus proyectos', href: '/' }, { label: 'Nuevo proyecto' }]} />

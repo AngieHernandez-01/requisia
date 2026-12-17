@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server.js';
+import { resolveActor } from '../../../../../features/auth/session.ts';
 import { buildMarkdownReport, buildTraceabilityCsv, parseExportStandard, projectSlug } from '../../../../../features/discovery/export.ts';
 import { readProjectExportReport } from '../../../../../features/discovery/repository.ts';
 import { projectIdFromRoute } from '../../../../../features/discovery/web.ts';
@@ -6,6 +7,10 @@ import { projectIdFromRoute } from '../../../../../features/discovery/web.ts';
 export const runtime = 'nodejs';
 
 export async function GET(request: Request, context: { params: Promise<{ id?: string }> }) {
+  const actor = await resolveActor();
+  if (actor.status === 'unauthorized') {
+    return NextResponse.json({ error: 'Inicia sesión para exportar este proyecto' }, { status: 401 });
+  }
   let id: string;
   try {
     id = projectIdFromRoute((await context.params).id);
@@ -19,7 +24,7 @@ export async function GET(request: Request, context: { params: Promise<{ id?: st
   }
 
   try {
-    const report = await readProjectExportReport(id);
+    const report = await readProjectExportReport(id, actor.userId);
     if (!report) {
       return NextResponse.json({ error: 'No se encontró el proyecto' }, { status: 404 });
     }

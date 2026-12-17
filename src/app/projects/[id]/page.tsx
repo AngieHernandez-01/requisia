@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { notFound } from 'next/navigation';
+import { notFound, redirect } from 'next/navigation';
 import { ProjectNoteEditForm, ProjectNoteForm, ProjectSourceEditForm, ProjectSourceForm } from '../../../components/evidence/evidence-forms.tsx';
 import { ProjectAttachmentsPanel } from '../../../components/projects/project-attachments-panel.tsx';
 import { ProjectContextForm, ProjectRenameForm } from '../../../components/projects/project-forms.tsx';
@@ -12,6 +12,7 @@ import { Breadcrumbs } from '../../../components/ui/breadcrumbs.tsx';
 import { NextStepBar } from '../../../components/ui/next-step-bar.tsx';
 import { ProjectTabs } from '../../../components/ui/project-tabs.tsx';
 import { ProgressBar } from '../../../components/ui/progress-bar.tsx';
+import { resolveActor } from '../../../features/auth/session.ts';
 import { listProjectAttachments, listProjectNotes, listProjectSources, readProject } from '../../../features/discovery/repository.ts';
 import { getDomainPreset, getPrioritizationMeta } from '../../../features/discovery/templates.ts';
 import { projectIdFromRoute } from '../../../features/discovery/web.ts';
@@ -25,7 +26,9 @@ export default async function ProjectPage({ params }: { params: Promise<{ id?: s
   } catch {
     notFound();
   }
-  const project = await readProject(id);
+  const actor = await resolveActor();
+  if (actor.status === 'unauthorized') redirect('/login');
+  const project = await readProject(id, actor.userId);
   if (!project) notFound();
   const sources = await listProjectSources(id);
   const notes = await listProjectNotes(id);

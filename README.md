@@ -26,9 +26,12 @@ Combina el rigor de estándares internacionales vigentes (**ISO/IEC/IEEE 29148:2
 
 ---
 
-## Alcance actual
+## Cuentas y despliegue
 
-Requisia funciona actualmente como un **espacio de trabajo local para un solo usuario** (sin autenticación ni colaboración en tiempo real). No expongas esta instancia directamente a internet sin una capa de autenticación ni almacenes información sensible en entornos compartidos.
+Requisia incluye **registro e inicio de sesión con correo y contraseña** (hash `scrypt` + sesiones `HttpOnly` en PostgreSQL) y acceso con **Google OAuth 2.0**, con aislamiento de proyectos por usuario.
+
+- En desarrollo local (`REQUIRE_AUTH=false`), puedes trabajar directo o crear tu cuenta desde **Iniciar sesión**.
+- Para despliegue público en internet, define `REQUIRE_AUTH=true`, `APP_URL`, y opcionalmente `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` en `.env` (ver `.env.example`).
 
 ---
 

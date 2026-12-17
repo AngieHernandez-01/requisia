@@ -1,11 +1,12 @@
 import Link from 'next/link';
-import { notFound } from 'next/navigation';
+import { notFound, redirect } from 'next/navigation';
 import { RequirementForm } from '../../../../components/requirements/requirement-forms.tsx';
 import { RequirementsWorkspace } from '../../../../components/requirements/requirements-workspace.tsx';
 import { Breadcrumbs } from '../../../../components/ui/breadcrumbs.tsx';
 import { NextStepBar } from '../../../../components/ui/next-step-bar.tsx';
 import { ProgressBar } from '../../../../components/ui/progress-bar.tsx';
 import { ProjectTabs } from '../../../../components/ui/project-tabs.tsx';
+import { resolveActor } from '../../../../features/auth/session.ts';
 import { listProjectAttachments, listProjectQuestions, listProjectRequirements, listProjectSources, readProject } from '../../../../features/discovery/repository.ts';
 import { projectIdFromRoute } from '../../../../features/discovery/web.ts';
 
@@ -14,7 +15,9 @@ export const dynamic = 'force-dynamic';
 export default async function RequirementsPage({ params }: { params: Promise<{ id?: string }> }) {
   let id: string;
   try { id = projectIdFromRoute((await params).id); } catch { notFound(); }
-  const project = await readProject(id);
+  const actor = await resolveActor();
+  if (actor.status === 'unauthorized') redirect('/login');
+  const project = await readProject(id, actor.userId);
   if (!project) notFound();
   const [sources, requirements, questions, attachments] = await Promise.all([
     listProjectSources(id),
