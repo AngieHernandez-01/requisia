@@ -1,5 +1,5 @@
 import { and, eq, gt } from 'drizzle-orm';
-import { cookies } from 'next/headers';
+import { cookies } from 'next/headers.js';
 import type { NextResponse } from 'next/server.js';
 import { getDatabase } from '../discovery/database.ts';
 import { sessions, users } from '../discovery/schema.ts';

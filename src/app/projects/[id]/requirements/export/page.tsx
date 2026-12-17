@@ -189,24 +189,26 @@ export default async function RequirementsExportPage({
             {requirement.customTables?.map((table) => (
               <div key={table.id} className="export-subblock">
                 <h4>{table.title}</h4>
-                <table className="export-subtable">
-                  <thead>
-                    <tr>
-                      {table.columns.map((col, cIdx) => (
-                        <th key={`${table.id}-h-${cIdx}`}>{col}</th>
-                      ))}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {table.rows.map((row, rIdx) => (
-                      <tr key={`${table.id}-r-${rIdx}`}>
-                        {row.map((cell, cIdx) => (
-                          <td key={`${table.id}-c-${rIdx}-${cIdx}`}>{cell || '—'}</td>
+                <div className="export-table-wrap">
+                  <table className="export-subtable">
+                    <thead>
+                      <tr>
+                        {table.columns.map((col, cIdx) => (
+                          <th key={`${table.id}-h-${cIdx}`}>{col}</th>
                         ))}
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
+                    </thead>
+                    <tbody>
+                      {table.rows.map((row, rIdx) => (
+                        <tr key={`${table.id}-r-${rIdx}`}>
+                          {row.map((cell, cIdx) => (
+                            <td key={`${table.id}-c-${rIdx}-${cIdx}`}>{cell || '—'}</td>
+                          ))}
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
               </div>
             ))}
 
@@ -341,34 +343,36 @@ export default async function RequirementsExportPage({
             <div><dt>Fecha de generación</dt><dd><time dateTime={new Date().toISOString()}>{new Intl.DateTimeFormat('es', { dateStyle: 'long' }).format(new Date())}</time></dd></div>
           </dl>
 
-          <table className="export-summary-table" aria-label="Resumen ejecutivo del proyecto">
-            <thead>
-              <tr>
-                <th>Total requisitos</th>
-                <th>Funcionales (FR)</th>
-                <th>No funcionales (NFR)</th>
-                <th>
-                  {prioritizationMethod === 'moscow'
-                    ? "Must / Should / Could / Won't"
-                    : `Priorizados (${data.customPrioritization?.name || priorityMeta.shortLabel})`}
-                </th>
-                <th>Preguntas (Abiertas / Resueltas)</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr>
-                <td><strong>{report.requirements.length}</strong></td>
-                <td>{functionalReqs.length}</td>
-                <td>{nonFunctionalReqs.length}</td>
-                <td>
-                  {prioritizationMethod === 'moscow'
-                    ? `${balance.must} / ${balance.should} / ${balance.could} / ${balance.wont}`
-                    : `${prioritizedReqCount} / ${report.requirements.length}`}
-                </td>
-                <td>{openQuestionsCount} / {resolvedQuestionsCount}</td>
-              </tr>
-            </tbody>
-          </table>
+          <div className="export-table-wrap export-summary-wrap">
+            <table className="export-summary-table" aria-label="Resumen ejecutivo del proyecto">
+              <thead>
+                <tr>
+                  <th>Total requisitos</th>
+                  <th>Funcionales (FR)</th>
+                  <th>No funcionales (NFR)</th>
+                  <th>
+                    {prioritizationMethod === 'moscow'
+                      ? "Must / Should / Could / Won't"
+                      : `Priorizados (${data.customPrioritization?.name || priorityMeta.shortLabel})`}
+                  </th>
+                  <th>Preguntas (Abiertas / Resueltas)</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><strong>{report.requirements.length}</strong></td>
+                  <td>{functionalReqs.length}</td>
+                  <td>{nonFunctionalReqs.length}</td>
+                  <td>
+                    {prioritizationMethod === 'moscow'
+                      ? `${balance.must} / ${balance.should} / ${balance.could} / ${balance.wont}`
+                      : `${prioritizedReqCount} / ${report.requirements.length}`}
+                  </td>
+                  <td>{openQuestionsCount} / {resolvedQuestionsCount}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
         </header>
 
         <section className="export-section" aria-labelledby="context-title">

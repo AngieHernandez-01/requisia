@@ -256,13 +256,13 @@
   text-align: left;
 }
 
-.export-summary-table {
+.export-summary-wrap {
   margin-top: 16px;
-  border: 1px solid var(--line);
 }
 
 .export-table-wrap {
   width: 100%;
+  max-width: 100%;
   overflow-x: auto;
   border: 1px solid var(--line);
   border-radius: var(--radius-sm);
