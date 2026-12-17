@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { ProjectNoteEditForm, ProjectNoteForm, ProjectSourceEditForm, ProjectSourceForm } from '../../../components/evidence/evidence-forms.tsx';
+import { ProjectAttachmentsPanel } from '../../../components/projects/project-attachments-panel.tsx';
 import { ProjectContextForm, ProjectRenameForm } from '../../../components/projects/project-forms.tsx';
 import { ProjectGlossarySection } from '../../../components/projects/project-glossary-section.tsx';
 import { ProjectGovernancePanel } from '../../../components/projects/project-governance-panel.tsx';
@@ -11,7 +12,7 @@ import { Breadcrumbs } from '../../../components/ui/breadcrumbs.tsx';
 import { NextStepBar } from '../../../components/ui/next-step-bar.tsx';
 import { ProjectTabs } from '../../../components/ui/project-tabs.tsx';
 import { ProgressBar } from '../../../components/ui/progress-bar.tsx';
-import { listProjectNotes, listProjectSources, readProject } from '../../../features/discovery/repository.ts';
+import { listProjectAttachments, listProjectNotes, listProjectSources, readProject } from '../../../features/discovery/repository.ts';
 import { getDomainPreset, getPrioritizationMeta } from '../../../features/discovery/templates.ts';
 import { projectIdFromRoute } from '../../../features/discovery/web.ts';
 
@@ -28,6 +29,7 @@ export default async function ProjectPage({ params }: { params: Promise<{ id?: s
   if (!project) notFound();
   const sources = await listProjectSources(id);
   const notes = await listProjectNotes(id);
+  const projectAttachments = (await listProjectAttachments(id)).filter((att) => att.requirementId === null);
   const openQuestions = project.questions.filter((question) => question.status === 'open');
   const resolvedQuestions = project.questions.filter((question) => question.status === 'resolved');
   const domainPreset = getDomainPreset(project.domain);
@@ -274,6 +276,9 @@ export default async function ProjectPage({ params }: { params: Promise<{ id?: s
       </section>
       {project.enabledTools.glossary && (
         <ProjectGlossarySection projectId={project.id} terms={project.glossary} />
+      )}
+      {project.enabledTools.attachments && (
+        <ProjectAttachmentsPanel projectId={project.id} attachments={projectAttachments} />
       )}
       <ProjectGovernancePanel projectId={project.id} governance={project.governance} />
     </main>

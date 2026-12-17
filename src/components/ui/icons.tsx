@@ -54,23 +54,6 @@ export function FileTextIcon(props: IconProps) {
   );
 }
 
-export function PlusIcon(props: IconProps) {
-  return (
-    <BaseIcon {...props}>
-      <path d="M5 12h14" />
-      <path d="M12 5v14" />
-    </BaseIcon>
-  );
-}
-
-export function SparklesIcon(props: IconProps) {
-  return (
-    <BaseIcon {...props}>
-      <path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3Z" />
-    </BaseIcon>
-  );
-}
-
 export function PencilIcon(props: IconProps) {
   return (
     <BaseIcon {...props}>
@@ -135,24 +118,6 @@ export function CheckCircleIcon(props: IconProps) {
     <BaseIcon {...props}>
       <circle cx="12" cy="12" r="10" />
       <path d="m9 12 2 2 4-4" />
-    </BaseIcon>
-  );
-}
-
-export function LinkIcon(props: IconProps) {
-  return (
-    <BaseIcon {...props}>
-      <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" />
-      <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
-    </BaseIcon>
-  );
-}
-
-export function FlagIcon(props: IconProps) {
-  return (
-    <BaseIcon {...props}>
-      <path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z" />
-      <line x1="4" x2="4" y1="22" y2="15" />
     </BaseIcon>
   );
 }
