@@ -8,9 +8,10 @@
   min-height: 58px;
   padding: 8px max(16px, calc((100vw - 1120px) / 2));
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: 8px 12px;
   border-bottom: 1px solid var(--line);
   background: var(--surface-raised);
   box-shadow: var(--shadow-xs);
@@ -37,8 +38,10 @@
 
 .topbar-actions {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: 6px 8px;
+  min-width: 0;
 }
 
 .topbar-link,
@@ -3175,6 +3178,7 @@ select:hover {
 
 .user-menu {
   display: inline-flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 6px;
 }
