@@ -30,8 +30,33 @@ export interface RequirementCustomTable {
   readonly rows: readonly (readonly string[])[];
 }
 
+export const users = pgTable('users', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  email: text('email').notNull(),
+  name: text('name').notNull(),
+  passwordHash: text('password_hash'),
+  googleId: text('google_id'),
+  avatarUrl: text('avatar_url'),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+}, (table) => [
+  uniqueIndex('users_email_unique').on(table.email),
+  uniqueIndex('users_google_id_unique').on(table.googleId),
+]);
+
+export const sessions = pgTable('sessions', {
+  tokenHash: text('token_hash').primaryKey(),
+  userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+}, (table) => [
+  index('sessions_user_id_idx').on(table.userId),
+  index('sessions_expires_at_idx').on(table.expiresAt),
+]);
+
 export const projects = pgTable('projects', {
   id: uuid('id').defaultRandom().primaryKey(),
+  userId: uuid('user_id').references(() => users.id, { onDelete: 'cascade' }),
   name: text('name').notNull(),
   problem: text('problem'),
   affectedPeople: text('affected_people').array(),
@@ -51,6 +76,7 @@ export const projects = pgTable('projects', {
   updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
 }, (table) => [
   index('projects_created_at_id_idx').on(table.createdAt, table.id),
+  index('projects_user_id_idx').on(table.userId),
   check('projects_next_requirement_number_positive', sql`${table.nextRequirementNumber} >= 1`),
   check('projects_domain_valid', sql`${table.domain} IN ('software', 'architecture', 'engineering', 'health', 'business', 'academic', 'custom')`),
   check('projects_methodology_valid', sql`${table.methodology} IN ('predictive', 'scrum', 'kanban', 'hybrid', 'volere', 'technical')`),

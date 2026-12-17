@@ -113,6 +113,13 @@
       "when": 1797460416219,
       "tag": "0015_governance_objectives_risks_dependencies",
       "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1797475860142,
+      "tag": "0016_auth_users_sessions",
+      "breakpoints": true
     }
   ]
 }
