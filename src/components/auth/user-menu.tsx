@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { useState } from 'react';
 import type { AuthUser } from '../../features/auth/session.ts';
 import { showToast } from '../ui/toast.tsx';
@@ -15,9 +15,13 @@ function initialsFor(name: string): string {
 
 export function UserMenu({ user }: { readonly user: AuthUser | null }) {
   const router = useRouter();
+  const pathname = usePathname();
   const [busy, setBusy] = useState(false);
 
   if (!user) {
+    if (pathname === '/login' || pathname === '/register') {
+      return null;
+    }
     return (
       <Link href="/login" className="topbar-link auth-topbar-link">
         Iniciar sesión

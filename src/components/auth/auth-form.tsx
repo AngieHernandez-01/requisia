@@ -8,27 +8,12 @@ import { FormError, SubmitButton } from '../ui/form-feedback.tsx';
 import { useFormMutation } from '../ui/use-form-mutation.ts';
 
 const GOOGLE_ERROR_MESSAGES: Record<string, string> = {
-  google_not_configured: 'Google OAuth aún no está configurado en .env. Puedes iniciar sesión con correo y contraseña.',
-  google_invalid_state: 'La sesión de verificación con Google expiró. Inténtalo nuevamente.',
-  google_token_failed: 'No se pudo completar el acceso con Google. Verifica tus credenciales OAuth.',
-  google_profile_failed: 'Google no devolvió el perfil de correo necesario para iniciar sesión.',
-  google_error: 'Ocurrió un error al conectar con Google. Inténtalo nuevamente.',
+  google_not_configured: 'El acceso con Google no está configurado en este servidor. Usa tu correo y contraseña.',
+  google_invalid_state: 'La verificación con Google expiró. Inténtalo de nuevo.',
+  google_token_failed: 'No se pudo completar el acceso con Google. Inténtalo de nuevo.',
+  google_profile_failed: 'Google no compartió el correo necesario para iniciar sesión.',
+  google_error: 'Ocurrió un error al conectar con Google. Inténtalo de nuevo.',
 };
-
-const SHOWCASE_PILLARS = [
-  {
-    title: 'Estándares internacionales',
-    detail: 'Plantillas alineadas con ISO/IEC/IEEE 29148, IEEE 830, ISO 25010:2023 e IREB.',
-  },
-  {
-    title: 'Trazabilidad de extremo a extremo',
-    detail: 'Conecta fuentes, preguntas, requisitos, dependencias, riesgos y planos adjuntos.',
-  },
-  {
-    title: 'Entregables listos para presentar',
-    detail: 'Exporta tu especificación SRS y matriz RTM en PDF, Markdown y CSV.',
-  },
-] as const;
 
 function GoogleIcon() {
   return (
@@ -44,7 +29,7 @@ function GoogleIcon() {
 function EyeIcon({ visible }: { readonly visible: boolean }) {
   if (visible) {
     return (
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
         <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94" />
         <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19" />
         <path d="M14.12 14.12a3 3 0 1 1-4.24-4.24" />
@@ -53,17 +38,9 @@ function EyeIcon({ visible }: { readonly visible: boolean }) {
     );
   }
   return (
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
       <circle cx="12" cy="12" r="3" />
-    </svg>
-  );
-}
-
-function CheckBadgeIcon() {
-  return (
-    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <polyline points="20 6 9 17 4 12" />
     </svg>
   );
 }
@@ -94,7 +71,7 @@ export function AuthForm({
         ? { name: data.get('name'), email: data.get('email'), password: data.get('password') }
         : { email: data.get('email'), password: data.get('password') },
       fallbackError: isRegister ? 'No se pudo crear la cuenta.' : 'No se pudo iniciar sesión.',
-      toastMessage: isRegister ? 'Cuenta creada. ¡Bienvenido a Requisia!' : 'Sesión iniciada.',
+      toastMessage: isRegister ? 'Cuenta creada.' : 'Sesión iniciada.',
       keepPendingOnSuccess: true,
       onSuccess: () => {
         router.push('/');
@@ -104,154 +81,109 @@ export function AuthForm({
   }
 
   return (
-    <div className="auth-layout">
-      <aside className="auth-showcase" aria-label="Acerca de Requisia">
-        <div className="auth-showcase-top">
-          <div className="auth-showcase-brand">
-            <BrandLogo size={36} />
-            <div>
-              <span className="auth-showcase-name">Requisia</span>
-              <span className="auth-showcase-tag">Ingeniería de requisitos</span>
-            </div>
+    <section className="auth-card" aria-labelledby="auth-heading">
+      <header className="auth-header">
+        <BrandLogo size={36} />
+        <h1 id="auth-heading">{isRegister ? 'Crear cuenta' : 'Iniciar sesión'}</h1>
+        <p className="muted">
+          {isRegister
+            ? 'Crea tu espacio personal para guardar tus proyectos en Requisia.'
+            : 'Ingresa para continuar trabajando en tus proyectos.'}
+        </p>
+      </header>
+
+      {googleConfigured && (
+        <>
+          <a href="/api/auth/google" className="google-auth-button">
+            <GoogleIcon />
+            <span>Continuar con Google</span>
+          </a>
+
+          <div className="auth-divider" role="separator">
+            <span>o</span>
           </div>
+        </>
+      )}
 
-          <h2 className="auth-showcase-headline">
-            De ideas difusas a especificaciones SRS trazables y verificables.
-          </h2>
-          <p className="auth-showcase-copy">
-            Organiza todo el análisis de tu proyecto en un solo espacio privado, guiado paso a paso y listo para entregar.
-          </p>
+      {oauthError && <p className="form-error" role="alert">{oauthError}</p>}
 
-          <ul className="auth-showcase-list">
-            {SHOWCASE_PILLARS.map((item) => (
-              <li key={item.title} className="auth-showcase-item">
-                <span className="auth-showcase-check" aria-hidden="true">
-                  <CheckBadgeIcon />
-                </span>
-                <div>
-                  <strong>{item.title}</strong>
-                  <p>{item.detail}</p>
-                </div>
-              </li>
-            ))}
-          </ul>
-        </div>
-
-        <div className="auth-showcase-footer">
-          <span className="auth-showcase-pill">ISO/IEC/IEEE 29148</span>
-          <span className="auth-showcase-pill">MoSCoW · RICE · RAG</span>
-          <span className="auth-showcase-pill">Espacio privado</span>
-        </div>
-      </aside>
-
-      <section className="auth-panel" aria-labelledby="auth-heading">
-        <div className="auth-mobile-brand">
-          <BrandLogo size={34} />
-          <span>Requisia</span>
-        </div>
-
-        <nav className="auth-tabs" aria-label="Modo de acceso">
-          <Link href="/login" className={`auth-tab${!isRegister ? ' is-active' : ''}`} aria-current={!isRegister ? 'page' : undefined}>
-            Iniciar sesión
-          </Link>
-          <Link href="/register" className={`auth-tab${isRegister ? ' is-active' : ''}`} aria-current={isRegister ? 'page' : undefined}>
-            Crear cuenta
-          </Link>
-        </nav>
-
-        <div className="auth-header">
-          <h1 id="auth-heading">{isRegister ? 'Crea tu cuenta gratis' : 'Bienvenido de nuevo'}</h1>
-          <p className="muted">
-            {isRegister
-              ? 'Guarda tus proyectos, requisitos y exportaciones SRS en tu espacio privado.'
-              : 'Ingresa para continuar con tus proyectos y especificaciones guardadas.'}
-          </p>
-        </div>
-
-        {googleConfigured && (
-          <>
-            <a href="/api/auth/google" className="google-auth-button">
-              <GoogleIcon />
-              <span>Continuar con Google</span>
-            </a>
-
-            <div className="auth-divider" role="separator">
-              <span>o continúa con tu correo</span>
-            </div>
-          </>
+      <form className="auth-form-fields" onSubmit={submit}>
+        {isRegister && (
+          <div className="auth-field">
+            <label htmlFor="auth-name">Nombre</label>
+            <input
+              id="auth-name"
+              type="text"
+              name="name"
+              required
+              minLength={2}
+              maxLength={80}
+              autoComplete="name"
+              placeholder="Tu nombre"
+            />
+          </div>
         )}
 
-        {oauthError && <p className="form-error" role="alert">{oauthError}</p>}
+        <div className="auth-field">
+          <label htmlFor="auth-email">Correo electrónico</label>
+          <input
+            id="auth-email"
+            type="email"
+            name="email"
+            required
+            maxLength={160}
+            autoComplete="email"
+            placeholder="nombre@correo.com"
+          />
+        </div>
 
-        <form className="auth-form-fields" onSubmit={submit}>
-          {isRegister && (
-            <label className="auth-field">
-              <span>Nombre completo</span>
-              <input
-                type="text"
-                name="name"
-                required
-                minLength={2}
-                maxLength={80}
-                autoComplete="name"
-                placeholder="Ej. Angie Hernández"
-              />
-            </label>
-          )}
-          <label className="auth-field">
-            <span>Correo electrónico</span>
+        <div className="auth-field">
+          <label htmlFor="auth-password">Contraseña</label>
+          <div className="auth-password-wrap">
             <input
-              type="email"
-              name="email"
+              id="auth-password"
+              type={showPassword ? 'text' : 'password'}
+              name="password"
               required
-              maxLength={160}
-              autoComplete="email"
-              placeholder="tu@correo.com"
+              minLength={isRegister ? 8 : 1}
+              maxLength={128}
+              autoComplete={isRegister ? 'new-password' : 'current-password'}
+              placeholder={isRegister ? 'Mínimo 8 caracteres' : 'Tu contraseña'}
             />
-          </label>
-          <div className="auth-field">
-            <label htmlFor="auth-password">Contraseña</label>
-            <div className="auth-password-wrap">
-              <input
-                id="auth-password"
-                type={showPassword ? 'text' : 'password'}
-                name="password"
-                required
-                minLength={isRegister ? 8 : 1}
-                maxLength={128}
-                autoComplete={isRegister ? 'new-password' : 'current-password'}
-                placeholder={isRegister ? 'Mínimo 8 caracteres' : 'Ingresa tu contraseña'}
-              />
-              <button
-                type="button"
-                className="auth-password-toggle"
-                onClick={() => setShowPassword((prev) => !prev)}
-                aria-label={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
-                aria-pressed={showPassword}
-              >
-                <EyeIcon visible={showPassword} />
-              </button>
-            </div>
-            {isRegister && (
-              <span className="auth-field-hint">Usa al menos 8 caracteres para proteger tu cuenta.</span>
-            )}
+            <button
+              type="button"
+              className="auth-password-toggle"
+              onClick={() => setShowPassword((prev) => !prev)}
+              aria-label={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
+              aria-pressed={showPassword}
+            >
+              <EyeIcon visible={showPassword} />
+            </button>
           </div>
+        </div>
 
-          <FormError error={error} errorRef={errorRef} id="auth-error" />
+        <FormError error={error} errorRef={errorRef} id="auth-error" />
 
-          <div className="auth-submit-wrap">
-            <SubmitButton
-              pending={pending}
-              label={isRegister ? 'Crear cuenta' : 'Iniciar sesión'}
-              pendingLabel={isRegister ? 'Creando cuenta…' : 'Ingresando…'}
-            />
-          </div>
-        </form>
+        <div className="auth-submit-wrap">
+          <SubmitButton
+            pending={pending}
+            label={isRegister ? 'Crear cuenta' : 'Entrar'}
+            pendingLabel={isRegister ? 'Creando cuenta…' : 'Entrando…'}
+          />
+        </div>
+      </form>
 
-        <p className="auth-security-note">
-          Tus proyectos son privados y solo tú puedes acceder a ellos con tu cuenta.
-        </p>
-      </section>
-    </div>
+      <p className="auth-switch">
+        {isRegister ? (
+          <>
+            ¿Ya tienes cuenta? <Link href="/login">Inicia sesión</Link>
+          </>
+        ) : (
+          <>
+            ¿No tienes cuenta? <Link href="/register">Regístrate</Link>
+          </>
+        )}
+      </p>
+    </section>
   );
 }
