@@ -134,28 +134,23 @@
 }
 
 .theme-toggle {
-  min-height: 36px;
-  padding: 0 10px;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-sm);
-  background: var(--surface-subtle);
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  display: inline-grid;
+  place-items: center;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: transparent;
   color: var(--ink-secondary);
-  font: 500 13px/1 var(--sans);
   cursor: pointer;
   transition: background 140ms ease, border-color 140ms ease, color 140ms ease;
 }
 
 .theme-toggle:hover {
-  background: var(--surface-hover);
-  border-color: var(--line-strong);
+  background: var(--surface-subtle);
+  border-color: var(--line);
   color: var(--ink);
-}
-
-.theme-toggle-label {
-  display: none;
 }
 
 /* ==========================================================================
@@ -3340,61 +3335,200 @@ select:hover {
 }
 
 .user-menu {
+  position: relative;
   display: inline-flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
 }
 
-.user-pill {
+.user-trigger {
+  min-height: 36px;
+  padding: 4px 10px 4px 5px;
   display: inline-flex;
   align-items: center;
-  gap: 7px;
-  padding: 3px 10px 3px 4px;
+  gap: 8px;
   border: 1px solid var(--line);
   border-radius: 999px;
-  background: var(--surface-subtle);
-  font-size: 12.5px;
-  font-weight: 600;
+  background: var(--surface);
   color: var(--ink);
-  text-decoration: none;
-  transition: border-color 140ms ease, background 140ms ease;
+  font: 600 13px/1 var(--sans);
+  cursor: pointer;
+  transition: border-color 140ms ease, background 140ms ease, box-shadow 140ms ease;
 }
 
-.user-pill:hover {
-  border-color: var(--accent-border);
-  background: var(--surface);
+.user-trigger:hover,
+.user-trigger.is-open {
+  border-color: var(--line-strong);
+  background: var(--surface-subtle);
+}
+
+.user-chevron {
+  color: var(--muted);
+  transition: transform 150ms ease;
+}
+
+.user-trigger.is-open .user-chevron {
+  transform: rotate(180deg);
 }
 
 .user-avatar {
   display: inline-grid;
   place-items: center;
-  width: 24px;
-  height: 24px;
+  width: 26px;
+  height: 26px;
   border-radius: 999px;
   background: var(--accent);
   color: #fff;
   font-size: 11px;
   font-weight: 700;
+  flex: 0 0 auto;
 }
 
 .user-name {
-  max-width: 120px;
+  max-width: 140px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.logout-btn {
+.user-dropdown {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 40;
+  min-width: 224px;
+  max-width: min(280px, calc(100vw - 24px));
+  padding: 6px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  box-shadow: var(--shadow-md);
+  display: grid;
+  gap: 2px;
+}
+
+.user-dropdown-header {
+  padding: 8px 10px 10px;
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 4px;
+  display: grid;
+  gap: 2px;
+}
+
+.user-dropdown-header strong {
+  font-size: 13.5px;
+  font-weight: 650;
+  color: var(--ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.user-dropdown-header span {
+  font-size: 12px;
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.user-dropdown-item {
+  width: 100%;
+  min-height: 36px;
+  padding: 0 10px;
+  display: flex;
+  align-items: center;
+  gap: 9px;
   border: 0;
+  border-radius: var(--radius-sm);
   background: transparent;
+  color: var(--ink-secondary);
+  font: 500 13.5px/1 var(--sans);
+  text-decoration: none;
+  text-align: left;
   cursor: pointer;
-  font: inherit;
+  transition: background 120ms ease, color 120ms ease;
+}
+
+.user-dropdown-item:hover {
+  background: var(--surface-subtle);
+  color: var(--ink);
+}
+
+.user-dropdown-item.is-danger {
+  color: var(--error);
+}
+
+.user-dropdown-item.is-danger:hover {
+  background: var(--error-soft);
+  color: var(--error);
+}
+
+.user-dropdown-divider {
+  height: 1px;
+  margin: 4px 6px;
+  background: var(--line);
+}
+
+/* ==========================================================================
+   Floating Action Button (New Project)
+   ========================================================================== */
+.home-shell {
+  padding-bottom: 96px;
+}
+
+.fab-new-project {
+  position: fixed;
+  right: 24px;
+  bottom: 24px;
+  z-index: 30;
+  height: 50px;
+  padding: 0 20px 0 16px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-size: 14.5px;
+  font-weight: 650;
+  text-decoration: none;
+  box-shadow: 0 10px 26px rgba(79, 70, 229, 0.34), 0 2px 6px rgba(15, 23, 42, 0.14);
+  transition: transform 150ms ease, background 150ms ease, box-shadow 150ms ease;
+}
+
+.fab-new-project:hover {
+  background: var(--accent-hover);
+  transform: translateY(-2px);
+  box-shadow: 0 14px 30px rgba(79, 70, 229, 0.4), 0 4px 10px rgba(15, 23, 42, 0.18);
+}
+
+.fab-new-project:active {
+  transform: translateY(0);
+}
+
+@media (max-width: 560px) {
+  .fab-new-project {
+    right: 18px;
+    bottom: 18px;
+    width: 54px;
+    height: 54px;
+    padding: 0;
+  }
+
+  .fab-label {
+    display: none;
+  }
 }
 
 @media (max-width: 480px) {
   .user-name {
     display: none;
+  }
+
+  .user-trigger {
+    padding: 4px 6px 4px 4px;
+    gap: 4px;
   }
 }
 

@@ -16,16 +16,28 @@ export default async function HomePage() {
   }));
 
   return (
-    <main className="shell">
+    <main className="shell home-shell">
       <section className="intro home-intro" aria-labelledby="page-title">
         <div>
           <p className="eyebrow">ESPACIO DE REQUISITOS</p>
           <h1 id="page-title" className="page-title">Tus proyectos</h1>
         </div>
-        <Link className="primary-button create-link" href="/projects/new">Nuevo proyecto</Link>
       </section>
 
       <ProjectList projects={projectItems} />
+
+      <Link
+        className="fab-new-project"
+        href="/projects/new"
+        aria-label="Nuevo proyecto"
+        title="Nuevo proyecto"
+      >
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <line x1="12" y1="5" x2="12" y2="19" />
+          <line x1="5" y1="12" x2="19" y2="12" />
+        </svg>
+        <span className="fab-label">Nuevo proyecto</span>
+      </Link>
     </main>
   );
 }

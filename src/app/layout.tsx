@@ -4,7 +4,7 @@ import { UserMenu } from '../components/auth/user-menu.tsx';
 import { BrandLogo } from '../components/ui/brand-logo.tsx';
 import { ThemeToggle } from '../components/ui/theme-toggle.tsx';
 import { ToastViewport } from '../components/ui/toast.tsx';
-import { getCurrentUser, isAuthRequired } from '../features/auth/session.ts';
+import { getCurrentUser } from '../features/auth/session.ts';
 import {
   buildSoftwareApplicationJsonLd,
   getSiteUrl,
@@ -84,7 +84,6 @@ const themeInitScript = `
 
 export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   const user = await getCurrentUser();
-  const showProjectsLink = Boolean(user) || !isAuthRequired();
   const jsonLd = buildSoftwareApplicationJsonLd();
   return (
     <html lang="es" suppressHydrationWarning>
@@ -102,11 +101,8 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
             <span>Requisia</span>
           </Link>
           <div className="topbar-actions">
-            {showProjectsLink && (
-              <Link href="/#projects" className="topbar-link">Tus proyectos</Link>
-            )}
-            <UserMenu user={user} />
             <ThemeToggle />
+            <UserMenu user={user} />
           </div>
         </header>
         {children}
