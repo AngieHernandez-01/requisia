@@ -5,6 +5,8 @@ import {
   hashPassword,
   hashSessionToken,
   parseLoginInput,
+  parsePasswordChangeInput,
+  parseProfileNameInput,
   parseRegisterInput,
   verifyPassword,
 } from './crypto.ts';
@@ -40,4 +42,26 @@ test('validates register and login inputs cleanly', () => {
   );
   assert.throws(() => parseLoginInput({ email: 'bad', password: 'secret' }), /correo/i);
   assert.throws(() => parseLoginInput({ email: 'a@b.com', password: '' }), /contraseña/i);
+});
+
+test('validates profile name and password change inputs', () => {
+  assert.deepEqual(parseProfileNameInput({ name: '  Angie H.  ' }), { name: 'Angie H.' });
+  assert.throws(() => parseProfileNameInput({ name: 'A' }), /nombre/i);
+
+  assert.deepEqual(
+    parsePasswordChangeInput({ currentPassword: 'old', newPassword: 'newpassword123' }, true),
+    { currentPassword: 'old', newPassword: 'newpassword123' },
+  );
+  assert.throws(
+    () => parsePasswordChangeInput({ currentPassword: '', newPassword: 'newpassword123' }, true),
+    /contraseña actual/i,
+  );
+  assert.deepEqual(
+    parsePasswordChangeInput({ newPassword: 'newpassword123' }, false),
+    { currentPassword: '', newPassword: 'newpassword123' },
+  );
+  assert.throws(
+    () => parsePasswordChangeInput({ newPassword: 'short' }, false),
+    /8 caracteres/i,
+  );
 });

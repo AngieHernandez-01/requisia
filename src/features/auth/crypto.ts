@@ -75,3 +75,44 @@ export function parseLoginInput(value: unknown): LoginInput {
   }
   return { email, password };
 }
+
+export interface ProfileNameInput {
+  readonly name: string;
+}
+
+export function parseProfileNameInput(value: unknown): ProfileNameInput {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) {
+    throw new Error('Datos del perfil no válidos');
+  }
+  const input = value as Record<string, unknown>;
+  const name = typeof input.name === 'string' ? input.name.trim() : '';
+  if (name.length < 2 || name.length > 80) {
+    throw new Error('El nombre debe tener entre 2 y 80 caracteres');
+  }
+  return { name };
+}
+
+export interface PasswordChangeInput {
+  readonly currentPassword: string;
+  readonly newPassword: string;
+}
+
+export function parsePasswordChangeInput(
+  value: unknown,
+  requireCurrentPassword: boolean,
+): PasswordChangeInput {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) {
+    throw new Error('Datos de contraseña no válidos');
+  }
+  const input = value as Record<string, unknown>;
+  const currentPassword = typeof input.currentPassword === 'string' ? input.currentPassword : '';
+  const newPassword = typeof input.newPassword === 'string' ? input.newPassword : '';
+
+  if (requireCurrentPassword && !currentPassword) {
+    throw new Error('Ingresa tu contraseña actual');
+  }
+  if (newPassword.length < 8 || newPassword.length > 128) {
+    throw new Error('La nueva contraseña debe tener al menos 8 caracteres');
+  }
+  return { currentPassword, newPassword };
+}

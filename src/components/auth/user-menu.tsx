@@ -43,10 +43,10 @@ export function UserMenu({ user }: { readonly user: AuthUser | null }) {
 
   return (
     <div className="user-menu">
-      <span className="user-pill" title={user.email}>
+      <Link href="/account" className="user-pill" title="Mi cuenta y perfil">
         <span className="user-avatar" aria-hidden="true">{initialsFor(user.name)}</span>
         <span className="user-name">{user.name}</span>
-      </span>
+      </Link>
       <button type="button" className="topbar-link logout-btn" onClick={logout} disabled={busy}>
         {busy ? 'Saliendo…' : 'Salir'}
       </button>

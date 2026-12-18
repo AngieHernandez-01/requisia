@@ -9,6 +9,7 @@ import {
   hashSessionToken,
   verifyPassword,
   type LoginInput,
+  type PasswordChangeInput,
   type RegisterInput,
 } from './crypto.ts';
 
@@ -21,6 +22,12 @@ export interface AuthUser {
   readonly email: string;
   readonly name: string;
   readonly avatarUrl: string | null;
+}
+
+export interface AuthUserProfile extends AuthUser {
+  readonly hasPassword: boolean;
+  readonly hasGoogle: boolean;
+  readonly createdAt: string;
 }
 
 export function isAuthRequired(): boolean {
@@ -217,4 +224,78 @@ export async function upsertGoogleUser(profile: {
 
   const session = await createSessionForUser(user.id);
   return { user, session };
+}
+
+export async function getCurrentUserProfile(): Promise<AuthUserProfile | null> {
+  const user = await getCurrentUser();
+  if (!user) return null;
+  const db = getDatabase();
+  const [row] = await db
+    .select({
+      id: users.id,
+      email: users.email,
+      name: users.name,
+      avatarUrl: users.avatarUrl,
+      passwordHash: users.passwordHash,
+      googleId: users.googleId,
+      createdAt: users.createdAt,
+    })
+    .from(users)
+    .where(eq(users.id, user.id))
+    .limit(1);
+
+  if (!row) return null;
+  return {
+    id: row.id,
+    email: row.email,
+    name: row.name,
+    avatarUrl: row.avatarUrl,
+    hasPassword: Boolean(row.passwordHash),
+    hasGoogle: Boolean(row.googleId),
+    createdAt: row.createdAt.toISOString(),
+  };
+}
+
+export async function updateUserName(userId: string, name: string): Promise<AuthUser | null> {
+  const db = getDatabase();
+  const [updated] = await db
+    .update(users)
+    .set({ name: name.trim(), updatedAt: new Date() })
+    .where(eq(users.id, userId))
+    .returning({
+      id: users.id,
+      email: users.email,
+      name: users.name,
+      avatarUrl: users.avatarUrl,
+    });
+  return updated ?? null;
+}
+
+export async function updateUserPassword(
+  userId: string,
+  input: PasswordChangeInput,
+): Promise<{ result: 'updated' } | { result: 'invalid_current_password' } | { result: 'not_found' }> {
+  const db = getDatabase();
+  const [row] = await db
+    .select({ id: users.id, passwordHash: users.passwordHash })
+    .from(users)
+    .where(eq(users.id, userId))
+    .limit(1);
+
+  if (!row) return { result: 'not_found' };
+  if (row.passwordHash && !verifyPassword(input.currentPassword, row.passwordHash)) {
+    return { result: 'invalid_current_password' };
+  }
+
+  await db
+    .update(users)
+    .set({ passwordHash: hashPassword(input.newPassword), updatedAt: new Date() })
+    .where(eq(users.id, userId));
+
+  return { result: 'updated' };
+}
+
+export async function revokeAllUserSessions(userId: string): Promise<void> {
+  const db = getDatabase();
+  await db.delete(sessions).where(eq(sessions.userId, userId));
 }
