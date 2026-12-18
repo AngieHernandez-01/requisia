@@ -20,18 +20,20 @@ Combina el rigor de estándares internacionales vigentes (**ISO/IEC/IEEE 29148:2
 
 ## Stack tecnológico
 
-- **Frontend y Backend:** Next.js 16 (App Router), React 19, TypeScript
-- **Base de datos:** PostgreSQL 18 (Docker Compose) + Drizzle ORM
+- **Frontend y Backend:** Next.js 16 (App Router, salida `standalone`), React 19, TypeScript
+- **Base de datos:** PostgreSQL 18 + Drizzle ORM (17 migraciones SQL)
+- **Contenedores y CI/CD:** Docker multi-stage (`Dockerfile`), endpoint `/api/health` y GitHub Actions
 - **Calidad y pruebas:** Biome, Node Test Runner (pruebas unitarias y de rutas API) y Playwright (E2E)
 
 ---
 
 ## Cuentas y despliegue
 
-Requisia incluye **registro e inicio de sesión con correo y contraseña** (hash `scrypt` + sesiones `HttpOnly` en PostgreSQL) y acceso con **Google OAuth 2.0**, con aislamiento de proyectos por usuario.
+Requisia incluye **registro e inicio de sesión con correo y contraseña** (hash `scrypt` + sesiones `HttpOnly` en PostgreSQL), acceso con **Google OAuth 2.0**, página de perfil **Mi cuenta** (`/account`) y aislamiento de proyectos por usuario.
 
 - En desarrollo local (`REQUIRE_AUTH=false`), puedes trabajar directo o crear tu cuenta desde **Iniciar sesión**.
-- Para despliegue público en internet, define `REQUIRE_AUTH=true`, `APP_URL`, y opcionalmente `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` en `.env` (ver `.env.example`).
+- Para despliegue en producción (por ejemplo **Docker + Google Cloud Run + Neon**), define `DATABASE_URL`, `REQUIRE_AUTH=true`, `APP_URL`, y opcionalmente `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` (ver `.env.example`).
+- El `Dockerfile` multi-stage genera una imagen de producción en el puerto `8080` (configurable vía `PORT`) con `HEALTHCHECK` en `/api/health`.
 
 ---
 
@@ -61,7 +63,7 @@ Requisia incluye **registro e inicio de sesión con correo y contraseña** (hash
    npm run dev
    ```
 
-4. Abre <http://127.0.0.1:3000>.
+4. Abre <http://127.0.0.1:3000> *(puerto `3000` por defecto en local; puedes usar otro puerto con `npm run dev -- --port 3001`)*.
 
 Para detener PostgreSQL sin perder tus datos: `docker compose stop`.
 
