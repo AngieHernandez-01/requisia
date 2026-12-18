@@ -32,8 +32,6 @@
 .brand-logo {
   flex: 0 0 auto;
   display: block;
-  border-radius: 8px;
-  box-shadow: var(--shadow-xs);
 }
 
 .topbar-actions {
