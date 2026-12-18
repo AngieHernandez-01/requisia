@@ -3672,4 +3672,218 @@ select:hover {
   .account-card {
     padding: 22px 18px;
   }
+
+  .account-actions .primary-button,
+  .account-sessions-footer .secondary-button {
+    width: 100%;
+    justify-content: center;
+  }
+}
+
+/* ==========================================================================
+   Comprehensive Mobile Refinements (<= 640px & <= 480px)
+   ========================================================================== */
+@media (max-width: 640px) {
+  .shell {
+    padding: 18px 14px 56px;
+  }
+
+  .home-shell {
+    padding-bottom: 92px;
+  }
+
+  /* Home empty state & workflow steps */
+  .empty-state {
+    padding: 28px 16px;
+    gap: 10px;
+  }
+
+  .example-project-action {
+    width: 100%;
+  }
+
+  .example-project-action .secondary-button {
+    width: 100%;
+    max-width: 320px;
+  }
+
+  .workflow-steps {
+    grid-template-columns: 1fr;
+    gap: 8px;
+    margin-top: 14px;
+    padding-top: 14px;
+  }
+
+  .workflow-steps li {
+    padding: 10px 12px;
+    font-size: 13px;
+  }
+
+  /* Home search & project cards */
+  .project-toolbar-card {
+    padding: 12px;
+  }
+
+  .project-toolbar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .project-search {
+    flex: 1 1 auto;
+    width: 100%;
+  }
+
+  .search-input-wrap {
+    flex: 1 0 100%;
+  }
+
+  .project-search-controls > button {
+    flex: 1 1 auto;
+  }
+
+  .project-list-heading {
+    display: none;
+  }
+
+  .project-row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+    padding: 14px 14px 10px;
+  }
+
+  .project-index {
+    display: none;
+  }
+
+  .project-question-count {
+    justify-self: start;
+  }
+
+  .project-quick-actions {
+    padding: 0 14px 14px;
+    gap: 6px;
+  }
+
+  .quick-action-link {
+    flex: 1 1 auto;
+    justify-content: center;
+    min-height: 36px;
+  }
+
+  /* Project tabs as full-width segmented control */
+  .project-tabs {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    width: 100%;
+  }
+
+  .project-tab {
+    justify-content: center;
+    padding: 6px 6px;
+    font-size: 12.5px;
+    text-align: center;
+  }
+
+  /* Panels, cards & guided bar */
+  .panel,
+  .form-card {
+    padding: 16px 14px;
+  }
+
+  .next-step-bar {
+    padding: 12px 14px;
+  }
+
+  .next-step-cta {
+    width: 100%;
+    justify-content: center;
+  }
+
+  /* Requirements toolbar & filters */
+  .requirements-toolbar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+
+  .filter-controls {
+    flex: 1 1 auto;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .filter-controls .search-input-wrap,
+  .filter-controls .filter-search-input {
+    grid-column: 1 / -1;
+    width: 100%;
+    min-width: 0;
+    max-width: none;
+  }
+
+  .filter-controls select {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .view-toggle {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 100%;
+  }
+
+  .view-toggle-btn {
+    justify-content: center;
+  }
+
+  /* Slide-over drawer full width on mobile */
+  .drawer-panel {
+    width: 100vw;
+    border-left: 0;
+  }
+
+  .drawer-header {
+    padding: 14px 16px;
+  }
+
+  .drawer-body {
+    padding: 16px;
+  }
+
+  /* Wizard, governance & rich blocks forms */
+  .template-two-col,
+  .tools-checkbox-grid,
+  .glossary-list {
+    grid-template-columns: 1fr;
+  }
+
+  .measurement-edit-row {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  }
+
+  .measurement-edit-row input:first-child {
+    grid-column: 1 / -1;
+  }
+
+  .gov-obj-row {
+    grid-template-columns: 76px minmax(0, 1fr) auto;
+  }
+}
+
+@media (max-width: 480px) {
+  .project-filters-tray,
+  .filter-controls,
+  .gov-summary-grid,
+  .priority-metrics-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .kpi-card {
+    padding: 10px 12px;
+  }
+
+  .kpi-card dd {
+    font-size: 20px;
+  }
 }
