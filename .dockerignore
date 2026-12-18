@@ -1,0 +1,13 @@
+.git
+.github
+.next
+node_modules
+.env
+.env.*
+!.env.example
+npm-debug.log*
+playwright-report
+test-results
+*.log
+README.md
+docs
