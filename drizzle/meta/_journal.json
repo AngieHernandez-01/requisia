@@ -1,0 +1,125 @@
+{
+  "version": "7",
+  "dialect": "postgresql",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "7",
+      "when": 1796054679956,
+      "tag": "0000_illegal_the_leader",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1796092330690,
+      "tag": "0001_project_sources",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796092941283,
+      "tag": "0002_project_notes",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1796093400292,
+      "tag": "0003_project_requirements",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796094688711,
+      "tag": "0004_moscow_priority",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796095404203,
+      "tag": "0005_requirement_question_links",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796096171587,
+      "tag": "0006_criterion_review",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1796144945885,
+      "tag": "0007_question_resolution",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1796167302857,
+      "tag": "0008_requirement_kind",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1796230421010,
+      "tag": "0009_project_assumptions_constraints",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1796242416534,
+      "tag": "0010_db_indexes_and_timestamps",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1796242966741,
+      "tag": "0011_per_project_requirement_codes",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1796249075134,
+      "tag": "0012_ieee_29148_attributes",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1796249836683,
+      "tag": "0013_requirement_rich_blocks",
+      "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1797457416026,
+      "tag": "0014_project_templates_glossary_iso25010",
+      "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "7",
+      "when": 1797460416219,
+      "tag": "0015_governance_objectives_risks_dependencies",
+      "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1797475860142,
+      "tag": "0016_auth_users_sessions",
+      "breakpoints": true
+    }
+  ]
+}

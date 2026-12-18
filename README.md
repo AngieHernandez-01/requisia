@@ -1,17 +1,103 @@
 # Requisia
 
-Requisia is a planning tool for students who face “what should I ask next?” while clarifying a project. It helps them capture context, turn evidence into traceable requirements, prioritize the first delivery, and export a useful specification. It supports thinking; it does not generate requirements automatically.
+**Requisia** es una aplicación web para estructurar el análisis y la especificación de requisitos de cualquier tipo de proyecto —software, arquitectura, ingeniería, salud, negocios o investigación académica— desde las preguntas iniciales hasta un entregable listo para presentar.
 
-## Project documents
+Combina el rigor de estándares internacionales vigentes (**ISO/IEC/IEEE 29148:2018**, **ISO/IEC 25010:2023**, **IEEE 830**, **IREB CPRE**, **PMI / BABOK**, **Scrum** y **Volere**) con herramientas prácticas y personalizables para distintos rubros.
 
-- [Version 1 product specification](docs/specs/v1.md) — scope, workflow, and acceptance criteria.
-- [Proposed architecture](docs/architecture.md) — candidate technical direction, not yet approved or installed.
-- [Project status](docs/status.md) — what exists and the next step.
+---
 
-## Intended use
+## Qué incluye
 
-The first independent portfolio project is a desktop-first responsive web app. Students should also be able to read and add notes from a phone browser. Version 1 does not include a native mobile app or offline use. Product-facing UX is intended to be Spanish-first; these planning documents are in English.
+- **Plantillas adaptativas al crear un proyecto:** elige el ámbito, la metodología, el estándar de entrega y el método de priorización con vista previa en vivo y preguntas guía iniciales opcionales.
+- **Levantamiento y análisis formal:** contexto del proyecto, preguntas abiertas/resueltas, fuentes verificables, notas, **glosario (IREB)**, **objetivos y alcance**, **matriz de riesgos** (Probabilidad × Impacto), **stakeholders**, y **control de versiones con tabla de firmas**.
+- **Requisitos trazables y bloques técnicos:** requisitos funcionales y no funcionales (**ISO/IEC 25010:2023**), ciclo de vida, dependencias/conflictos, redacción asistida (**EARS**, **Historia de Usuario**, **BDD/Gherkin**) y bloques por requisito para **planos/imágenes**, **medidas**, **checklists interactivos** y **tablas personalizadas**.
+- **Priorización multidisciplinaria:** soporte para **MoSCoW**, **Semáforo (RAG)**, **Eisenhower**, **Impacto vs. Esfuerzo**, **Kano**, **RICE**, **WSJF**, **Juicio de Expertos / Likert**, **Matriz Ponderada**, **Escala simple** o **método personalizado**.
+- **Búsqueda y filtros avanzados:** filtrado combinado en proyectos (ámbito, metodología, priorización y avance) y en requisitos (estado, prioridad, tipo, ciclo de vida y objetivo), con vista de tarjetas o **Matriz de Trazabilidad (RTM)**.
+- **Exportación lista para entregar:** vista **PDF A4 imprimible** (con planos e imágenes incrustados, resumen ejecutivo, RTM, riesgos, glosario y firmas), descarga en **Markdown (`.md`)** y **Matriz CSV (`.csv`)**.
+- **Experiencia responsive:** modo claro y oscuro, diseño adaptable desde móvil (`320px+`) hasta escritorio y manifiesto **PWA**.
 
-## Current state
+---
 
-Planning only. No application, Docker configuration, remote repository, or product tests exist yet. Review the [specification](docs/specs/v1.md) before starting the first local end-to-end slice.
+## Stack tecnológico
+
+- **Frontend y Backend:** Next.js 16 (App Router), React 19, TypeScript
+- **Base de datos:** PostgreSQL 18 (Docker Compose) + Drizzle ORM
+- **Calidad y pruebas:** Biome, Node Test Runner (pruebas unitarias y de rutas API) y Playwright (E2E)
+
+---
+
+## Cuentas y despliegue
+
+Requisia incluye **registro e inicio de sesión con correo y contraseña** (hash `scrypt` + sesiones `HttpOnly` en PostgreSQL) y acceso con **Google OAuth 2.0**, con aislamiento de proyectos por usuario.
+
+- En desarrollo local (`REQUIRE_AUTH=false`), puedes trabajar directo o crear tu cuenta desde **Iniciar sesión**.
+- Para despliegue público en internet, define `REQUIRE_AUTH=true`, `APP_URL`, y opcionalmente `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` en `.env` (ver `.env.example`).
+
+---
+
+## Cómo ejecutarlo en local
+
+**Requisitos previos:** Docker (con plugin Compose), Node.js 22 y npm.
+
+1. Crea tu archivo `.env` a partir del ejemplo y define una contraseña local:
+
+   ```sh
+   test -e .env || cp .env.example .env
+   ```
+
+   Reemplaza `replace-with-a-local-password` en `POSTGRES_PASSWORD` y `DATABASE_URL` con la misma contraseña local. *(No subas `.env` al repositorio.)*
+
+2. Inicia PostgreSQL 18:
+
+   ```sh
+   docker compose up -d --wait db
+   ```
+
+3. Instala dependencias, aplica las migraciones y arranca la aplicación:
+
+   ```sh
+   npm ci
+   npm run db:migrate
+   npm run dev
+   ```
+
+4. Abre <http://127.0.0.1:3000>.
+
+Para detener PostgreSQL sin perder tus datos: `docker compose stop`.
+
+---
+
+## Validación y pruebas
+
+```sh
+npm run lint
+npm test
+npm run typecheck
+npm run build
+```
+
+### Pruebas E2E (Playwright)
+
+Las pruebas E2E (`scripts/e2e.mjs`) deben ejecutarse contra una **base de datos temporal separada** (nunca contra tus datos locales):
+
+```sh
+POSTGRES_DB=requisia_e2e POSTGRES_USER=requisia_e2e POSTGRES_PASSWORD=e2e-local-only POSTGRES_PORT=55432 \
+  docker compose -p requisia-e2e up -d --wait db
+
+export DATABASE_URL='postgres://requisia_e2e:e2e-local-only@127.0.0.1:55432/requisia_e2e'
+npm run db:migrate
+npm run dev -- --port 3001
+BASE_URL=http://127.0.0.1:3001 npm run test:e2e
+
+# Al terminar, elimina la base temporal:
+POSTGRES_DB=requisia_e2e POSTGRES_USER=requisia_e2e POSTGRES_PASSWORD=e2e-local-only POSTGRES_PORT=55432 \
+  docker compose -p requisia-e2e down -v
+```
+
+---
+
+## Documentación técnica
+
+- [Especificación V1](docs/specs/v1.md)
+- [Arquitectura](docs/architecture.md)
+- [Estado del proyecto](docs/status.md)

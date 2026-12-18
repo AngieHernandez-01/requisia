@@ -1,42 +1,41 @@
-# Proposed architecture
+# Implemented architecture
 
-This is a candidate implementation direction for review, not an approved or installed stack. It deliberately keeps product rules independent from framework, persistence, and document rendering so the same requirements and traceability rules govern both the interface and PDF output.
+Requisia is a local, unauthenticated Next.js App Router workspace backed by PostgreSQL 18 and Drizzle ORM. It implements the discovery-to-specification workflow: project context, one-click example seeding, sources, notes, open/resolved/reopenable questions, FR/NFR traceable requirement drafts with BDD criterion template, MoSCoW prioritization with rationale, explicit criterion review after declared meaning changes, filterable Cards and RTM table views, safe CRUD with referential protection, and printable A4 PDF, Markdown (`.md`), and CSV (`.csv`) exports.
 
-## Proposed components
+Authentication, multi-user isolation, public hosting, AI generation, and external integrations remain out of scope for V1.
 
-| Concern | Candidate | Responsibility |
-|---|---|---|
-| Web application | Next.js + TypeScript | Responsive desktop-first UI and application entry points; phone browser supports reading and notes. |
-| Domain | Framework-independent TypeScript modules | Project context, notes, sources, questions, stable requirement IDs, completeness, priority rationale, and explicit review state. |
-| Persistence | PostgreSQL + Drizzle | Store project information and relationships so trace links and exports use consistent saved data. |
-| PDF export | A dedicated application adapter | Render an export from the same persisted data and domain representation used by the app. |
-| Local environment | Docker Compose | Proposed reproducible local services for development; no configuration exists yet. |
-
-No exact dependency versions or setup commands are specified because this stack has not been installed or validated.
-
-## Dependency direction
+## Request and data flow
 
 ```text
-UI / application entry points
-              ↓
-      application use cases
-              ↓
-     domain rules and types
-              ↑
-   persistence and PDF adapters
+Next.js App Router pages & client forms (src/app/, src/components/)
+                          ↓
+            Next.js Route Handlers (src/app/api/)
+                          ↓
+     Input validation & domain rules (web.ts, domain.ts, export.ts)
+                          ↓
+        Transactional repository (repository.ts, database.ts)
+                          ↓
+          Drizzle ORM + PostgreSQL 18 (schema.ts, drizzle/)
 ```
 
-The domain should not depend on Next.js, database query code, or a PDF library. Application use cases coordinate domain rules with persistence and export adapters. This keeps validation, completeness warnings, stable IDs, and “Needs review” behavior consistent if the UI or export implementation changes.
+### Layers
 
-## Key design constraints
+- **Domain & validation (`src/features/discovery/`):**
+  - `domain.ts`: framework- and database-independent project and question constructors.
+  - `web.ts`: strict input parsers and route ID validators (UUIDs, positive 32-bit requirement IDs, safe HTTP(S) URLs without embedded credentials, MoSCoW categories, criterion review transitions).
+  - `export.ts`: pure presentation helpers shared by the requirements workspace and the printable report (`displayRequirementId`, `requirementCompletenessLabel`, `priorityLabel`, `reviewStateLabel`).
+  - `project-search.ts`: case- and diacritic-insensitive project name filtering.
+- **Persistence (`database.ts`, `schema.ts`, `repository.ts`, `drizzle/`):**
+  - `database.ts` caches the `pg` connection pool on `globalThis` in development to prevent connection leaks across Hot Reload.
+  - `schema.ts` enforces project isolation at the database level via composite foreign keys (`(project_id, source_id)`, `(project_id, question_id)`, `(project_id, requirement_id)`) and `CHECK` constraints for question resolution states, MoSCoW priority/rationale pairs, and criterion review invariants.
+  - `repository.ts` uses transactions (`FOR UPDATE` row locks on requirement edits and question-link replacements, and `REPEATABLE READ` + `READ ONLY` for consistent PDF report snapshots).
+- **UI & styling (`src/components/`, `src/app/styles/`):**
+  - Reusable client primitives in `src/components/ui/`: `useFormMutation` (standardized `fetch`, pending state, accessible focus-on-error, and `router.refresh()`), `FormError`, `FormSuccess`, `SubmitButton`, `DisclosureSection`, and `EmptyState`.
+  - Domain-scoped form modules under `src/components/projects/`, `src/components/questions/`, `src/components/evidence/`, and `src/components/requirements/`.
+  - Modular CSS under `src/app/styles/` (`tokens.css`, `workspace.css`, `export.css`, `print.css`) imported in deterministic cascade order by `src/app/styles.css`.
 
-- Model unanswered questions and incomplete drafts as valid saved states, not persistence errors.
-- Treat stable IDs as identity; editing requirement wording must not create a new requirement implicitly.
-- Require an explicit user declaration when a requirement change affects meaning; V1 does not attempt semantic detection.
-- Mark linked criteria pending review after a declared meaning change and require an explicit review action to clear that state.
-- Generate PDF content from persisted project data and include enough IDs and links to trace claims back to sources.
-- Keep collaboration, native mobile, offline behavior, and external private-data integrations outside the initial architecture.
+## Local environment and CI
 
-## Planned validation
-
-Before implementation, define automated behavior tests for incomplete drafts, stable IDs, priority rationale, declared meaning changes, and pending criterion review. Add PDF checks that verify required content and trace references are present. These tests are planned; none have been run.
+- Docker Compose runs **only PostgreSQL 18**, bound to `127.0.0.1`, with a named volume at `/var/lib/postgresql`. Credentials live in an ignored `.env` file copied from `.env.example`.
+- No external fonts, image assets, telemetry, or remote services are used by the application.
+- `.github/workflows/ci.yml` runs `npm test` (unit + API route tests), `npm run typecheck`, and `npm run build` on pushes and pull requests targeting `test` and `main`.

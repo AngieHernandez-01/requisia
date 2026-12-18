@@ -1,0 +1,296 @@
+import type { Metadata } from 'next';
+import Link from 'next/link';
+import { notFound, redirect } from 'next/navigation';
+import { PRIVATE_PAGE_ROBOTS } from '../../../lib/seo.ts';
+import { ProjectNoteEditForm, ProjectNoteForm, ProjectSourceEditForm, ProjectSourceForm } from '../../../components/evidence/evidence-forms.tsx';
+import { ProjectAttachmentsPanel } from '../../../components/projects/project-attachments-panel.tsx';
+import { ProjectContextForm, ProjectRenameForm } from '../../../components/projects/project-forms.tsx';
+import { ProjectGlossarySection } from '../../../components/projects/project-glossary-section.tsx';
+import { ProjectGovernancePanel } from '../../../components/projects/project-governance-panel.tsx';
+import { ProjectTemplateSettingsDrawer } from '../../../components/projects/project-template-fields.tsx';
+import { QuestionEditForm, QuestionForm, QuestionResolutionForm, ReopenQuestionButton } from '../../../components/questions/question-forms.tsx';
+import { ConfirmDeleteButton } from '../../../components/ui/confirm-delete-button.tsx';
+import { Breadcrumbs } from '../../../components/ui/breadcrumbs.tsx';
+import { NextStepBar } from '../../../components/ui/next-step-bar.tsx';
+import { ProjectTabs } from '../../../components/ui/project-tabs.tsx';
+import { ProgressBar } from '../../../components/ui/progress-bar.tsx';
+import { resolveActor } from '../../../features/auth/session.ts';
+import { listProjectAttachments, listProjectNotes, listProjectSources, readProject } from '../../../features/discovery/repository.ts';
+import { getDomainPreset, getPrioritizationMeta } from '../../../features/discovery/templates.ts';
+import { projectIdFromRoute } from '../../../features/discovery/web.ts';
+
+export const dynamic = 'force-dynamic';
+
+export const metadata: Metadata = {
+  title: 'Proyecto y levantamiento',
+  robots: PRIVATE_PAGE_ROBOTS,
+};
+
+export default async function ProjectPage({ params }: { params: Promise<{ id?: string }> }) {
+  let id: string;
+  try {
+    id = projectIdFromRoute((await params).id);
+  } catch {
+    notFound();
+  }
+  const actor = await resolveActor();
+  if (actor.status === 'unauthorized') redirect('/login');
+  const project = await readProject(id, actor.userId);
+  if (!project) notFound();
+  const sources = await listProjectSources(id);
+  const notes = await listProjectNotes(id);
+  const projectAttachments = (await listProjectAttachments(id)).filter((att) => att.requirementId === null);
+  const openQuestions = project.questions.filter((question) => question.status === 'open');
+  const resolvedQuestions = project.questions.filter((question) => question.status === 'resolved');
+  const domainPreset = getDomainPreset(project.domain);
+  const priorityMeta = getPrioritizationMeta(project.prioritizationMethod);
+
+  return (
+    <main className="shell detail-shell">
+      <Breadcrumbs items={[{ label: 'Todos los proyectos', href: '/#projects' }, { label: project.name }]} />
+      <section className="intro detail-intro" aria-labelledby="page-title">
+        <div className="detail-intro-header">
+          <div>
+            <p className="eyebrow">ETAPA 1 · LEVANTAMIENTO · {domainPreset.label.toUpperCase()}</p>
+            <h1 id="page-title" className="detail-title">{project.name}</h1>
+            <div className="project-template-badges">
+              <span className="meta-pill">Priorización: {project.customPrioritization?.name || priorityMeta.shortLabel}</span>
+              <ProjectTemplateSettingsDrawer
+                projectId={project.id}
+                initialConfig={{
+                  domain: project.domain,
+                  methodology: project.methodology,
+                  exportStandard: project.exportStandard,
+                  prioritizationMethod: project.prioritizationMethod,
+                  customPrioritization: project.customPrioritization,
+                  writingSyntax: project.writingSyntax,
+                  enabledTools: project.enabledTools,
+                }}
+              />
+            </div>
+          </div>
+          <ProjectTabs projectId={project.id} active="discovery" />
+        </div>
+        <dl className="kpi-strip" aria-label="Resumen del proyecto">
+          <div className="kpi-card">
+            <dt>Preguntas abiertas</dt>
+            <dd className={openQuestions.length > 0 ? 'kpi-warning' : ''}>{openQuestions.length}</dd>
+          </div>
+          <div className="kpi-card">
+            <dt>Resueltas</dt>
+            <dd className={resolvedQuestions.length > 0 ? 'kpi-success' : ''}>{resolvedQuestions.length}</dd>
+          </div>
+          <div className="kpi-card">
+            <dt>Fuentes</dt>
+            <dd>{sources.length}</dd>
+          </div>
+          <div className="kpi-card">
+            <dt>Notas</dt>
+            <dd>{notes.length}</dd>
+          </div>
+        </dl>
+        {project.questions.length > 0 && (
+          <ProgressBar
+            label="Resolución de preguntas"
+            value={resolvedQuestions.length}
+            total={project.questions.length}
+            detail={`${resolvedQuestions.length} de ${project.questions.length} resueltas`}
+          />
+        )}
+        <NextStepBar
+          stageLabel="Siguiente paso recomendado"
+          summary={
+            openQuestions.length > 0
+              ? `Tienes ${openQuestions.length} ${openQuestions.length === 1 ? 'pregunta abierta' : 'preguntas abiertas'} y ${sources.length} ${sources.length === 1 ? 'fuente' : 'fuentes'}. Cuando tengas evidencia base, pasa a redactar requisitos.`
+              : 'Levantamiento al día. Ya puedes convertir esta información en requisitos trazables y priorizados.'
+          }
+          actionLabel="Continuar a Requisitos →"
+          href={`/projects/${project.id}/requirements`}
+        />
+      </section>
+      <div className="detail-grid">
+        <section className="panel questions-panel" aria-labelledby="questions-heading">
+          <div className="section-heading">
+            <h2 id="questions-heading">Preguntas</h2>
+            <span className="count-pill">{openQuestions.length} {openQuestions.length === 1 ? 'pregunta' : 'preguntas'}</span>
+          </div>
+          <section aria-labelledby="open-questions-heading">
+            <h3 id="open-questions-heading" className="question-group-heading">Preguntas abiertas</h3>
+            {openQuestions.length ? (
+              <ul className="question-list">
+                {openQuestions.map((question) => (
+                  <li key={question.id} id={`question-${question.id}`}>
+                    <span className="question-dot" aria-hidden="true" />
+                    <div>
+                      <p>{question.prompt}</p>
+                      <small className="badge badge-warning">ABIERTA · SIN RESPUESTA</small>
+                      <QuestionResolutionForm projectId={project.id} questionId={question.id} />
+                      <div className="item-actions-row">
+                        <QuestionEditForm projectId={project.id} question={question} />
+                        <ConfirmDeleteButton
+                          url={`/api/projects/${project.id}/questions/${question.id}`}
+                          label="Eliminar"
+                          confirmLabel="Confirmar"
+                          toastMessage="Pregunta eliminada."
+                          fallbackError="No se pudo eliminar la pregunta."
+                        />
+                      </div>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="empty-questions">Aún no hay preguntas abiertas.</p>
+            )}
+            <QuestionForm projectId={project.id} />
+          </section>
+          <section className="resolved-questions" aria-labelledby="resolved-questions-heading">
+            <div className="section-heading">
+              <h3 id="resolved-questions-heading">Preguntas resueltas</h3>
+              <span className="count-pill">{resolvedQuestions.length}</span>
+            </div>
+            {resolvedQuestions.length ? (
+              <ul className="question-list resolved-question-list">
+                {resolvedQuestions.map((question) => (
+                  <li key={question.id} id={`question-${question.id}`}>
+                    <span className="question-dot resolved" aria-hidden="true" />
+                    <div>
+                      <p>{question.prompt}</p>
+                      <small className="badge badge-success">RESUELTA</small>
+                      <p className="question-answer">{question.answer}</p>
+                      <div className="item-actions-row">
+                        <ReopenQuestionButton projectId={project.id} questionId={question.id} />
+                        <ConfirmDeleteButton
+                          url={`/api/projects/${project.id}/questions/${question.id}`}
+                          label="Eliminar"
+                          confirmLabel="Confirmar"
+                          toastMessage="Pregunta eliminada."
+                          fallbackError="No se pudo eliminar la pregunta."
+                        />
+                      </div>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            ) : <p className="empty-questions">Aún no hay preguntas resueltas.</p>}
+          </section>
+        </section>
+        <section className="panel context-panel" id="project-context" aria-labelledby="context-heading">
+          <p className="eyebrow">CONTEXTO</p>
+          <h2 id="context-heading">Lo que sabes hasta ahora</h2>
+          <ProjectRenameForm projectId={project.id} name={project.name} />
+          <ProjectContextForm
+            projectId={project.id}
+            problem={project.problem ?? null}
+            affectedPeople={project.affectedPeople ?? null}
+            assumptions={project.assumptions ?? null}
+            constraints={project.constraints ?? null}
+          />
+          <details className="saved-context">
+            <summary>Ver contexto del proyecto</summary>
+            <div className="saved-context-content">
+              <h3>Problema</h3>
+              <p>{project.problem || <span className="muted">Aún no definido</span>}</p>
+              <h3>Personas afectadas</h3>
+              {project.affectedPeople?.length ? (
+                <ul className="people-list">
+                  {project.affectedPeople.map((person) => <li key={person}>{person}</li>)}
+                </ul>
+              ) : <p className="muted">Aún no definido</p>}
+              {project.assumptions?.length ? (
+                <>
+                  <h3>Supuestos</h3>
+                  <ul className="context-bullet-list">
+                    {project.assumptions.map((item) => <li key={item}>{item}</li>)}
+                  </ul>
+                </>
+              ) : null}
+              {project.constraints?.length ? (
+                <>
+                  <h3>Restricciones</h3>
+                  <ul className="context-bullet-list">
+                    {project.constraints.map((item) => <li key={item}>{item}</li>)}
+                  </ul>
+                </>
+              ) : null}
+            </div>
+          </details>
+          <section className="sources-section" aria-labelledby="sources-heading">
+            <div className="section-heading">
+              <h2 id="sources-heading">Fuentes</h2>
+              <span className="count-pill">{sources.length} {sources.length === 1 ? 'fuente' : 'fuentes'}</span>
+            </div>
+            {sources.length ? (
+              <ul className="source-list">
+                {sources.map((source) => (
+                  <li key={source.id} id={`source-${source.id}`}>
+                    <a href={source.url} target="_blank" rel="noopener noreferrer">{source.title}</a>
+                    <small>Se abre en otra pestaña</small>
+                    <div className="item-actions-row">
+                      <ProjectSourceEditForm projectId={project.id} source={source} />
+                      <ConfirmDeleteButton
+                        url={`/api/projects/${project.id}/sources/${source.id}`}
+                        label="Eliminar"
+                        confirmLabel="Confirmar"
+                        toastMessage="Fuente eliminada."
+                        fallbackError="No se pudo eliminar la fuente."
+                      />
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            ) : <p className="empty-sources">Aún no hay fuentes guardadas.</p>}
+            <ProjectSourceForm projectId={project.id} />
+          </section>
+          <section className="danger-zone" aria-label="Eliminar proyecto">
+            <ConfirmDeleteButton
+              url={`/api/projects/${project.id}`}
+              label="Eliminar este proyecto"
+              confirmLabel="Sí, eliminar proyecto"
+              toastMessage="Proyecto eliminado."
+              fallbackError="No se pudo eliminar el proyecto."
+              redirectTo="/"
+            />
+          </section>
+        </section>
+      </div>
+      <section className="panel notes-panel" aria-labelledby="notes-heading">
+        <div className="section-heading">
+          <h2 id="notes-heading">Notas</h2>
+          <span className="count-pill">{notes.length} {notes.length === 1 ? 'nota' : 'notas'}</span>
+        </div>
+        {notes.length ? (
+          <ul className="note-list">
+            {notes.map((note) => (
+              <li key={note.id}>
+                <p>{note.body}</p>
+                <div className="note-links">
+                  {note.sourceId && <Link href={`/projects/${project.id}#source-${note.sourceId}`}>Ir a la fuente vinculada</Link>}
+                  {note.questionId && <Link href={`/projects/${project.id}#question-${note.questionId}`}>Ir a la pregunta vinculada</Link>}
+                </div>
+                <div className="item-actions-row">
+                  <ProjectNoteEditForm projectId={project.id} note={note} sources={sources} questions={project.questions} />
+                  <ConfirmDeleteButton
+                    url={`/api/projects/${project.id}/notes/${note.id}`}
+                    label="Eliminar"
+                    confirmLabel="Confirmar"
+                    toastMessage="Nota eliminada."
+                    fallbackError="No se pudo eliminar la nota."
+                  />
+                </div>
+              </li>
+            ))}
+          </ul>
+        ) : <p className="empty-notes">Aún no hay notas guardadas.</p>}
+        <ProjectNoteForm projectId={project.id} sources={sources} questions={project.questions} />
+      </section>
+      {project.enabledTools.glossary && (
+        <ProjectGlossarySection projectId={project.id} terms={project.glossary} />
+      )}
+      {project.enabledTools.attachments && (
+        <ProjectAttachmentsPanel projectId={project.id} attachments={projectAttachments} />
+      )}
+      <ProjectGovernancePanel projectId={project.id} governance={project.governance} />
+    </main>
+  );
+}
