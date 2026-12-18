@@ -3091,8 +3091,8 @@ select:hover {
   flex-direction: column;
   justify-content: space-between;
   gap: 28px;
-  background: var(--surface-subtle);
-  border-right: 1px solid var(--line);
+  background: linear-gradient(160deg, #171e30 0%, #242e4c 100%);
+  color: #f8fafc;
 }
 
 .auth-aside-brand {
@@ -3102,7 +3102,7 @@ select:hover {
   font-size: 16px;
   font-weight: 700;
   letter-spacing: -0.02em;
-  color: var(--ink);
+  color: #ffffff;
 }
 
 .auth-aside-body {
@@ -3114,9 +3114,9 @@ select:hover {
   margin: 0;
   font-size: 19px;
   font-weight: 650;
-  line-height: 1.35;
+  line-height: 1.38;
   letter-spacing: -0.02em;
-  color: var(--ink);
+  color: #ffffff;
 }
 
 .auth-aside-points {
@@ -3124,7 +3124,7 @@ select:hover {
   margin: 0;
   padding: 0;
   display: grid;
-  gap: 10px;
+  gap: 11px;
 }
 
 .auth-aside-points li {
@@ -3132,7 +3132,7 @@ select:hover {
   padding-left: 16px;
   font-size: 13.5px;
   line-height: 1.45;
-  color: var(--ink-secondary);
+  color: #cbd5e1;
 }
 
 .auth-aside-points li::before {
@@ -3143,7 +3143,7 @@ select:hover {
   width: 6px;
   height: 6px;
   border-radius: 999px;
-  background: var(--accent);
+  background: #818cf8;
 }
 
 .auth-panel {
@@ -3324,14 +3324,12 @@ select:hover {
   .auth-aside {
     padding: 20px 22px;
     gap: 10px;
-    border-right: 0;
-    border-bottom: 1px solid var(--line);
   }
 
   .auth-aside-lead {
-    font-size: 14.5px;
+    font-size: 14px;
     font-weight: 500;
-    color: var(--ink-secondary);
+    color: #cbd5e1;
   }
 
   .auth-aside-points {
