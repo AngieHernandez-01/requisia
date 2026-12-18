@@ -15,6 +15,12 @@ const GOOGLE_ERROR_MESSAGES: Record<string, string> = {
   google_error: 'Ocurrió un error al conectar con Google. Inténtalo de nuevo.',
 };
 
+const BRIEF_POINTS = [
+  'Levantamiento, evidencia y matriz de trazabilidad',
+  'Plantillas ISO/IEC/IEEE 29148 e IEEE 830',
+  'Exportación limpia a PDF, Markdown y CSV',
+] as const;
+
 function GoogleIcon() {
   return (
     <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
@@ -81,109 +87,128 @@ export function AuthForm({
   }
 
   return (
-    <section className="auth-card" aria-labelledby="auth-heading">
-      <header className="auth-header">
-        <BrandLogo size={36} />
-        <h1 id="auth-heading">{isRegister ? 'Crear cuenta' : 'Iniciar sesión'}</h1>
-        <p className="muted">
-          {isRegister
-            ? 'Crea tu espacio personal para guardar tus proyectos en Requisia.'
-            : 'Ingresa para continuar trabajando en tus proyectos.'}
-        </p>
-      </header>
+    <div className="auth-layout">
+      <aside className="auth-aside" aria-label="Resumen de Requisia">
+        <div className="auth-aside-brand">
+          <BrandLogo size={32} />
+          <span>Requisia</span>
+        </div>
 
-      {googleConfigured && (
-        <>
-          <a href="/api/auth/google" className="google-auth-button">
-            <GoogleIcon />
-            <span>Continuar con Google</span>
-          </a>
+        <div className="auth-aside-body">
+          <p className="auth-aside-lead">
+            Organiza requisitos, evidencia y entregas SRS en un solo espacio privado.
+          </p>
+          <ul className="auth-aside-points">
+            {BRIEF_POINTS.map((point) => (
+              <li key={point}>{point}</li>
+            ))}
+          </ul>
+        </div>
+      </aside>
 
-          <div className="auth-divider" role="separator">
-            <span>o</span>
-          </div>
-        </>
-      )}
+      <section className="auth-panel" aria-labelledby="auth-heading">
+        <header className="auth-header">
+          <h1 id="auth-heading">{isRegister ? 'Crear cuenta' : 'Iniciar sesión'}</h1>
+          <p className="muted">
+            {isRegister
+              ? 'Crea tu espacio personal para guardar tus proyectos.'
+              : 'Ingresa para continuar trabajando en tus proyectos.'}
+          </p>
+        </header>
 
-      {oauthError && <p className="form-error" role="alert">{oauthError}</p>}
+        {googleConfigured && (
+          <>
+            <a href="/api/auth/google" className="google-auth-button">
+              <GoogleIcon />
+              <span>Continuar con Google</span>
+            </a>
 
-      <form className="auth-form-fields" onSubmit={submit}>
-        {isRegister && (
+            <div className="auth-divider" role="separator">
+              <span>o</span>
+            </div>
+          </>
+        )}
+
+        {oauthError && <p className="form-error" role="alert">{oauthError}</p>}
+
+        <form className="auth-form-fields" onSubmit={submit}>
+          {isRegister && (
+            <div className="auth-field">
+              <label htmlFor="auth-name">Nombre</label>
+              <input
+                id="auth-name"
+                type="text"
+                name="name"
+                required
+                minLength={2}
+                maxLength={80}
+                autoComplete="name"
+                placeholder="Tu nombre"
+              />
+            </div>
+          )}
+
           <div className="auth-field">
-            <label htmlFor="auth-name">Nombre</label>
+            <label htmlFor="auth-email">Correo electrónico</label>
             <input
-              id="auth-name"
-              type="text"
-              name="name"
+              id="auth-email"
+              type="email"
+              name="email"
               required
-              minLength={2}
-              maxLength={80}
-              autoComplete="name"
-              placeholder="Tu nombre"
+              maxLength={160}
+              autoComplete="email"
+              placeholder="nombre@correo.com"
             />
           </div>
-        )}
 
-        <div className="auth-field">
-          <label htmlFor="auth-email">Correo electrónico</label>
-          <input
-            id="auth-email"
-            type="email"
-            name="email"
-            required
-            maxLength={160}
-            autoComplete="email"
-            placeholder="nombre@correo.com"
-          />
-        </div>
-
-        <div className="auth-field">
-          <label htmlFor="auth-password">Contraseña</label>
-          <div className="auth-password-wrap">
-            <input
-              id="auth-password"
-              type={showPassword ? 'text' : 'password'}
-              name="password"
-              required
-              minLength={isRegister ? 8 : 1}
-              maxLength={128}
-              autoComplete={isRegister ? 'new-password' : 'current-password'}
-              placeholder={isRegister ? 'Mínimo 8 caracteres' : 'Tu contraseña'}
-            />
-            <button
-              type="button"
-              className="auth-password-toggle"
-              onClick={() => setShowPassword((prev) => !prev)}
-              aria-label={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
-              aria-pressed={showPassword}
-            >
-              <EyeIcon visible={showPassword} />
-            </button>
+          <div className="auth-field">
+            <label htmlFor="auth-password">Contraseña</label>
+            <div className="auth-password-wrap">
+              <input
+                id="auth-password"
+                type={showPassword ? 'text' : 'password'}
+                name="password"
+                required
+                minLength={isRegister ? 8 : 1}
+                maxLength={128}
+                autoComplete={isRegister ? 'new-password' : 'current-password'}
+                placeholder={isRegister ? 'Mínimo 8 caracteres' : 'Tu contraseña'}
+              />
+              <button
+                type="button"
+                className="auth-password-toggle"
+                onClick={() => setShowPassword((prev) => !prev)}
+                aria-label={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
+                aria-pressed={showPassword}
+              >
+                <EyeIcon visible={showPassword} />
+              </button>
+            </div>
           </div>
-        </div>
 
-        <FormError error={error} errorRef={errorRef} id="auth-error" />
+          <FormError error={error} errorRef={errorRef} id="auth-error" />
 
-        <div className="auth-submit-wrap">
-          <SubmitButton
-            pending={pending}
-            label={isRegister ? 'Crear cuenta' : 'Entrar'}
-            pendingLabel={isRegister ? 'Creando cuenta…' : 'Entrando…'}
-          />
-        </div>
-      </form>
+          <div className="auth-submit-wrap">
+            <SubmitButton
+              pending={pending}
+              label={isRegister ? 'Crear cuenta' : 'Entrar'}
+              pendingLabel={isRegister ? 'Creando cuenta…' : 'Entrando…'}
+            />
+          </div>
+        </form>
 
-      <p className="auth-switch">
-        {isRegister ? (
-          <>
-            ¿Ya tienes cuenta? <Link href="/login">Inicia sesión</Link>
-          </>
-        ) : (
-          <>
-            ¿No tienes cuenta? <Link href="/register">Regístrate</Link>
-          </>
-        )}
-      </p>
-    </section>
+        <p className="auth-switch">
+          {isRegister ? (
+            <>
+              ¿Ya tienes cuenta? <Link href="/login">Inicia sesión</Link>
+            </>
+          ) : (
+            <>
+              ¿No tienes cuenta? <Link href="/register">Regístrate</Link>
+            </>
+          )}
+        </p>
+      </section>
+    </div>
   );
 }
