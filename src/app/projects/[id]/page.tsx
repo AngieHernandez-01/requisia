@@ -11,6 +11,7 @@ import { ProjectTemplateSettingsDrawer } from '../../../components/projects/proj
 import { QuestionEditForm, QuestionForm, QuestionResolutionForm, ReopenQuestionButton } from '../../../components/questions/question-forms.tsx';
 import { ConfirmDeleteButton } from '../../../components/ui/confirm-delete-button.tsx';
 import { Breadcrumbs } from '../../../components/ui/breadcrumbs.tsx';
+import { DisclosureSection } from '../../../components/ui/disclosure-section.tsx';
 import { NextStepBar } from '../../../components/ui/next-step-bar.tsx';
 import { ProjectTabs } from '../../../components/ui/project-tabs.tsx';
 import { ProgressBar } from '../../../components/ui/progress-bar.tsx';
@@ -284,13 +285,33 @@ export default async function ProjectPage({ params }: { params: Promise<{ id?: s
         ) : <p className="empty-notes">Aún no hay notas guardadas.</p>}
         <ProjectNoteForm projectId={project.id} sources={sources} questions={project.questions} />
       </section>
-      {project.enabledTools.glossary && (
-        <ProjectGlossarySection projectId={project.id} terms={project.glossary} />
-      )}
-      {project.enabledTools.attachments && (
-        <ProjectAttachmentsPanel projectId={project.id} attachments={projectAttachments} />
-      )}
-      <ProjectGovernancePanel projectId={project.id} governance={project.governance} />
+      <div className="secondary-modules-stack">
+        {project.enabledTools.glossary && (
+          <DisclosureSection
+            className="module-disclosure"
+            summary="Glosario del proyecto (IREB)"
+            badge={`${project.glossary.length} ${project.glossary.length === 1 ? 'término' : 'términos'}`}
+          >
+            <ProjectGlossarySection projectId={project.id} terms={project.glossary} />
+          </DisclosureSection>
+        )}
+        {project.enabledTools.attachments && (
+          <DisclosureSection
+            className="module-disclosure"
+            summary="Planos y archivos generales"
+            badge={`${projectAttachments.length} ${projectAttachments.length === 1 ? 'archivo' : 'archivos'}`}
+          >
+            <ProjectAttachmentsPanel projectId={project.id} attachments={projectAttachments} />
+          </DisclosureSection>
+        )}
+        <DisclosureSection
+          className="module-disclosure"
+          summary="Gobernanza, objetivos, riesgos y firmas"
+          badge="Opcional"
+        >
+          <ProjectGovernancePanel projectId={project.id} governance={project.governance} />
+        </DisclosureSection>
+      </div>
     </main>
   );
 }

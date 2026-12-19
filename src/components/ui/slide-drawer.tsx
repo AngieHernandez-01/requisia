@@ -15,11 +15,16 @@ export function SlideDrawer({
 }) {
   useEffect(() => {
     if (!open) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
     function onKeyDown(event: KeyboardEvent) {
       if (event.key === 'Escape') onClose();
     }
     window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', onKeyDown);
+    };
   }, [open, onClose]);
 
   if (!open) return null;
@@ -33,6 +38,7 @@ export function SlideDrawer({
       }}
     >
       <div className="drawer-panel" role="dialog" aria-modal="true" aria-label={title}>
+        <div className="drawer-handle" aria-hidden="true" />
         <div className="drawer-header">
           <h2>{title}</h2>
           <button

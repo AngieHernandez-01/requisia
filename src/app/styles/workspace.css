@@ -2714,6 +2714,17 @@ select:hover {
   cursor: pointer;
 }
 
+.tool-checkbox-item span {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--ink-secondary);
+  font-size: 13.5px;
+  font-weight: 500;
+  line-height: 1.4;
+}
+
 .tool-checkbox-item input[type="checkbox"] {
   width: 16px;
   height: 16px;
@@ -3837,18 +3848,75 @@ select:hover {
     justify-content: center;
   }
 
-  /* Slide-over drawer full width on mobile */
+  /* Slide-over drawer as native mobile bottom sheet */
+  .drawer-backdrop {
+    align-items: flex-end;
+    justify-content: center;
+  }
+
   .drawer-panel {
-    width: 100vw;
+    width: 100%;
+    height: auto;
+    max-height: 90dvh;
     border-left: 0;
+    border-top: 1px solid var(--line);
+    border-radius: 20px 20px 0 0;
+    animation: sheetSlideUp 220ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .drawer-handle {
+    display: block;
+    width: 40px;
+    height: 4px;
+    margin: 10px auto 2px;
+    border-radius: 999px;
+    background: var(--line-strong);
+    flex: 0 0 auto;
   }
 
   .drawer-header {
-    padding: 14px 16px;
+    padding: 10px 16px 12px;
   }
 
   .drawer-body {
-    padding: 16px;
+    padding: 14px 16px 24px;
+  }
+
+  /* Compact, proportional mobile buttons so nothing overflows */
+  .primary-button,
+  .secondary-button,
+  .requirements-link {
+    min-height: 38px;
+    padding: 8px 12px;
+    font-size: 13px;
+    line-height: 1.25;
+    white-space: normal;
+    text-align: center;
+  }
+
+  .compact-button,
+  .edit-ghost-button,
+  .danger-ghost-button,
+  .danger-button {
+    min-height: 34px;
+    padding: 6px 10px;
+    font-size: 12.5px;
+  }
+
+  .project-template-badges {
+    gap: 6px;
+  }
+
+  .requirement-footer-tools {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 100%;
+    gap: 6px;
+  }
+
+  .requirement-footer-tools > * {
+    width: 100%;
+    justify-content: center;
   }
 
   /* Wizard, governance & rich blocks forms */
@@ -3886,4 +3954,230 @@ select:hover {
   .kpi-card dd {
     font-size: 20px;
   }
+}
+
+/* ==========================================================================
+   Multi-Step New Project Wizard & Secondary Collapsible Modules
+   ========================================================================== */
+.drawer-handle {
+  display: none;
+}
+
+@keyframes sheetSlideUp {
+  from {
+    opacity: 0;
+    transform: translateY(28px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes wizardSlideFromRight {
+  from {
+    opacity: 0;
+    transform: translateX(22px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes wizardSlideFromLeft {
+  from {
+    opacity: 0;
+    transform: translateX(-22px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+.wizard-card {
+  display: grid;
+  gap: 14px;
+  overflow: hidden;
+}
+
+.wizard-stepper {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface-subtle);
+}
+
+.wizard-step-pill {
+  min-height: 36px;
+  padding: 6px 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border: 0;
+  border-radius: calc(var(--radius-md) - 3px);
+  background: transparent;
+  color: var(--muted);
+  font: 600 12.5px/1.1 var(--sans);
+  cursor: pointer;
+  transition: background 140ms ease, color 140ms ease, box-shadow 140ms ease;
+}
+
+.wizard-step-pill:hover {
+  color: var(--ink);
+}
+
+.wizard-step-pill.is-active {
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: var(--shadow-xs);
+}
+
+.wizard-step-pill.is-done {
+  color: var(--accent);
+}
+
+.wizard-step-num {
+  width: 20px;
+  height: 20px;
+  border-radius: 999px;
+  display: inline-grid;
+  place-items: center;
+  background: var(--line);
+  color: var(--ink-secondary);
+  font-size: 11px;
+  font-weight: 700;
+  flex: 0 0 auto;
+}
+
+.wizard-step-pill.is-active .wizard-step-num,
+.wizard-step-pill.is-done .wizard-step-num {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+.wizard-slide-forward {
+  animation: wizardSlideFromRight 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.wizard-slide-back {
+  animation: wizardSlideFromLeft 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.wizard-step-body {
+  display: grid;
+  gap: 12px;
+}
+
+.wizard-step-header {
+  display: grid;
+  gap: 4px;
+}
+
+.wizard-step-header h2 {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.wizard-field {
+  display: grid;
+  gap: 6px;
+}
+
+.wizard-preset-chip {
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface-subtle);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+.wizard-preset-chip strong {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.wizard-summary-box {
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface-subtle);
+  display: grid;
+  gap: 8px;
+}
+
+.wizard-summary-box > div {
+  display: grid;
+  gap: 2px;
+}
+
+.wizard-summary-box span {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--muted);
+}
+
+.wizard-summary-box strong {
+  font-size: 13.5px;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+.wizard-footer {
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.wizard-footer > * {
+  width: 100%;
+  justify-content: center;
+}
+
+@media (max-width: 919px) {
+  .template-preview-card {
+    display: none;
+  }
+}
+
+.secondary-modules-stack {
+  margin-top: 18px;
+  display: grid;
+  gap: 12px;
+}
+
+.module-disclosure {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-xs);
+  overflow: hidden;
+}
+
+.module-disclosure > summary {
+  padding: 14px 16px;
+}
+
+.module-disclosure > :not(summary) {
+  margin-top: 0 !important;
+  border: 0 !important;
+  border-top: 1px solid var(--line) !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
 }
