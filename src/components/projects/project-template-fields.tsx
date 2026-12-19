@@ -200,62 +200,105 @@ export function ProjectTemplateFields({
         </div>
       )}
 
-      <div className="modules-section">
-        <div className="modules-section-header">
-          <span className="modules-section-title">Secciones que quieres usar en este proyecto</span>
-          <p className="field-hint">Activa solo lo que necesites; puedes cambiarlo después.</p>
-        </div>
-        <div className="module-toggle-grid">
-          {TOOL_TOGGLES.map((tool) => {
-            const active = value.enabledTools[tool.key];
-            return (
-              <label key={tool.key} className={`module-toggle-card${active ? ' is-active' : ''}`}>
+      {(() => {
+        const enabledCount = TOOL_TOGGLES.filter((tool) => value.enabledTools[tool.key]).length;
+        const anyToolEnabled = enabledCount > 0;
+
+        function toggleAllTools(enable: boolean) {
+          onChange({
+            ...value,
+            enabledTools: {
+              attachments: enable,
+              measurements: enable,
+              checklist: enable,
+              customTables: enable,
+              nfrIso25010: enable,
+              glossary: enable,
+              assumptionsConstraints: enable,
+            },
+          });
+        }
+
+        return (
+          <div className="settings-group-card">
+            <div className="settings-group-master">
+              <div className="settings-row-copy">
+                <strong>Herramientas técnicas del proyecto</strong>
+                <small>
+                  {anyToolEnabled
+                    ? `${enabledCount} de ${TOOL_TOGGLES.length} activas. Apaga esto si solo necesitas un proyecto simple.`
+                    : 'Modo simple: solo usarás contexto, preguntas y requisitos básicos.'}
+                </small>
+              </div>
+              <label className="ui-switch" aria-label="Activar o desactivar todas las herramientas técnicas">
                 <input
                   type="checkbox"
-                  checked={active}
-                  onChange={(e) =>
-                    onChange({
-                      ...value,
-                      enabledTools: { ...value.enabledTools, [tool.key]: e.target.checked },
-                    })
-                  }
+                  checked={anyToolEnabled}
+                  onChange={(e) => toggleAllTools(e.target.checked)}
                 />
-                <div className="module-toggle-copy">
-                  <strong>{tool.label}</strong>
-                  <small>{tool.description}</small>
-                </div>
+                <span className="ui-switch-track" aria-hidden="true" />
               </label>
-            );
-          })}
-        </div>
-      </div>
+            </div>
+
+            {anyToolEnabled && (
+              <div className="settings-rows-list">
+                {TOOL_TOGGLES.map((tool) => {
+                  const active = value.enabledTools[tool.key];
+                  return (
+                    <div key={tool.key} className="settings-row">
+                      <div className="settings-row-copy">
+                        <strong>{tool.label}</strong>
+                        <small>{tool.description}</small>
+                      </div>
+                      <label className="ui-switch" aria-label={tool.label}>
+                        <input
+                          type="checkbox"
+                          checked={active}
+                          onChange={(e) =>
+                            onChange({
+                              ...value,
+                              enabledTools: { ...value.enabledTools, [tool.key]: e.target.checked },
+                            })
+                          }
+                        />
+                        <span className="ui-switch-track" aria-hidden="true" />
+                      </label>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        );
+      })()}
 
       {showStarterQuestionsOption && onIncludeStarterQuestionsChange && (
-        <div className={`starter-questions-box${includeStarterQuestions ? ' is-active' : ''}`}>
-          <label className="starter-questions-toggle">
-            <input
-              type="checkbox"
-              checked={includeStarterQuestions}
-              onChange={(e) => onIncludeStarterQuestionsChange(e.target.checked)}
-            />
-            <div className="module-toggle-copy">
-              <strong>Crear {domainPreset.starterQuestions.length} preguntas guía de arranque</strong>
+        <div className="settings-group-card">
+          <div className="settings-group-master">
+            <div className="settings-row-copy">
+              <strong>Agregar {domainPreset.starterQuestions.length} preguntas guía al crear el proyecto</strong>
               <small>
-                Se guardarán automáticamente como preguntas abiertas en tu proyecto para ayudarte a empezar (puedes responderlas, editarlas o borrarlas).
+                Requisia las crea automáticamente en tu sección de Preguntas para ayudarte a arrancar (puedes editarlas o borrarlas).
               </small>
             </div>
-          </label>
+            <label className="ui-switch" aria-label="Agregar preguntas guía iniciales">
+              <input
+                type="checkbox"
+                checked={includeStarterQuestions}
+                onChange={(e) => onIncludeStarterQuestionsChange(e.target.checked)}
+              />
+              <span className="ui-switch-track" aria-hidden="true" />
+            </label>
+          </div>
 
-          {includeStarterQuestions && (
-            <div className="starter-questions-preview">
-              <span className="starter-preview-label">Preguntas que se agregarán:</span>
-              <ol>
-                {domainPreset.starterQuestions.map((question) => (
-                  <li key={question}>{question}</li>
-                ))}
-              </ol>
-            </div>
-          )}
+          <details className="starter-preview-details" open={includeStarterQuestions}>
+            <summary>Ver las {domainPreset.starterQuestions.length} preguntas sugeridas</summary>
+            <ol className="starter-preview-list">
+              {domainPreset.starterQuestions.map((question) => (
+                <li key={question}>{question}</li>
+              ))}
+            </ol>
+          </details>
         </div>
       )}
     </div>

@@ -239,8 +239,8 @@ export function ProjectForm() {
 
         <FormError error={error} errorRef={errorRef} id="project-error" />
 
-        <div className="wizard-footer">
-          {step > 0 ? (
+        <div className={`wizard-footer${step === 0 ? ' is-single' : ''}`}>
+          {step > 0 && (
             <button
               type="button"
               className="secondary-button wizard-nav-btn"
@@ -248,21 +248,19 @@ export function ProjectForm() {
             >
               Atrás
             </button>
-          ) : (
-            <button
-              type="button"
-              className="secondary-button wizard-nav-btn"
-              onClick={() => goToStep(1)}
-            >
-              Personalizar
-            </button>
           )}
 
-          {step === 1 ? (
+          {step < 2 ? (
             <button
               type="button"
               className="primary-button wizard-nav-btn"
-              onClick={() => goToStep(2)}
+              onClick={() => {
+                if (step === 0 && !name.trim()) {
+                  document.getElementById('project-name')?.focus();
+                  return;
+                }
+                goToStep((step + 1) as 1 | 2);
+              }}
             >
               Siguiente
             </button>

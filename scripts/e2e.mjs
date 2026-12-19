@@ -30,11 +30,13 @@ try {
   await createLink.click();
   await page.waitForURL(/\/projects\/new$/);
   await page.getByRole('heading', { name: 'Nuevo proyecto', level: 1 }).waitFor();
-  const createButton = page.getByRole('button', { name: 'Crear proyecto' });
-  const createBounds = await createButton.boundingBox();
-  assert.ok(createBounds && createBounds.y >= 0 && createBounds.y + createBounds.height <= 690, 'the create submit button must fit in the initial 320×690 viewport');
+  const nextStepButton = page.getByRole('button', { name: 'Siguiente' });
+  const nextBounds = await nextStepButton.boundingBox();
+  assert.ok(nextBounds && nextBounds.y >= 0 && nextBounds.y + nextBounds.height <= 690, 'the wizard next button must fit in the initial 320×690 viewport');
 
-  await page.getByRole('button', { name: 'Personalizar' }).click();
+  const name = `Prueba ${randomUUID()}`;
+  await page.getByLabel('Nombre del proyecto').fill(name);
+  await nextStepButton.click();
   await page.getByRole('heading', { name: '2. Plantilla y metodología', level: 2 }).waitFor();
   await page.getByRole('button', { name: 'Siguiente' }).click();
   await page.getByRole('heading', { name: '3. Contexto inicial (opcional)', level: 2 }).waitFor();
@@ -49,13 +51,10 @@ try {
   assert.equal(await page.getByLabel(/¿A quién afecta\?/).inputValue(), 'Personas de prueba', 'navigating between wizard steps must retain people input');
   await page.getByLabel(/¿Qué problema quieres comprender\?/).fill('');
   await page.getByLabel(/¿A quién afecta\?/).fill('');
-  await page.getByRole('button', { name: /Básico/ }).click();
   await assertNoHorizontalOverflow(page, 390, 844);
   await assertNoHorizontalOverflow(page, 320, 690);
 
-  const name = `Prueba ${randomUUID()}`;
-  await page.getByLabel('Nombre del proyecto').fill(name);
-  await createButton.click();
+  await page.getByRole('button', { name: 'Crear proyecto' }).click();
   await page.waitForURL(/\/projects\/[0-9a-f-]+$/);
   const projectUrl = page.url();
   await assertNoHorizontalOverflow(page, 320, 690);
