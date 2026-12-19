@@ -92,7 +92,7 @@ export default async function RequirementsPage({ params }: { params: Promise<{ i
               ? 'Crea tu primer requisito abajo para comenzar a estructurar el documento entregable.'
               : `${readyCount} de ${requirements.length} requisitos completos y priorizados. Revisa la trazabilidad y genera el entregable final.`
           }
-          actionLabel="Revisar y Exportar SRS →"
+          actionLabel="Revisar y Exportar SRS"
           href={`/projects/${id}/requirements/export`}
         />
       </section>

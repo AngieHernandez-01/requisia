@@ -34,17 +34,17 @@ try {
   const createBounds = await createButton.boundingBox();
   assert.ok(createBounds && createBounds.y >= 0 && createBounds.y + createBounds.height <= 690, 'the create submit button must fit in the initial 320×690 viewport');
 
-  await page.getByRole('button', { name: 'Personalizar →' }).click();
+  await page.getByRole('button', { name: 'Personalizar' }).click();
   await page.getByRole('heading', { name: '2. Plantilla y metodología', level: 2 }).waitFor();
-  await page.getByRole('button', { name: 'Siguiente →' }).click();
+  await page.getByRole('button', { name: 'Siguiente' }).click();
   await page.getByRole('heading', { name: '3. Contexto inicial (opcional)', level: 2 }).waitFor();
 
   const problemField = page.getByLabel(/¿Qué problema quieres comprender\?/);
   const peopleField = page.getByLabel(/¿A quién afecta\?/);
   await problemField.fill('Contexto temporal de prueba');
   await peopleField.fill('Personas de prueba');
-  await page.getByRole('button', { name: '← Atrás' }).click();
-  await page.getByRole('button', { name: 'Siguiente →' }).click();
+  await page.getByRole('button', { name: 'Atrás' }).click();
+  await page.getByRole('button', { name: 'Siguiente' }).click();
   assert.equal(await page.getByLabel(/¿Qué problema quieres comprender\?/).inputValue(), 'Contexto temporal de prueba', 'navigating between wizard steps must retain problem input');
   assert.equal(await page.getByLabel(/¿A quién afecta\?/).inputValue(), 'Personas de prueba', 'navigating between wizard steps must retain people input');
   await page.getByLabel(/¿Qué problema quieres comprender\?/).fill('');

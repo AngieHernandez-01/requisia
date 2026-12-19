@@ -246,7 +246,7 @@ export function ProjectForm() {
               className="secondary-button wizard-nav-btn"
               onClick={() => goToStep((step - 1) as 0 | 1)}
             >
-              ← Atrás
+              Atrás
             </button>
           ) : (
             <button
@@ -254,7 +254,7 @@ export function ProjectForm() {
               className="secondary-button wizard-nav-btn"
               onClick={() => goToStep(1)}
             >
-              Personalizar →
+              Personalizar
             </button>
           )}
 
@@ -264,7 +264,7 @@ export function ProjectForm() {
               className="primary-button wizard-nav-btn"
               onClick={() => goToStep(2)}
             >
-              Siguiente →
+              Siguiente
             </button>
           ) : (
             <SubmitButton pending={pending} label="Crear proyecto" pendingLabel="Creando…" />

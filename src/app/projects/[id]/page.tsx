@@ -105,7 +105,7 @@ export default async function ProjectPage({ params }: { params: Promise<{ id?: s
               ? `Tienes ${openQuestions.length} ${openQuestions.length === 1 ? 'pregunta abierta' : 'preguntas abiertas'} y ${sources.length} ${sources.length === 1 ? 'fuente' : 'fuentes'}. Cuando tengas evidencia base, pasa a redactar requisitos.`
               : 'Levantamiento al día. Ya puedes convertir esta información en requisitos trazables y priorizados.'
           }
-          actionLabel="Continuar a Requisitos →"
+          actionLabel="Continuar a Requisitos"
           href={`/projects/${project.id}/requirements`}
         />
       </section>

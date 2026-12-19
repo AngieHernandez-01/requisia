@@ -23,14 +23,18 @@ import { FormError, SubmitButton } from '../ui/form-feedback.tsx';
 import { SlideDrawer } from '../ui/slide-drawer.tsx';
 import { useFormMutation } from '../ui/use-form-mutation.ts';
 
-const TOOL_TOGGLES: readonly { key: keyof ProjectEnabledTools; label: string }[] = [
-  { key: 'attachments', label: 'Planos e imágenes adjuntas' },
-  { key: 'measurements', label: 'Medidas y parámetros numéricos' },
-  { key: 'checklist', label: 'Checklists interactivos' },
-  { key: 'customTables', label: 'Tablas personalizadas' },
-  { key: 'nfrIso25010', label: 'Calidad NFR (ISO/IEC 25010:2023)' },
-  { key: 'glossary', label: 'Glosario de términos (IREB)' },
-  { key: 'assumptionsConstraints', label: 'Supuestos y restricciones' },
+const TOOL_TOGGLES: readonly {
+  key: keyof ProjectEnabledTools;
+  label: string;
+  description: string;
+}[] = [
+  { key: 'attachments', label: 'Planos y archivos', description: 'Imágenes, diagramas o PDFs' },
+  { key: 'measurements', label: 'Medidas y cifras', description: 'Dimensiones, tiempos o límites' },
+  { key: 'checklist', label: 'Checklists', description: 'Listas de verificación por requisito' },
+  { key: 'customTables', label: 'Tablas personalizadas', description: 'Cuadros técnicos editables' },
+  { key: 'nfrIso25010', label: 'Calidad ISO 25010', description: 'Categorías no funcionales (NFR)' },
+  { key: 'glossary', label: 'Glosario', description: 'Definiciones clave del proyecto' },
+  { key: 'assumptionsConstraints', label: 'Supuestos y restricciones', description: 'Límites y condiciones base' },
 ];
 
 export function ProjectTemplateFields({
@@ -196,42 +200,62 @@ export function ProjectTemplateFields({
         </div>
       )}
 
-      <fieldset className="tools-fieldset">
-        <legend>Herramientas y bloques activos en el proyecto</legend>
-        <div className="tools-checkbox-grid">
-          {TOOL_TOGGLES.map((tool) => (
-            <label key={tool.key} className="tool-checkbox-item">
-              <input
-                type="checkbox"
-                checked={value.enabledTools[tool.key]}
-                onChange={(e) =>
-                  onChange({
-                    ...value,
-                    enabledTools: { ...value.enabledTools, [tool.key]: e.target.checked },
-                  })
-                }
-              />
-              <span>{tool.label}</span>
-            </label>
-          ))}
+      <div className="modules-section">
+        <div className="modules-section-header">
+          <span className="modules-section-title">Secciones que quieres usar en este proyecto</span>
+          <p className="field-hint">Activa solo lo que necesites; puedes cambiarlo después.</p>
         </div>
-      </fieldset>
+        <div className="module-toggle-grid">
+          {TOOL_TOGGLES.map((tool) => {
+            const active = value.enabledTools[tool.key];
+            return (
+              <label key={tool.key} className={`module-toggle-card${active ? ' is-active' : ''}`}>
+                <input
+                  type="checkbox"
+                  checked={active}
+                  onChange={(e) =>
+                    onChange({
+                      ...value,
+                      enabledTools: { ...value.enabledTools, [tool.key]: e.target.checked },
+                    })
+                  }
+                />
+                <div className="module-toggle-copy">
+                  <strong>{tool.label}</strong>
+                  <small>{tool.description}</small>
+                </div>
+              </label>
+            );
+          })}
+        </div>
+      </div>
 
       {showStarterQuestionsOption && onIncludeStarterQuestionsChange && (
-        <div className="starter-questions-box">
-          <label className="tool-checkbox-item">
+        <div className={`starter-questions-box${includeStarterQuestions ? ' is-active' : ''}`}>
+          <label className="starter-questions-toggle">
             <input
               type="checkbox"
               checked={includeStarterQuestions}
               onChange={(e) => onIncludeStarterQuestionsChange(e.target.checked)}
             />
-            <span>
-              <strong>Incluir {domainPreset.starterQuestions.length} preguntas guía iniciales</strong> para {domainPreset.label}
-            </span>
+            <div className="module-toggle-copy">
+              <strong>Crear {domainPreset.starterQuestions.length} preguntas guía de arranque</strong>
+              <small>
+                Se guardarán automáticamente como preguntas abiertas en tu proyecto para ayudarte a empezar (puedes responderlas, editarlas o borrarlas).
+              </small>
+            </div>
           </label>
-          <p className="field-hint">
-            Se crean abiertas y sin respuestas inventadas para ayudarte a arrancar el análisis de inmediato (puedes editarlas o borrarlas).
-          </p>
+
+          {includeStarterQuestions && (
+            <div className="starter-questions-preview">
+              <span className="starter-preview-label">Preguntas que se agregarán:</span>
+              <ol>
+                {domainPreset.starterQuestions.map((question) => (
+                  <li key={question}>{question}</li>
+                ))}
+              </ol>
+            </div>
+          )}
         </div>
       )}
     </div>
