@@ -262,3 +262,30 @@ test('PUT governance routes validate IDs and payloads with 400', async () => {
     params: Promise.resolve({ id: VALID_UUID, requirementId: '1' }),
   })).status, 400);
 });
+
+test('project sub-routes reject unauthenticated requests with 401 when REQUIRE_AUTH=true', async () => {
+  const previous = process.env.REQUIRE_AUTH;
+  process.env.REQUIRE_AUTH = 'true';
+  try {
+    const p = { params: Promise.resolve({ id: VALID_UUID }) };
+    const pr = { params: Promise.resolve({ id: VALID_UUID, requirementId: '1' }) };
+    const pq = { params: Promise.resolve({ id: VALID_UUID, questionId: SECOND_UUID }) };
+    const pa = { params: Promise.resolve({ id: VALID_UUID, attachmentId: SECOND_UUID }) };
+    const responses = await Promise.all([
+      postRequirement(jsonRequest({ statement: 'El sistema debe registrar reservas.' }), p),
+      deleteRequirementRoute(new Request('http://127.0.0.1/x', { method: 'DELETE' }), pr),
+      putPriority(jsonRequest({ category: 'must', rationale: 'Clave.' }, 'PUT'), pr),
+      deleteQuestionRoute(new Request('http://127.0.0.1/x', { method: 'DELETE' }), pq),
+      reopenQuestion(new Request('http://127.0.0.1/x', { method: 'DELETE' }), pq),
+      getAttachmentsRoute(new Request('http://127.0.0.1/x'), p),
+      getAttachmentBinaryRoute(new Request('http://127.0.0.1/x'), pa),
+      deleteAttachmentRoute(new Request('http://127.0.0.1/x', { method: 'DELETE' }), pa),
+      renameProjectRoute(jsonRequest({ name: 'Otro nombre' }, 'PUT'), p),
+      putGlossaryRoute(jsonRequest({ terms: [] }, 'PUT'), p),
+    ]);
+    assert.deepEqual(responses.map((r) => r.status), responses.map(() => 401));
+  } finally {
+    if (previous === undefined) delete process.env.REQUIRE_AUTH;
+    else process.env.REQUIRE_AUTH = previous;
+  }
+});

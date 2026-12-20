@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server.js';
+import { denyProjectAccess } from '../../../../../../features/auth/project-access.ts';
 import { deleteProjectAttachment, readProjectAttachmentBinary } from '../../../../../../features/discovery/repository.ts';
 import { attachmentIdFromRoute, isImageMimeType, projectIdFromRoute } from '../../../../../../features/discovery/web.ts';
 
@@ -18,6 +19,8 @@ export async function GET(_request: Request, context: { params: Promise<{ id?: s
   } catch (error) {
     return NextResponse.json({ error: error instanceof Error ? error.message : 'ID no válido' }, { status: 400 });
   }
+  const denied = await denyProjectAccess(projectId);
+  if (denied) return denied;
   try {
     const row = await readProjectAttachmentBinary(projectId, attachmentId);
     if (!row) {
@@ -50,6 +53,8 @@ export async function DELETE(_request: Request, context: { params: Promise<{ id?
   } catch (error) {
     return NextResponse.json({ error: error instanceof Error ? error.message : 'ID no válido' }, { status: 400 });
   }
+  const denied = await denyProjectAccess(projectId);
+  if (denied) return denied;
   try {
     const deleted = await deleteProjectAttachment(projectId, attachmentId);
     return deleted

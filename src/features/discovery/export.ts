@@ -181,7 +181,9 @@ export function projectSlug(name: string): string {
 }
 
 function csvCell(value: string): string {
-  const safe = value.replaceAll('"', '""');
+  // Prefix cells spreadsheet apps would evaluate as formulas (CSV injection).
+  const neutralized = /^[=+\-@\t\r]/.test(value) ? `'${value}` : value;
+  const safe = neutralized.replaceAll('"', '""');
   return /[",\r\n]/.test(safe) ? `"${safe}"` : safe;
 }
 

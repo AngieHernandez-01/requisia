@@ -57,8 +57,10 @@ export async function GET(request: Request) {
       email?: string;
       name?: string;
       picture?: string;
+      verified_email?: boolean;
     };
-    if (!profile.id || !profile.email) {
+    // An unverified email must never be linked to an existing account with the same address.
+    if (!profile.id || !profile.email || profile.verified_email !== true) {
       return NextResponse.redirect(`${baseUrl}/login?error=google_profile_failed`);
     }
 

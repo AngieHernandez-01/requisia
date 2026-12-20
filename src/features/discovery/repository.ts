@@ -23,6 +23,12 @@ function projectOwnerCondition(userId?: string | null) {
   return userId === null ? isNull(projects.userId) : eq(projects.userId, userId);
 }
 
+export async function isProjectAccessible(id: string, userId: string | null): Promise<boolean> {
+  const [row] = await getDatabase().select({ id: projects.id }).from(projects)
+    .where(and(eq(projects.id, id), projectOwnerCondition(userId))).limit(1);
+  return row !== undefined;
+}
+
 export async function listProjects(userId?: string | null) {
   const ownerWhere = projectOwnerCondition(userId);
   const query = getDatabase().select({ id: projects.id, name: projects.name, createdAt: projects.createdAt })

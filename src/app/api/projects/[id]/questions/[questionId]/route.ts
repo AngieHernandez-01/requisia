@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server.js';
+import { denyProjectAccess } from '../../../../../../features/auth/project-access.ts';
 import { deleteProjectQuestion, updateProjectQuestion } from '../../../../../../features/discovery/repository.ts';
 import { parseQuestionInput, projectIdFromRoute, questionIdFromRoute } from '../../../../../../features/discovery/web.ts';
 
@@ -19,6 +20,8 @@ export async function PATCH(request: Request, context: { params: Promise<{ id?: 
       : error instanceof Error ? error.message : 'Datos de la pregunta no válidos';
     return NextResponse.json({ error: message }, { status: 400 });
   }
+  const denied = await denyProjectAccess(projectId);
+  if (denied) return denied;
   try {
     const updated = await updateProjectQuestion(projectId, questionId, input.prompt);
     return updated
@@ -39,6 +42,8 @@ export async function DELETE(_request: Request, context: { params: Promise<{ id?
   } catch (error) {
     return NextResponse.json({ error: error instanceof Error ? error.message : 'ID no válido' }, { status: 400 });
   }
+  const denied = await denyProjectAccess(projectId);
+  if (denied) return denied;
   try {
     const result = await deleteProjectQuestion(projectId, questionId);
     if (result.result === 'missing') return NextResponse.json({ error: 'No se encontró la pregunta en este proyecto' }, { status: 404 });

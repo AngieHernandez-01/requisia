@@ -74,6 +74,17 @@ test('exports project slug, Markdown report, and RFC 4180 CSV with UTF-8 BOM', (
   assert.match(csv, /REQ-001,No funcional \(NFR\),"Reservar cámara, ""sin conflictos""\."/);
 });
 
+test('CSV export neutralizes spreadsheet formula injection', () => {
+  const base = { id: 'f47ac10b-58cc-4372-a567-0e02b2c3d479', name: 'P', problem: null, affectedPeople: [], sources: [], questions: [] };
+  const csv = buildTraceabilityCsv({
+    ...base,
+    requirements: [{ id: 1, statement: '=HYPERLINK("http://evil.test","x")', kind: 'functional', sourceId: null, sourceTitle: null, sourceUrl: null, acceptanceCriterion: '+1+1', criterionReviewState: 'reviewed', criterionReviewRevision: 1, priority: null, priorityRationale: null, questionLinks: [] }],
+  } as unknown as Parameters<typeof buildTraceabilityCsv>[0]);
+  assert.match(csv, /"'=HYPERLINK\(""http:\/\/evil\.test"",""x""\)"/);
+  assert.match(csv, /'\+1\+1/);
+  assert.doesNotMatch(csv, /(^|,)[=+@]/m);
+});
+
 test('exports requirement measurements, checklists, custom tables, and attachments in Markdown', () => {
   const md = buildMarkdownReport({
     id: 'f47ac10b-58cc-4372-a567-0e02b2c3d479',

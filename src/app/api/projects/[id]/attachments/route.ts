@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server.js';
+import { denyProjectAccess } from '../../../../../features/auth/project-access.ts';
 import { listProjectAttachments, saveProjectAttachment } from '../../../../../features/discovery/repository.ts';
 import {
   ALLOWED_ATTACHMENT_MIME_TYPES,
@@ -21,6 +22,8 @@ export async function GET(_request: Request, context: { params: Promise<{ id?: s
   } catch (error) {
     return NextResponse.json({ error: error instanceof Error ? error.message : 'ID de proyecto no válido' }, { status: 400 });
   }
+  const denied = await denyProjectAccess(projectId);
+  if (denied) return denied;
   try {
     const items = await listProjectAttachments(projectId);
     return NextResponse.json(items);
@@ -34,6 +37,10 @@ export async function POST(request: Request, context: { params: Promise<{ id?: s
   let formData: FormData;
   try {
     projectId = projectIdFromRoute((await context.params).id);
+    // shortcut: trusts Content-Length; chunked bodies without it are still buffered, enforce a proxy body limit if that matters.
+    if (Number(request.headers.get('content-length') ?? 0) > MAX_ATTACHMENT_BYTES + 64 * 1024) {
+      return NextResponse.json({ error: 'El archivo supera el límite de 5 MB' }, { status: 413 });
+    }
     formData = await request.formData();
   } catch (error) {
     return NextResponse.json({ error: error instanceof Error ? error.message : 'Solicitud de carga no válida' }, { status: 400 });
@@ -75,6 +82,8 @@ export async function POST(request: Request, context: { params: Promise<{ id?: s
     }
   }
 
+  const denied = await denyProjectAccess(projectId);
+  if (denied) return denied;
   try {
     const buffer = Buffer.from(await rawFile.arrayBuffer());
     const saved = await saveProjectAttachment(projectId, {

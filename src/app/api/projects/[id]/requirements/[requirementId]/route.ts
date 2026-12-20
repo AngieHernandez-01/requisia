@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server.js';
+import { denyProjectAccess } from '../../../../../../features/auth/project-access.ts';
 import { deleteProjectRequirement, updateProjectRequirement } from '../../../../../../features/discovery/repository.ts';
 import { parseRequirementInput, projectIdFromRoute, requirementIdFromRoute } from '../../../../../../features/discovery/web.ts';
 
@@ -25,6 +26,8 @@ export async function PATCH(request: Request, context: { params: Promise<{ id?: 
     sourceId: Object.hasOwn(record, 'sourceId'),
     acceptanceCriterion: Object.hasOwn(record, 'acceptanceCriterion'),
   };
+  const denied = await denyProjectAccess(projectId);
+  if (denied) return denied;
   try {
     const requirement = await updateProjectRequirement(projectId, requirementId, input, fields);
     return requirement
@@ -48,6 +51,8 @@ export async function DELETE(_request: Request, context: { params: Promise<{ id?
   } catch (error) {
     return NextResponse.json({ error: error instanceof Error ? error.message : 'ID no válido' }, { status: 400 });
   }
+  const denied = await denyProjectAccess(projectId);
+  if (denied) return denied;
   try {
     const deleted = await deleteProjectRequirement(projectId, requirementId);
     return deleted

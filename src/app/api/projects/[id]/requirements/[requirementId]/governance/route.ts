@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server.js';
+import { denyProjectAccess } from '../../../../../../../features/auth/project-access.ts';
 import { saveRequirementGovernance } from '../../../../../../../features/discovery/repository.ts';
 import {
   parseRequirementGovernanceInput,
@@ -23,6 +24,8 @@ export async function PUT(request: Request, context: { params: Promise<{ id?: st
       { status: 400 },
     );
   }
+  const denied = await denyProjectAccess(projectId);
+  if (denied) return denied;
   try {
     const updated = await saveRequirementGovernance(projectId, requirementId, input);
     return updated
