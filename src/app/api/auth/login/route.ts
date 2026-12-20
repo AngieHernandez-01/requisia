@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server.js';
+import { clientIp, RATE_LIMITS, rateLimitExceeded } from '../../../../features/auth/rate-limit.ts';
 import { parseLoginInput } from '../../../../features/auth/crypto.ts';
 import { authenticateUser, setSessionCookie } from '../../../../features/auth/session.ts';
 
@@ -15,6 +16,11 @@ export async function POST(request: Request) {
     );
   }
   try {
+    const limited = await rateLimitExceeded([
+      { key: `login:email:${input.email}`, rule: RATE_LIMITS.loginPerEmail },
+      { key: `login:ip:${clientIp(request)}`, rule: RATE_LIMITS.loginPerIp },
+    ]);
+    if (limited) return limited;
     const outcome = await authenticateUser(input);
     if (outcome.result === 'invalid_credentials') {
       return NextResponse.json({ error: 'Correo o contraseña incorrectos' }, { status: 401 });

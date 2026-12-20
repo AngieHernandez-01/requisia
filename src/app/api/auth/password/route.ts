@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server.js';
+import { RATE_LIMITS, rateLimitExceeded } from '../../../../features/auth/rate-limit.ts';
 import { parsePasswordChangeInput } from '../../../../features/auth/crypto.ts';
 import { getCurrentUserProfile, updateUserPassword } from '../../../../features/auth/session.ts';
 
@@ -19,6 +20,8 @@ export async function POST(request: Request) {
     );
   }
   try {
+    const limited = await rateLimitExceeded([{ key: `password:user:${profile.id}`, rule: RATE_LIMITS.passwordChangePerUser }]);
+    if (limited) return limited;
     const outcome = await updateUserPassword(profile.id, input);
     if (outcome.result === 'invalid_current_password') {
       return NextResponse.json({ error: 'La contraseña actual no es correcta' }, { status: 400 });
