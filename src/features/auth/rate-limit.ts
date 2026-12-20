@@ -11,8 +11,9 @@ const FIFTEEN_MINUTES = 15 * 60 * 1000;
 const ONE_HOUR = 60 * 60 * 1000;
 
 export const RATE_LIMITS = {
-  loginPerEmail: { limit: 10, windowMs: FIFTEEN_MINUTES },
-  loginPerIp: { limit: 30, windowMs: FIFTEEN_MINUTES },
+  // Login limits count failed attempts only, so many people behind one shared IP (a classroom) can still sign in.
+  loginFailuresPerEmail: { limit: 10, windowMs: FIFTEEN_MINUTES },
+  loginFailuresPerIp: { limit: 100, windowMs: FIFTEEN_MINUTES },
   registerPerIp: { limit: 5, windowMs: ONE_HOUR },
   passwordChangePerUser: { limit: 5, windowMs: FIFTEEN_MINUTES },
 } as const satisfies Record<string, RateLimitRule>;
@@ -45,17 +46,29 @@ export async function consumeRateLimit(key: string, rule: RateLimitRule): Promis
   return attempts <= rule.limit;
 }
 
+/** Reports whether `key` already reached its limit in the current window, without counting an attempt. */
+export async function isRateLimited(key: string, rule: RateLimitRule): Promise<boolean> {
+  const windowSeconds = Math.ceil(rule.windowMs / 1000);
+  const result = await getDatabase().execute<{ attempts: number }>(sql`
+    SELECT attempts FROM auth_rate_limits
+    WHERE key = ${key} AND window_started_at > now() - make_interval(secs => ${windowSeconds})
+  `);
+  return Number(result.rows[0]?.attempts ?? 0) >= rule.limit;
+}
+
+export function tooManyAttemptsResponse(rule: RateLimitRule): NextResponse {
+  return NextResponse.json(
+    { error: 'Demasiados intentos. Espera unos minutos y vuelve a intentarlo.' },
+    { status: 429, headers: { 'retry-after': String(Math.ceil(rule.windowMs / 1000)) } },
+  );
+}
+
 /** Returns a 429 response when any of the given keys is over its limit, or null when allowed. */
 export async function rateLimitExceeded(
   checks: readonly { readonly key: string; readonly rule: RateLimitRule }[],
 ): Promise<NextResponse | null> {
   for (const { key, rule } of checks) {
-    if (!(await consumeRateLimit(key, rule))) {
-      return NextResponse.json(
-        { error: 'Demasiados intentos. Espera unos minutos y vuelve a intentarlo.' },
-        { status: 429, headers: { 'retry-after': String(Math.ceil(rule.windowMs / 1000)) } },
-      );
-    }
+    if (!(await consumeRateLimit(key, rule))) return tooManyAttemptsResponse(rule);
   }
   return null;
 }

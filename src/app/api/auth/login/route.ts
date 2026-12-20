@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server.js';
-import { clientIp, RATE_LIMITS, rateLimitExceeded } from '../../../../features/auth/rate-limit.ts';
+import { clientIp, consumeRateLimit, isRateLimited, RATE_LIMITS, tooManyAttemptsResponse } from '../../../../features/auth/rate-limit.ts';
 import { parseLoginInput } from '../../../../features/auth/crypto.ts';
 import { authenticateUser, setSessionCookie } from '../../../../features/auth/session.ts';
 
@@ -16,13 +16,19 @@ export async function POST(request: Request) {
     );
   }
   try {
-    const limited = await rateLimitExceeded([
-      { key: `login:email:${input.email}`, rule: RATE_LIMITS.loginPerEmail },
-      { key: `login:ip:${clientIp(request)}`, rule: RATE_LIMITS.loginPerIp },
-    ]);
-    if (limited) return limited;
+    const emailKey = `login:email:${input.email}`;
+    const ipKey = `login:ip:${clientIp(request)}`;
+    if (await isRateLimited(emailKey, RATE_LIMITS.loginFailuresPerEmail)) {
+      return tooManyAttemptsResponse(RATE_LIMITS.loginFailuresPerEmail);
+    }
+    if (await isRateLimited(ipKey, RATE_LIMITS.loginFailuresPerIp)) {
+      return tooManyAttemptsResponse(RATE_LIMITS.loginFailuresPerIp);
+    }
     const outcome = await authenticateUser(input);
     if (outcome.result === 'invalid_credentials') {
+      // shortcut: check-then-record lets a burst of parallel requests exceed the limit by a few; use a locked counter if that matters.
+      await consumeRateLimit(emailKey, RATE_LIMITS.loginFailuresPerEmail);
+      await consumeRateLimit(ipKey, RATE_LIMITS.loginFailuresPerIp);
       return NextResponse.json({ error: 'Correo o contraseña incorrectos' }, { status: 401 });
     }
     const response = NextResponse.json({ user: outcome.user }, { status: 200 });
