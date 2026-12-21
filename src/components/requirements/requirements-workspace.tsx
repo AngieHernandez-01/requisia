@@ -38,6 +38,7 @@ import {
   type FlexiblePriorityData,
   type PrioritizationMethod,
   type ProjectCustomPrioritization,
+  type ProjectEnabledTools,
   type WritingSyntax,
 } from '../../features/discovery/templates.ts';
 import type { CriterionReviewState, RequirementKind, RequirementPriorityCategory } from '../../features/discovery/web.ts';
@@ -90,6 +91,7 @@ export function RequirementsWorkspace({
   prioritizationMethod = 'moscow',
   customPrioritization = null,
   writingSyntax = 'free',
+  enabledTools,
 }: {
   readonly projectId: string;
   readonly requirements: readonly WorkspaceRequirement[];
@@ -100,7 +102,13 @@ export function RequirementsWorkspace({
   readonly prioritizationMethod?: PrioritizationMethod;
   readonly customPrioritization?: ProjectCustomPrioritization | null;
   readonly writingSyntax?: WritingSyntax;
+  readonly enabledTools?: ProjectEnabledTools;
 }) {
+  const blockTabs = (['attachments', 'measurements', 'checklist', 'tables'] as const).filter(
+    (key) => !enabledTools || enabledTools[key === 'tables' ? 'customTables' : key],
+  );
+  const showNfrCategory = enabledTools?.nfrIso25010 ?? true;
+  const noPriority = prioritizationMethod === 'none';
   const [view, setView] = useState<'cards' | 'matrix'>('cards');
   const [statusFilter, setStatusFilter] = useState<RequirementStatusFilter>('all');
   const [priorityFilter, setPriorityFilter] = useState<RequirementPriorityFilter>('all');
@@ -240,7 +248,7 @@ export function RequirementsWorkspace({
                 </select>
               </label>
 
-              {(() => {
+              {!noPriority && (() => {
                 const priorityMeta = getPrioritizationMeta(prioritizationMethod);
                 const filterLabel =
                   prioritizationMethod === 'moscow'
@@ -339,7 +347,7 @@ export function RequirementsWorkspace({
                 <th scope="col">Requisito</th>
                 <th scope="col">Fuente</th>
                 <th scope="col">Preguntas</th>
-                <th scope="col">Prioridad</th>
+                {!noPriority && <th scope="col">Prioridad</th>}
                 <th scope="col">Revisión de criterio</th>
                 <th scope="col">Estado</th>
               </tr>
@@ -378,23 +386,25 @@ export function RequirementsWorkspace({
                         </ul>
                       ) : <span className="muted">—</span>}
                     </td>
-                    <td>
-                      {(() => {
-                        const flex = formatFlexiblePriority(
-                          prioritizationMethod,
-                          requirement.priorityData,
-                          requirement.priority,
-                          requirement.priorityRationale,
-                        );
-                        return (
-                          <span className="requirement-priority" data-priority={requirement.priority ?? (flex?.tone ?? 'none')}>
-                            <span className="priority-badge" title={flex?.label ?? priorityLabel(priority)}>
-                              {flex ? flex.short : 'Sin priorizar'}
+                    {!noPriority && (
+                      <td>
+                        {(() => {
+                          const flex = formatFlexiblePriority(
+                            prioritizationMethod,
+                            requirement.priorityData,
+                            requirement.priority,
+                            requirement.priorityRationale,
+                          );
+                          return (
+                            <span className="requirement-priority" data-priority={requirement.priority ?? (flex?.tone ?? 'none')}>
+                              <span className="priority-badge" title={flex?.label ?? priorityLabel(priority)}>
+                                {flex ? flex.short : 'Sin priorizar'}
+                              </span>
                             </span>
-                          </span>
-                        );
-                      })()}
-                    </td>
+                          );
+                        })()}
+                      </td>
+                    )}
                     <td>
                       {requirement.acceptanceCriterion ? (
                         <span className={`criterion-review-status ${requirement.criterionReviewState === 'pending' ? 'pending' : requirement.criterionReviewState === 'reviewed' ? 'reviewed' : ''}`}>
@@ -460,11 +470,13 @@ export function RequirementsWorkspace({
                   </span>
                 </div>
                 <p className="requirement-statement">{requirement.statement}</p>
-                <p className="requirement-priority" data-priority={requirement.priority ?? (flexPriority?.tone ?? 'none')}>
-                  <strong>Prioridad:</strong>{' '}
-                  <span className="priority-badge">{flexPriority ? flexPriority.label : priorityLabel(priority)}</span>
-                </p>
-                {(flexPriority?.rationale || requirement.priorityRationale) && (
+                {!noPriority && (
+                  <p className="requirement-priority" data-priority={requirement.priority ?? (flexPriority?.tone ?? 'none')}>
+                    <strong>Prioridad:</strong>{' '}
+                    <span className="priority-badge">{flexPriority ? flexPriority.label : priorityLabel(priority)}</span>
+                  </p>
+                )}
+                {!noPriority && (flexPriority?.rationale || requirement.priorityRationale) && (
                   <p className="priority-rationale"><strong>Justificación:</strong> {flexPriority?.rationale || requirement.priorityRationale}</p>
                 )}
                 {reqDeps.length > 0 && (
@@ -528,26 +540,31 @@ export function RequirementsWorkspace({
                   <RequirementQuestionLinksForm projectId={projectId} requirement={requirement} questions={questions} />
                   <details className="requirement-edit">
                     <summary>Editar {displayRequirementId(requirement.codeNumber)}</summary>
-                    <RequirementForm projectId={projectId} sources={sources} requirement={requirement} writingSyntax={writingSyntax} />
+                    <RequirementForm projectId={projectId} sources={sources} requirement={requirement} writingSyntax={writingSyntax} showNfrCategory={showNfrCategory} />
                   </details>
-                  <RequirementPriorityForm
-                    projectId={projectId}
-                    requirement={requirement}
-                    prioritizationMethod={prioritizationMethod}
-                    customPrioritization={customPrioritization}
-                  />
+                  {!noPriority && (
+                    <RequirementPriorityForm
+                      projectId={projectId}
+                      requirement={requirement}
+                      prioritizationMethod={prioritizationMethod}
+                      customPrioritization={customPrioritization}
+                    />
+                  )}
                 </div>
                 <div className="requirement-card-footer">
                   <div className="requirement-footer-tools">
-                    <RequirementBlocksEditor
-                      projectId={projectId}
-                      requirementId={requirement.id}
-                      requirementCode={displayRequirementId(requirement.codeNumber)}
-                      initialMeasurements={requirement.measurements ?? []}
-                      initialChecklist={requirement.checklist ?? []}
-                      initialTables={requirement.customTables ?? []}
-                      attachments={attachments.filter((att) => att.requirementId === requirement.id)}
-                    />
+                    {blockTabs.length > 0 && (
+                      <RequirementBlocksEditor
+                        projectId={projectId}
+                        requirementId={requirement.id}
+                        requirementCode={displayRequirementId(requirement.codeNumber)}
+                        initialMeasurements={requirement.measurements ?? []}
+                        initialChecklist={requirement.checklist ?? []}
+                        initialTables={requirement.customTables ?? []}
+                        attachments={attachments.filter((att) => att.requirementId === requirement.id)}
+                        enabledTabs={blockTabs}
+                      />
+                    )}
                     <RequirementGovernanceEditor
                       projectId={projectId}
                       requirementId={requirement.id}

@@ -45,7 +45,9 @@ export function ProjectForm() {
   const [includeStarterQuestions, setIncludeStarterQuestions] = useState(false);
 
   const preset = getDomainPreset(template.domain);
-  const methodologyLabel = METHODOLOGY_OPTIONS.find((m) => m.id === template.methodology)?.label.split(' (')[0] ?? template.methodology;
+  const methodologyLabel = template.methodology === 'none'
+    ? 'Sin metodología'
+    : METHODOLOGY_OPTIONS.find((m) => m.id === template.methodology)?.label.split(' (')[0] ?? template.methodology;
   const standardLabel = EXPORT_STANDARD_OPTIONS.find((s) => s.id === template.exportStandard)?.short ?? template.exportStandard;
   const priorityMeta = getPrioritizationMeta(template.prioritizationMethod);
   const syntaxLabel = WRITING_SYNTAX_OPTIONS.find((s) => s.id === template.writingSyntax)?.label ?? template.writingSyntax;
@@ -319,8 +321,10 @@ export function ProjectContextForm({
   affectedPeople,
   assumptions,
   constraints,
+  showAssumptionsConstraints = true,
 }: {
   readonly projectId: string;
+  readonly showAssumptionsConstraints?: boolean;
   readonly problem: string | null;
   readonly affectedPeople: readonly string[] | null;
   readonly assumptions?: readonly string[] | null;
@@ -343,8 +347,13 @@ export function ProjectContextForm({
       body: {
         problem: nextProblem || null,
         affectedPeople: nextPeople.length ? nextPeople : null,
-        assumptions: nextAssumptions.length ? nextAssumptions : null,
-        constraints: nextConstraints.length ? nextConstraints : null,
+        // Hidden fields are omitted (not nulled) so a disabled tool never erases saved data.
+        ...(showAssumptionsConstraints
+          ? {
+              assumptions: nextAssumptions.length ? nextAssumptions : null,
+              constraints: nextConstraints.length ? nextConstraints : null,
+            }
+          : {}),
       },
       fallbackError: 'No se pudo actualizar el contexto.',
       successMessage: 'Contexto guardado.',
@@ -372,24 +381,28 @@ export function ProjectContextForm({
           defaultValue={affectedPeople?.join('\n') ?? ''}
           placeholder="Ej. Estudiantes y docentes"
         />
-        <label htmlFor={`context-assumptions-${projectId}`}>Supuestos <span>Opcional · ISO 29148</span></label>
-        <textarea
-          id={`context-assumptions-${projectId}`}
-          name="assumptions"
-          rows={2}
-          maxLength={4800}
-          defaultValue={assumptions?.join('\n') ?? ''}
-          placeholder="Ej. El estudiante ya tiene correo institucional activo (uno por línea)"
-        />
-        <label htmlFor={`context-constraints-${projectId}`}>Restricciones <span>Opcional · ISO 29148</span></label>
-        <textarea
-          id={`context-constraints-${projectId}`}
-          name="constraints"
-          rows={2}
-          maxLength={4800}
-          defaultValue={constraints?.join('\n') ?? ''}
-          placeholder="Ej. Debe cumplir la política de préstamo del laboratorio (una por línea)"
-        />
+        {showAssumptionsConstraints && (
+          <>
+            <label htmlFor={`context-assumptions-${projectId}`}>Supuestos <span>Opcional · ISO 29148</span></label>
+            <textarea
+              id={`context-assumptions-${projectId}`}
+              name="assumptions"
+              rows={2}
+              maxLength={4800}
+              defaultValue={assumptions?.join('\n') ?? ''}
+              placeholder="Ej. El estudiante ya tiene correo institucional activo (uno por línea)"
+            />
+            <label htmlFor={`context-constraints-${projectId}`}>Restricciones <span>Opcional · ISO 29148</span></label>
+            <textarea
+              id={`context-constraints-${projectId}`}
+              name="constraints"
+              rows={2}
+              maxLength={4800}
+              defaultValue={constraints?.join('\n') ?? ''}
+              placeholder="Ej. Debe cumplir la política de préstamo del laboratorio (una por línea)"
+            />
+          </>
+        )}
         <p className="field-hint">
           Todos los campos son opcionales. Para quitar un dato, deja vacío su campo. Puedes incluir hasta 20 entradas por lista, una por línea.
         </p>

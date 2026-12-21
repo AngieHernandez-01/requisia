@@ -218,3 +218,16 @@ test('exports governance modules (objectives, risks, stakeholders, versions, sig
   assert.match(md, /\*\*Ciclo de vida:\*\* Aprobado/);
   assert.match(md, /\*\*Dependencias \/ Conflictos:\*\* Depende de REQ-002/);
 });
+
+test('exports omit priority columns and lines when the project uses no prioritization', () => {
+  const report = {
+    id: 'f47ac10b-58cc-4372-a567-0e02b2c3d479', name: 'Libre', problem: null, affectedPeople: [], sources: [], questions: [],
+    prioritizationMethod: 'none',
+    requirements: [{ id: 1, statement: 'Registrar reservas.', kind: 'functional', sourceId: null, sourceTitle: null, sourceUrl: null, acceptanceCriterion: null, criterionReviewState: 'not_requested', criterionReviewRevision: 0, priority: 'wont', priorityRationale: 'Vieja', questionLinks: [] }],
+  } as unknown as Parameters<typeof buildTraceabilityCsv>[0];
+  const csv = buildTraceabilityCsv(report);
+  assert.doesNotMatch(csv, /Prioridad|Justificación/);
+  const md = buildMarkdownReport(report, 'none');
+  assert.doesNotMatch(md, /Prioridad|Won't|Fuera de alcance/);
+  assert.match(md, /Documento libre/);
+});

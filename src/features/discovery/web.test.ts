@@ -326,3 +326,11 @@ test('validates project governance (objectives, risks, stakeholders, versions, s
   assert.equal(reqGov.dependencies?.[0]?.targetRequirementId, 2);
   assert.throws(() => parseRequirementGovernanceInput({ lifecycleState: 'invalid' }), /ciclo de vida/i);
 });
+
+test('projects can opt out of methodology, standard and prioritization, but requirements cannot be prioritized with "none"', () => {
+  const parsed = parseProjectTemplateUpdateInput({ methodology: 'none', exportStandard: 'none', prioritizationMethod: 'none' });
+  assert.equal(parsed.methodology, 'none');
+  assert.equal(parsed.exportStandard, 'none');
+  assert.equal(parsed.prioritizationMethod, 'none');
+  assert.throws(() => parseRequirementPriorityInput({ method: 'none', value: 'x', rationale: 'Motivo' }), /método de priorización/i);
+});

@@ -241,32 +241,35 @@ export function ProjectTemplateFields({
             </div>
 
             {anyToolEnabled && (
-              <div className="settings-rows-list">
-                {TOOL_TOGGLES.map((tool) => {
-                  const active = value.enabledTools[tool.key];
-                  return (
-                    <div key={tool.key} className="settings-row">
-                      <div className="settings-row-copy">
-                        <strong>{tool.label}</strong>
-                        <small>{tool.description}</small>
+              <details className="starter-preview-details">
+                <summary>Elegir herramientas ({enabledCount} de {TOOL_TOGGLES.length} activas)</summary>
+                <div className="settings-rows-list">
+                  {TOOL_TOGGLES.map((tool) => {
+                    const active = value.enabledTools[tool.key];
+                    return (
+                      <div key={tool.key} className="settings-row">
+                        <div className="settings-row-copy">
+                          <strong>{tool.label}</strong>
+                          <small>{tool.description}</small>
+                        </div>
+                        <label className="ui-switch" aria-label={tool.label}>
+                          <input
+                            type="checkbox"
+                            checked={active}
+                            onChange={(e) =>
+                              onChange({
+                                ...value,
+                                enabledTools: { ...value.enabledTools, [tool.key]: e.target.checked },
+                              })
+                            }
+                          />
+                          <span className="ui-switch-track" aria-hidden="true" />
+                        </label>
                       </div>
-                      <label className="ui-switch" aria-label={tool.label}>
-                        <input
-                          type="checkbox"
-                          checked={active}
-                          onChange={(e) =>
-                            onChange({
-                              ...value,
-                              enabledTools: { ...value.enabledTools, [tool.key]: e.target.checked },
-                            })
-                          }
-                        />
-                        <span className="ui-switch-track" aria-hidden="true" />
-                      </label>
-                    </div>
-                  );
-                })}
-              </div>
+                    );
+                  })}
+                </div>
+              </details>
             )}
           </div>
         );

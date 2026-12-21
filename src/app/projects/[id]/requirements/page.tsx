@@ -36,7 +36,8 @@ export default async function RequirementsPage({ params }: { params: Promise<{ i
   const incompleteCount = requirements.filter((req) => !req.sourceId || !req.acceptanceCriterion).length;
   const unprioritizedCount = requirements.filter((req) => !req.priority && !req.priorityData).length;
   const pendingReviewCount = requirements.filter((req) => req.criterionReviewState === 'pending').length;
-  const readyCount = requirements.filter((req) => Boolean(req.sourceId && req.acceptanceCriterion && (req.priority || req.priorityData))).length;
+  const noPriority = project.prioritizationMethod === 'none';
+  const readyCount = requirements.filter((req) => Boolean(req.sourceId && req.acceptanceCriterion && (noPriority || req.priority || req.priorityData))).length;
 
   return (
     <main className="shell detail-shell requirements-shell">
@@ -68,10 +69,12 @@ export default async function RequirementsPage({ params }: { params: Promise<{ i
             <dt>Incompletos</dt>
             <dd className={incompleteCount > 0 ? 'kpi-warning' : ''}>{incompleteCount}</dd>
           </div>
-          <div className="kpi-card">
-            <dt>Sin priorizar</dt>
-            <dd>{unprioritizedCount}</dd>
-          </div>
+          {!noPriority && (
+            <div className="kpi-card">
+              <dt>Sin priorizar</dt>
+              <dd>{unprioritizedCount}</dd>
+            </div>
+          )}
           <div className="kpi-card">
             <dt>Revisión pendiente</dt>
             <dd className={pendingReviewCount > 0 ? 'kpi-error' : ''}>{pendingReviewCount}</dd>
@@ -79,7 +82,7 @@ export default async function RequirementsPage({ params }: { params: Promise<{ i
         </dl>
         {requirements.length > 0 && (
           <ProgressBar
-            label="Madurez de requisitos (con fuente, criterio y prioridad)"
+            label={noPriority ? 'Madurez de requisitos (con fuente y criterio)' : 'Madurez de requisitos (con fuente, criterio y prioridad)'}
             value={readyCount}
             total={requirements.length}
             detail={`${readyCount} de ${requirements.length} listos`}
@@ -90,7 +93,7 @@ export default async function RequirementsPage({ params }: { params: Promise<{ i
           summary={
             requirements.length === 0
               ? 'Crea tu primer requisito abajo para comenzar a estructurar el documento entregable.'
-              : `${readyCount} de ${requirements.length} requisitos completos y priorizados. Revisa la trazabilidad y genera el entregable final.`
+              : `${readyCount} de ${requirements.length} requisitos completos${noPriority ? '' : ' y priorizados'}. Revisa la trazabilidad y genera el entregable final.`
           }
           actionLabel="Revisar y Exportar SRS"
           href={`/projects/${id}/requirements/export`}
@@ -105,13 +108,14 @@ export default async function RequirementsPage({ params }: { params: Promise<{ i
         attachments={attachments}
         objectives={project.governance.objectives ?? []}
         prioritizationMethod={project.prioritizationMethod}
+        enabledTools={project.enabledTools}
         customPrioritization={project.customPrioritization}
         writingSyntax={project.writingSyntax}
       />
 
       <section id="new-requirement" className="panel new-requirement-panel" aria-labelledby="new-requirement-heading">
         <h2 id="new-requirement-heading">Nuevo requisito</h2>
-        <RequirementForm projectId={id} sources={sources} writingSyntax={project.writingSyntax} />
+        <RequirementForm projectId={id} sources={sources} writingSyntax={project.writingSyntax} showNfrCategory={project.enabledTools.nfrIso25010} />
       </section>
     </main>
   );

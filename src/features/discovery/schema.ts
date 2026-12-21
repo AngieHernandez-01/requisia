@@ -87,9 +87,9 @@ export const projects = pgTable('projects', {
   index('projects_user_id_idx').on(table.userId),
   check('projects_next_requirement_number_positive', sql`${table.nextRequirementNumber} >= 1`),
   check('projects_domain_valid', sql`${table.domain} IN ('software', 'architecture', 'engineering', 'health', 'business', 'academic', 'custom')`),
-  check('projects_methodology_valid', sql`${table.methodology} IN ('predictive', 'scrum', 'kanban', 'hybrid', 'volere', 'technical')`),
-  check('projects_export_standard_valid', sql`${table.exportStandard} IN ('iso29148', 'ieee830', 'agile', 'volere', 'technical_sheet')`),
-  check('projects_prioritization_method_valid', sql`${table.prioritizationMethod} IN ('moscow', 'rag', 'eisenhower', 'impact_effort', 'rice', 'wsjf', 'kano', 'expert_judgment', 'weighted_matrix', 'simple', 'custom')`),
+  check('projects_methodology_valid', sql`${table.methodology} IN ('predictive', 'scrum', 'kanban', 'hybrid', 'volere', 'technical', 'none')`),
+  check('projects_export_standard_valid', sql`${table.exportStandard} IN ('iso29148', 'ieee830', 'agile', 'volere', 'technical_sheet', 'none')`),
+  check('projects_prioritization_method_valid', sql`${table.prioritizationMethod} IN ('moscow', 'rag', 'eisenhower', 'impact_effort', 'rice', 'wsjf', 'kano', 'expert_judgment', 'weighted_matrix', 'simple', 'custom', 'none')`),
   check('projects_writing_syntax_valid', sql`${table.writingSyntax} IN ('free', 'ears', 'user_story')`),
 ]);
 

@@ -55,7 +55,7 @@ export default async function ProjectPage({ params }: { params: Promise<{ id?: s
             <p className="eyebrow">ETAPA 1 · LEVANTAMIENTO · {domainPreset.label.toUpperCase()}</p>
             <h1 id="page-title" className="detail-title">{project.name}</h1>
             <div className="project-template-badges">
-              <span className="meta-pill">Priorización: {project.customPrioritization?.name || priorityMeta.shortLabel}</span>
+              <span className="meta-pill">{project.prioritizationMethod === 'none' ? 'Sin priorización' : `Priorización: ${project.customPrioritization?.name || priorityMeta.shortLabel}`}</span>
               <ProjectTemplateSettingsDrawer
                 projectId={project.id}
                 initialConfig={{
@@ -184,6 +184,7 @@ export default async function ProjectPage({ params }: { params: Promise<{ id?: s
             projectId={project.id}
             problem={project.problem ?? null}
             affectedPeople={project.affectedPeople ?? null}
+            showAssumptionsConstraints={project.enabledTools.assumptionsConstraints}
             assumptions={project.assumptions ?? null}
             constraints={project.constraints ?? null}
           />

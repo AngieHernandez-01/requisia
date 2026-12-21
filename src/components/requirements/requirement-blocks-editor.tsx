@@ -221,7 +221,10 @@ export function RequirementRichBlocksView({
   );
 }
 
-type EditorTab = 'attachments' | 'measurements' | 'checklist' | 'tables';
+export type RequirementBlockTab = 'attachments' | 'measurements' | 'checklist' | 'tables';
+type EditorTab = RequirementBlockTab;
+const ALL_TABS: readonly EditorTab[] = ['attachments', 'measurements', 'checklist', 'tables'];
+const TAB_LABELS: Record<EditorTab, string> = { attachments: 'planos', measurements: 'medidas', checklist: 'checklist', tables: 'tablas' };
 
 export function RequirementBlocksEditor({
   projectId,
@@ -231,6 +234,7 @@ export function RequirementBlocksEditor({
   initialChecklist,
   initialTables,
   attachments,
+  enabledTabs = ALL_TABS,
 }: {
   readonly projectId: string;
   readonly requirementId: number;
@@ -239,10 +243,11 @@ export function RequirementBlocksEditor({
   readonly initialChecklist: readonly RequirementChecklistItem[];
   readonly initialTables: readonly RequirementCustomTable[];
   readonly attachments: readonly AttachmentSummary[];
+  readonly enabledTabs?: readonly EditorTab[];
 }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
-  const [tab, setTab] = useState<EditorTab>('attachments');
+  const [tab, setTab] = useState<EditorTab>(enabledTabs[0] ?? 'attachments');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
@@ -267,6 +272,7 @@ export function RequirementBlocksEditor({
     initialTables.length;
 
   function openDrawer() {
+    if (!enabledTabs.includes(tab) && enabledTabs[0]) setTab(enabledTabs[0]);
     setMeasurements([...initialMeasurements]);
     setChecklist([...initialChecklist]);
     setTables(
@@ -365,7 +371,7 @@ export function RequirementBlocksEditor({
         className="secondary-button rich-blocks-trigger"
         onClick={openDrawer}
       >
-        Personalizar (planos, medidas, checklist, tablas)
+        Personalizar ({enabledTabs.map((t) => TAB_LABELS[t]).join(', ')})
         {totalBlocks > 0 && <span className="trigger-badge">{totalBlocks}</span>}
       </button>
 
@@ -375,42 +381,50 @@ export function RequirementBlocksEditor({
         onClose={() => setOpen(false)}
       >
         <div className="drawer-tabs" role="tablist" aria-label="Tipos de bloques técnicos">
-          <button
-            type="button"
-            role="tab"
-            aria-selected={tab === 'attachments'}
-            className={tab === 'attachments' ? 'drawer-tab active' : 'drawer-tab'}
-            onClick={() => { setTab('attachments'); setError(''); }}
-          >
-            Planos ({attachments.length})
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={tab === 'measurements'}
-            className={tab === 'measurements' ? 'drawer-tab active' : 'drawer-tab'}
-            onClick={() => { setTab('measurements'); setError(''); }}
-          >
-            Medidas ({measurements.length})
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={tab === 'checklist'}
-            className={tab === 'checklist' ? 'drawer-tab active' : 'drawer-tab'}
-            onClick={() => { setTab('checklist'); setError(''); }}
-          >
-            Checklist ({checklist.length})
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={tab === 'tables'}
-            className={tab === 'tables' ? 'drawer-tab active' : 'drawer-tab'}
-            onClick={() => { setTab('tables'); setError(''); }}
-          >
-            Tablas ({tables.length})
-          </button>
+          {enabledTabs.includes('attachments') && (
+            <button
+              type="button"
+              role="tab"
+              aria-selected={tab === 'attachments'}
+              className={tab === 'attachments' ? 'drawer-tab active' : 'drawer-tab'}
+              onClick={() => { setTab('attachments'); setError(''); }}
+            >
+              Planos ({attachments.length})
+            </button>
+          )}
+          {enabledTabs.includes('measurements') && (
+            <button
+              type="button"
+              role="tab"
+              aria-selected={tab === 'measurements'}
+              className={tab === 'measurements' ? 'drawer-tab active' : 'drawer-tab'}
+              onClick={() => { setTab('measurements'); setError(''); }}
+            >
+              Medidas ({measurements.length})
+            </button>
+          )}
+          {enabledTabs.includes('checklist') && (
+            <button
+              type="button"
+              role="tab"
+              aria-selected={tab === 'checklist'}
+              className={tab === 'checklist' ? 'drawer-tab active' : 'drawer-tab'}
+              onClick={() => { setTab('checklist'); setError(''); }}
+            >
+              Checklist ({checklist.length})
+            </button>
+          )}
+          {enabledTabs.includes('tables') && (
+            <button
+              type="button"
+              role="tab"
+              aria-selected={tab === 'tables'}
+              className={tab === 'tables' ? 'drawer-tab active' : 'drawer-tab'}
+              onClick={() => { setTab('tables'); setError(''); }}
+            >
+              Tablas ({tables.length})
+            </button>
+          )}
         </div>
 
         {error && <p className="form-error" role="alert">{error}</p>}

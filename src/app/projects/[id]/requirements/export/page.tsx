@@ -63,6 +63,7 @@ export default async function RequirementsExportPage({
   const projectDefaultStandard = parseExportStandard(data.exportStandard);
   const standard = parseExportStandard((await searchParams).standard, projectDefaultStandard);
   const prioritizationMethod = (data.prioritizationMethod || 'moscow') as PrioritizationMethod;
+  const noPriority = prioritizationMethod === 'none';
 
   const questionNumbers = new Map(data.questions.map((question, index) => [question.id, index + 1]));
   const openQuestionsCount = data.questions.filter((q) => q.status === 'open').length;
@@ -75,7 +76,7 @@ export default async function RequirementsExportPage({
   const prioritizedReqCount = data.requirements.length - unprioritizedReqCount;
   const functionalReqs = data.requirements.filter((r) => (r.kind || 'functional') !== 'non_functional');
   const nonFunctionalReqs = data.requirements.filter((r) => r.kind === 'non_functional');
-  const outOfScopeRequirements = data.requirements.filter((r) => r.priority === 'wont');
+  const outOfScopeRequirements = noPriority ? [] : data.requirements.filter((r) => r.priority === 'wont');
   const projectLevelAttachments = data.attachments.filter((att) => att.requirementId === null);
 
   function renderRequirementCard(requirement: (typeof data.requirements)[number]) {
@@ -144,13 +145,13 @@ export default async function RequirementsExportPage({
           <div><dt>Fuente</dt><dd>{source ? <><a href={source.url}>{source.title}</a><span className="export-url">{source.url}</span></> : <span className="export-missing">Falta una fuente de este proyecto</span>}</dd></div>
           <div><dt>{standard === 'agile' ? 'Fit Criterion (BDD)' : 'Criterio de aceptación'}</dt><dd>{requirement.acceptanceCriterion || <span className="export-missing">Falta definir el criterio</span>}</dd></div>
           <div><dt>Estado de revisión del criterio</dt><dd>{reviewStateLabel(requirement.criterionReviewState as CriterionReviewState)}{requirement.criterionReviewState === 'pending' && ` · revisión ${requirement.criterionReviewRevision}`}</dd></div>
-          <div><dt>Prioridad</dt><dd>{(() => {
+          {!noPriority && <div><dt>Prioridad</dt><dd>{(() => {
             const flex = formatFlexiblePriority(prioritizationMethod, requirement.priorityData, requirement.priority, requirement.priorityRationale);
             if (flex) {
               return <>{flex.label}{flex.rationale && <span className="export-rationale">Justificación: {flex.rationale}</span>}</>;
             }
             return <>{priorityLabel(priority)}{priority && <span className="export-rationale">Justificación: {priority.rationale}</span>}</>;
-          })()}</dd></div>
+          })()}</dd></div>}
           <div><dt>Preguntas vinculadas</dt><dd>{requirement.questionLinks.length ? <ul className="export-linked-questions">{requirement.questionLinks.map((question) => <li key={question.id}><a href={`#${questionAnchorId(question.id)}`}>{question.prompt} <span>({question.status === 'open' ? 'abierta' : 'resuelta'} · pregunta {questionNumbers.get(question.id) ?? 'sin número'})</span></a></li>)}</ul> : <span className="export-muted">Ninguna</span>}</dd></div>
         </dl>
         {hasRichBlocks && (
@@ -323,10 +324,10 @@ export default async function RequirementsExportPage({
             <li>
               <strong>{pendingReviewCount}</strong> {pendingReviewCount === 1 ? 'criterio pendiente' : 'criterios pendientes'} de revisión
             </li>
-            <li>
+            {!noPriority && <li>
               <strong>{unprioritizedReqCount}</strong> {unprioritizedReqCount === 1 ? 'requisito sin priorizar' : 'requisitos sin priorizar'}
               {prioritizationMethod === 'moscow' && balance.exceedsSixtyPercent ? ` · Alerta MoSCoW: ${balance.mustPercent}% en Must (> 60%)` : ''}
-            </li>
+            </li>}
           </ul>
         </aside>
       </div>
@@ -357,11 +358,13 @@ export default async function RequirementsExportPage({
                   <th>Total requisitos</th>
                   <th>Funcionales (FR)</th>
                   <th>No funcionales (NFR)</th>
-                  <th>
-                    {prioritizationMethod === 'moscow'
-                      ? "Must / Should / Could / Won't"
-                      : `Priorizados (${data.customPrioritization?.name || priorityMeta.shortLabel})`}
-                  </th>
+                  {!noPriority && (
+                    <th>
+                      {prioritizationMethod === 'moscow'
+                        ? "Must / Should / Could / Won't"
+                        : `Priorizados (${data.customPrioritization?.name || priorityMeta.shortLabel})`}
+                    </th>
+                  )}
                   <th>Preguntas (Abiertas / Resueltas)</th>
                 </tr>
               </thead>
@@ -370,11 +373,13 @@ export default async function RequirementsExportPage({
                   <td><strong>{report.requirements.length}</strong></td>
                   <td>{functionalReqs.length}</td>
                   <td>{nonFunctionalReqs.length}</td>
-                  <td>
-                    {prioritizationMethod === 'moscow'
-                      ? `${balance.must} / ${balance.should} / ${balance.could} / ${balance.wont}`
-                      : `${prioritizedReqCount} / ${report.requirements.length}`}
-                  </td>
+                  {!noPriority && (
+                    <td>
+                      {prioritizationMethod === 'moscow'
+                        ? `${balance.must} / ${balance.should} / ${balance.could} / ${balance.wont}`
+                        : `${prioritizedReqCount} / ${report.requirements.length}`}
+                    </td>
+                  )}
                   <td>{openQuestionsCount} / {resolvedQuestionsCount}</td>
                 </tr>
               </tbody>
@@ -442,7 +447,7 @@ export default async function RequirementsExportPage({
                     <th>ID</th>
                     <th>Tipo</th>
                     <th>Requisito</th>
-                    <th>Prioridad</th>
+                    {!noPriority && <th>Prioridad</th>}
                     <th>Verificación</th>
                     <th>Fuente</th>
                     <th>Estado</th>
@@ -463,9 +468,11 @@ export default async function RequirementsExportPage({
                         <td className="export-nowrap"><strong>{displayRequirementId(req.codeNumber)}</strong></td>
                         <td className="export-nowrap">{requirementKindShortLabel(kind)}</td>
                         <td>{req.statement}</td>
-                        <td className="export-nowrap">
-                          {flex ? flex.short : req.priority ? req.priority.toUpperCase() : 'Sin priorizar'}
-                        </td>
+                        {!noPriority && (
+                          <td className="export-nowrap">
+                            {flex ? flex.short : req.priority ? req.priority.toUpperCase() : 'Sin priorizar'}
+                          </td>
+                        )}
                         <td className="export-nowrap">{verificationMethodLabel(req.verificationMethod)}</td>
                         <td>{req.sourceTitle ?? <span className="export-missing">Falta fuente</span>}</td>
                         <td className="export-nowrap">{isIncomplete ? <span className="export-missing">Incompleto</span> : 'Completo'}</td>
@@ -480,7 +487,7 @@ export default async function RequirementsExportPage({
 
         {standard === 'agile' ? (
           <section className="export-section" aria-labelledby="requirements-title">
-            <h2 id="requirements-title">3. Backlog priorizado (MoSCoW)</h2>
+            <h2 id="requirements-title">{noPriority ? '3. Backlog' : '3. Backlog priorizado (MoSCoW)'}</h2>
             {report.requirements.length ? report.requirements.map(renderRequirementCard) : <p className="export-muted">Aún no hay requisitos guardados.</p>}
           </section>
         ) : (

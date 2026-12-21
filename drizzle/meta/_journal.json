@@ -127,6 +127,13 @@
       "when": 1797729671131,
       "tag": "0017_auth_rate_limits",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1797736986661,
+      "tag": "0018_allow_none_template_options",
+      "breakpoints": true
     }
   ]
 }

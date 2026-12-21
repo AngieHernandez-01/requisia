@@ -24,10 +24,12 @@ export function RequirementForm({
   sources,
   requirement,
   writingSyntax = 'free',
+  showNfrCategory = true,
   onSaved,
 }: {
   readonly projectId: string;
   readonly sources: readonly { id: string; title: string }[];
+  readonly showNfrCategory?: boolean;
   readonly requirement?: {
     id: number;
     statement: string;
@@ -74,7 +76,10 @@ export function RequirementForm({
       body: {
         statement: data.get('statement'),
         kind: data.get('kind') || 'functional',
-        nfrCategory: data.get('kind') === 'non_functional' ? (data.get('nfrCategory') || null) : null,
+        // A hidden category is omitted (not nulled) so a disabled tool never erases saved data.
+        ...(data.get('kind') !== 'non_functional'
+          ? { nfrCategory: null }
+          : showNfrCategory ? { nfrCategory: data.get('nfrCategory') || null } : {}),
         verificationMethod: data.get('verificationMethod') || null,
         sourceId: sourceId || null,
         acceptanceCriterion: data.get('acceptanceCriterion'),
@@ -151,7 +156,7 @@ export function RequirementForm({
         <option value="functional">Funcional (FR) · comportamiento o alcance</option>
         <option value="non_functional">No funcional (NFR) · calidad, seguridad, rendimiento, normativa</option>
       </select>
-      {selectedKind === 'non_functional' && (
+      {selectedKind === 'non_functional' && showNfrCategory && (
         <>
           <label htmlFor={`${prefix}-nfr-category`}>Categoría de calidad NFR <span>Opcional · ISO/IEC 25010:2023</span></label>
           <select

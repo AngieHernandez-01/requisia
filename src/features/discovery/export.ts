@@ -23,10 +23,10 @@ import {
 } from './templates.ts';
 import type { CriterionReviewState, NfrCategory, RequirementKind, RequirementPriorityCategory, VerificationMethod } from './web.ts';
 
-export type ExportStandard = 'iso29148' | 'ieee830' | 'agile' | 'volere' | 'technical_sheet';
+export type ExportStandard = 'iso29148' | 'ieee830' | 'agile' | 'volere' | 'technical_sheet' | 'none';
 
 export function parseExportStandard(value: string | null | undefined, fallback: ExportStandard = 'iso29148'): ExportStandard {
-  if (value === 'iso29148' || value === 'ieee830' || value === 'agile' || value === 'volere' || value === 'technical_sheet') {
+  if (value === 'iso29148' || value === 'ieee830' || value === 'agile' || value === 'volere' || value === 'technical_sheet' || value === 'none') {
     return value;
   }
   return fallback;
@@ -37,6 +37,7 @@ export function exportStandardLabel(standard: ExportStandard): string {
   if (standard === 'agile') return 'Ágil / Scrum (Backlog, INVEST y BDD)';
   if (standard === 'volere') return 'Volere (Fit Criteria y Negocio)';
   if (standard === 'technical_sheet') return 'Ficha técnica multidisciplinaria (Planos y Medidas)';
+  if (standard === 'none') return 'Documento libre (sin estándar)';
   return 'ISO/IEC/IEEE 29148:2018 (Estándar vigente)';
 }
 
@@ -188,6 +189,7 @@ function csvCell(value: string): string {
 }
 
 export function buildTraceabilityCsv(report: ExportReportData): string {
+  const noPriority = report.prioritizationMethod === 'none';
   const priorityHeader = report.prioritizationMethod && report.prioritizationMethod !== 'moscow'
     ? 'Prioridad'
     : 'Prioridad MoSCoW';
@@ -196,8 +198,7 @@ export function buildTraceabilityCsv(report: ExportReportData): string {
     'Tipo',
     'Enunciado',
     'Estado',
-    priorityHeader,
-    'Justificación',
+    ...(noPriority ? [] : [priorityHeader, 'Justificación']),
     'Fuente',
     'URL de fuente',
     'Criterio de aceptación',
@@ -224,8 +225,7 @@ export function buildTraceabilityCsv(report: ExportReportData): string {
       requirementKindLabel(kind),
       req.statement,
       requirementCompletenessLabel({ hasSource: Boolean(req.sourceId), hasCriterion: Boolean(req.acceptanceCriterion) }),
-      flex ? flex.label : priorityLabel(priority),
-      flex?.rationale ?? req.priorityRationale ?? '',
+      ...(noPriority ? [] : [flex ? flex.label : priorityLabel(priority), flex?.rationale ?? req.priorityRationale ?? '']),
       req.sourceTitle ?? '',
       req.sourceUrl ?? '',
       req.acceptanceCriterion ?? '',
@@ -241,7 +241,8 @@ export function buildMarkdownReport(report: ExportReportData, standard: ExportSt
   const standardTitle = exportStandardLabel(standard);
   const functionalReqs = report.requirements.filter((r) => (r.kind || 'functional') !== 'non_functional');
   const nonFunctionalReqs = report.requirements.filter((r) => r.kind === 'non_functional');
-  const outOfScope = report.requirements.filter((r) => r.priority === 'wont');
+  const noPriority = report.prioritizationMethod === 'none';
+  const outOfScope = noPriority ? [] : report.requirements.filter((r) => r.priority === 'wont');
 
   const lines: string[] = [
     `# ${report.name}`,
@@ -292,8 +293,8 @@ export function buildMarkdownReport(report: ExportReportData, standard: ExportSt
     lines.push('_Aún no hay requisitos guardados._', '');
   } else {
     lines.push(
-      '| ID | Tipo | Requisito | Prioridad | Verificación | Fuente | Estado |',
-      '|---|---|---|---|---|---|---|',
+      noPriority ? '| ID | Tipo | Requisito | Verificación | Fuente | Estado |' : '| ID | Tipo | Requisito | Prioridad | Verificación | Fuente | Estado |',
+      noPriority ? '|---|---|---|---|---|---|' : '|---|---|---|---|---|---|---|',
       ...report.requirements.map((req) => {
         const kind = (req.kind || 'functional') as RequirementKind;
         const priority = req.priority
@@ -306,7 +307,7 @@ export function buildMarkdownReport(report: ExportReportData, standard: ExportSt
           req.priorityRationale,
         );
         const isIncomplete = !req.sourceId || !req.acceptanceCriterion;
-        return `| ${displayRequirementId(req.codeNumber ?? req.id)} | ${requirementKindShortLabel(kind)} | ${req.statement.replaceAll('|', '\\|').replaceAll('\n', ' ')} | ${flex ? flex.short : priorityLabel(priority)} | ${verificationMethodLabel(req.verificationMethod)} | ${req.sourceTitle ?? 'Falta fuente'} | ${isIncomplete ? 'Incompleto' : 'Completo'} |`;
+        return `| ${displayRequirementId(req.codeNumber ?? req.id)} | ${requirementKindShortLabel(kind)} | ${req.statement.replaceAll('|', '\\|').replaceAll('\n', ' ')} |${noPriority ? '' : ` ${flex ? flex.short : priorityLabel(priority)} |`} ${verificationMethodLabel(req.verificationMethod)} | ${req.sourceTitle ?? 'Falta fuente'} | ${isIncomplete ? 'Incompleto' : 'Completo'} |`;
       }),
       '',
     );
@@ -338,8 +339,8 @@ export function buildMarkdownReport(report: ExportReportData, standard: ExportSt
       ...(linkedObjective ? [`- **Objetivo vinculado:** ${linkedObjective.code} · ${linkedObjective.title}`] : []),
       `- **Tipo:** ${requirementKindLabel(kind)}${nfrLabel ? ` (${nfrLabel})` : ''}`,
       `- **Método de verificación:** ${verificationMethodLabel(req.verificationMethod)}`,
-      `- **Prioridad:** ${flex ? flex.label : priorityLabel(priority)}`,
-      ...(effectiveRationale ? [`- **Justificación:** ${effectiveRationale}`] : []),
+      ...(noPriority ? [] : [`- **Prioridad:** ${flex ? flex.label : priorityLabel(priority)}`]),
+      ...(!noPriority && effectiveRationale ? [`- **Justificación:** ${effectiveRationale}`] : []),
       ...(req.dependencies?.length
         ? [
             `- **Dependencias / Conflictos:** ${req.dependencies
@@ -410,7 +411,7 @@ export function buildMarkdownReport(report: ExportReportData, standard: ExportSt
   }
 
   if (standard === 'agile') {
-    lines.push('## 3. Backlog priorizado (MoSCoW)', '');
+    lines.push(noPriority ? '## 3. Backlog' : '## 3. Backlog priorizado (MoSCoW)', '');
     for (const req of report.requirements) pushRequirementBlock(req);
   } else {
     lines.push('## 3. Requisitos funcionales (FR)', '');

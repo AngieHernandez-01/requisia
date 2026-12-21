@@ -203,11 +203,13 @@ export function parseCriterionReviewInput(value: unknown): { revision: number } 
 
 const priorityCategories: readonly RequirementPriorityCategory[] = ['must', 'should', 'could', 'wont'];
 const validDomains: readonly ProjectDomain[] = ['software', 'architecture', 'engineering', 'health', 'business', 'academic', 'custom'];
-const validMethodologies: readonly ProjectMethodology[] = ['predictive', 'scrum', 'kanban', 'hybrid', 'volere', 'technical'];
-const validExportStandards: readonly ProjectExportStandard[] = ['iso29148', 'ieee830', 'agile', 'volere', 'technical_sheet'];
+const validMethodologies: readonly ProjectMethodology[] = ['predictive', 'scrum', 'kanban', 'hybrid', 'volere', 'technical', 'none'];
+const validExportStandards: readonly ProjectExportStandard[] = ['iso29148', 'ieee830', 'agile', 'volere', 'technical_sheet', 'none'];
+// Methods a requirement can be prioritized with; a project may also choose 'none' (no prioritization).
 const validPrioritizationMethods: readonly PrioritizationMethod[] = [
   'moscow', 'rag', 'eisenhower', 'impact_effort', 'rice', 'wsjf', 'kano', 'expert_judgment', 'weighted_matrix', 'simple', 'custom',
 ];
+const validProjectPrioritizationMethods: readonly PrioritizationMethod[] = [...validPrioritizationMethods, 'none'];
 const validWritingSyntaxes: readonly WritingSyntax[] = ['free', 'ears', 'user_story'];
 
 export function parseRequirementPriorityInput(value: unknown): RequirementPriorityInput {
@@ -335,7 +337,7 @@ function parseOptionalTemplateFields(input: Record<string, unknown>): ProjectTem
 
   let prioritizationMethod: PrioritizationMethod | undefined;
   if (input.prioritizationMethod !== undefined && input.prioritizationMethod !== null && input.prioritizationMethod !== '') {
-    if (typeof input.prioritizationMethod !== 'string' || !validPrioritizationMethods.includes(input.prioritizationMethod as PrioritizationMethod)) {
+    if (typeof input.prioritizationMethod !== 'string' || !validProjectPrioritizationMethods.includes(input.prioritizationMethod as PrioritizationMethod)) {
       throw new Error('El método de priorización no es válido');
     }
     prioritizationMethod = input.prioritizationMethod as PrioritizationMethod;

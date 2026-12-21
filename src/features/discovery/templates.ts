@@ -20,14 +20,16 @@ export type ProjectMethodology =
   | 'kanban'
   | 'hybrid'
   | 'volere'
-  | 'technical';
+  | 'technical'
+  | 'none';
 
 export type ProjectExportStandard =
   | 'iso29148'
   | 'ieee830'
   | 'agile'
   | 'volere'
-  | 'technical_sheet';
+  | 'technical_sheet'
+  | 'none';
 
 export type PrioritizationMethod =
   | 'moscow'
@@ -40,7 +42,8 @@ export type PrioritizationMethod =
   | 'expert_judgment'
   | 'weighted_matrix'
   | 'simple'
-  | 'custom';
+  | 'custom'
+  | 'none';
 
 export type WritingSyntax = 'free' | 'ears' | 'user_story';
 
@@ -300,6 +303,7 @@ export const METHODOLOGY_OPTIONS: readonly { id: ProjectMethodology; label: stri
   { id: 'hybrid', label: 'Híbrido (PMI)', description: 'Combina alcance formal con entregas iterativas.' },
   { id: 'volere', label: 'Volere (Fit Criteria)', description: 'Plantilla integral con criterios cuantificables de ajuste.' },
   { id: 'technical', label: 'Técnico / Obra / Protocolo (ISO 19650)', description: 'Enfocado en planos, medidas, checklists y tablas de especificaciones.' },
+  { id: 'none', label: 'Ninguna (trabajo libre)', description: 'Sin metodología definida: escribe y organiza a tu manera.' },
 ];
 
 export const EXPORT_STANDARD_OPTIONS: readonly { id: ProjectExportStandard; label: string; short: string; badge: string }[] = [
@@ -308,6 +312,7 @@ export const EXPORT_STANDARD_OPTIONS: readonly { id: ProjectExportStandard; labe
   { id: 'agile', label: 'Ágil / Scrum (Backlog, INVEST y BDD)', short: 'Ágil / Scrum', badge: 'Scrum' },
   { id: 'volere', label: 'Volere (Fit Criteria y Negocio)', short: 'Volere', badge: 'Negocio' },
   { id: 'technical_sheet', label: 'Ficha técnica multidisciplinaria (Planos y Medidas)', short: 'Ficha técnica', badge: 'Obra / Prot.' },
+  { id: 'none', label: 'Ninguno (documento libre)', short: 'Documento libre', badge: 'Libre' },
 ];
 
 export const WRITING_SYNTAX_OPTIONS: readonly { id: WritingSyntax; label: string; template: string; hint: string }[] = [
@@ -344,7 +349,7 @@ export interface PrioritizationMethodMeta {
   readonly shortLabel: string;
   readonly origin: string;
   readonly summary: string;
-  readonly mode: 'categorical' | 'rice' | 'wsjf' | 'expert' | 'weighted' | 'custom';
+  readonly mode: 'categorical' | 'rice' | 'wsjf' | 'expert' | 'weighted' | 'custom' | 'none';
   readonly options?: readonly PrioritizationOption[];
 }
 
@@ -471,6 +476,14 @@ export const PRIORITIZATION_METHODS: readonly PrioritizationMethodMeta[] = [
     origin: 'A medida del proyecto',
     summary: 'Permite usar una escala propia y explicar el criterio de evaluación de tu carrera o empresa.',
     mode: 'custom',
+  },
+  {
+    id: 'none',
+    label: 'Ninguno (sin priorizar)',
+    shortLabel: 'Sin priorización',
+    origin: 'Trabajo libre',
+    summary: 'Los requisitos no llevan prioridad; un requisito queda listo con su fuente y su criterio.',
+    mode: 'none',
   },
 ];
 

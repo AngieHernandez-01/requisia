@@ -48,7 +48,7 @@ export async function listProjectSummaries(userId?: string | null) {
     createdAt: projects.createdAt,
     openQuestionCount: sql<number>`count(DISTINCT ${projectQuestions.id}) FILTER (WHERE ${projectQuestions.status} = 'open')`.mapWith(Number),
     requirementCount: sql<number>`(SELECT count(*)::int FROM ${projectRequirements} WHERE ${projectRequirements.projectId} = ${projects.id})`.mapWith(Number),
-    readyRequirementCount: sql<number>`(SELECT count(*)::int FROM ${projectRequirements} WHERE ${projectRequirements.projectId} = ${projects.id} AND ${projectRequirements.sourceId} IS NOT NULL AND ${projectRequirements.acceptanceCriterion} IS NOT NULL AND (${projectRequirements.priority} IS NOT NULL OR ${projectRequirements.priorityData} IS NOT NULL))`.mapWith(Number),
+    readyRequirementCount: sql<number>`(SELECT count(*)::int FROM ${projectRequirements} WHERE ${projectRequirements.projectId} = ${projects.id} AND ${projectRequirements.sourceId} IS NOT NULL AND ${projectRequirements.acceptanceCriterion} IS NOT NULL AND (${projects.prioritizationMethod} = 'none' OR ${projectRequirements.priority} IS NOT NULL OR ${projectRequirements.priorityData} IS NOT NULL))`.mapWith(Number),
   })
     .from(projects)
     .leftJoin(projectQuestions, eq(projects.id, projectQuestions.projectId));
