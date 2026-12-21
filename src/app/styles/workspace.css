@@ -4377,14 +4377,14 @@ select:hover {
 /* Kanban board view */
 .kanban-board {
   display: grid;
-  grid-template-columns: repeat(5, minmax(200px, 1fr));
+  grid-template-columns: repeat(5, minmax(168px, 1fr));
   gap: 12px;
   overflow-x: auto;
   padding-bottom: 6px;
 }
 
 .kanban-column {
-  min-width: 200px;
+  min-width: 168px;
   padding: 10px;
   border: 1px solid var(--line);
   border-radius: var(--radius-md);
@@ -4426,9 +4426,14 @@ select:hover {
 
 .kanban-card-head {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 6px;
+}
+
+.kanban-card {
+  min-width: 0;
 }
 
 .kanban-card .requirement-status {

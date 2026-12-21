@@ -127,6 +127,14 @@ export default async function ProjectPage({ params }: { params: Promise<{ id?: s
           }
           actionLabel="Continuar a Requisitos"
           href={`/projects/${project.id}/requirements`}
+          action={process.next?.governanceTab ? (
+            <ProjectGovernancePanel
+              projectId={project.id}
+              governance={project.governance}
+              methodology={project.methodology}
+              trigger={{ label: `Definir ${process.next.label}`, tab: process.next.governanceTab, primary: true }}
+            />
+          ) : undefined}
         />
       </section>
       <div className="detail-grid">
@@ -337,7 +345,7 @@ export default async function ProjectPage({ params }: { params: Promise<{ id?: s
         <DisclosureSection
           className="module-disclosure"
           summary="Gobernanza, objetivos, riesgos y firmas"
-          badge="Opcional"
+          badge={profile.steps.some((step) => step.governanceTab) ? `Parte del proceso ${profile.name}` : 'Opcional'}
         >
           <ProjectGovernancePanel projectId={project.id} governance={project.governance} methodology={project.methodology} />
         </DisclosureSection>

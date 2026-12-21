@@ -58,21 +58,34 @@ export function parseRegisterInput(value: unknown): RegisterInput {
   return { name, email, password };
 }
 
-// shortcut: a short list of the most common passwords, not a breached-password service; switch to a k-anonymity breach check if accounts hold sensitive data.
-const COMMON_PASSWORDS = new Set([
-  'password', 'password1', 'password123', 'contraseña', 'contrasena', 'contraseña1', '12345678', '123456789',
-  '1234567890', '87654321', '11111111', '00000000', 'qwertyui', 'qwerty123', 'qwertyuiop', 'asdfghjk',
-  'iloveyou', 'abc12345', 'abcd1234', 'abcdefgh', 'admin123', 'welcome1', 'letmein1', 'requisia',
-  'teamo123', 'bienvenido', 'superman', 'futbol123', 'colombia', 'mexico123', 'argentina', 'monkey123',
+// shortcut: a local heuristic (common words, their l33t/number variants, repeats, short digit runs), not a breached-password service; switch to a k-anonymity breach check if accounts hold sensitive data.
+// Base words: a password is weak when it is one of these once l33t is undone and trailing digits/symbols are removed.
+const COMMON_BASES = new Set([
+  'password', 'passwd', 'pass', 'contraseña', 'contrasena', 'clave', 'secreto', 'usuario', 'user', 'login', 'admin',
+  'administrador', 'test', 'prueba', 'demo', 'requisia', 'welcome', 'bienvenido', 'hola', 'hello', 'letmein', 'iloveyou',
+  'teamo', 'tequiero', 'love', 'amor', 'amorcito', 'familia', 'family', 'amigos', 'friends', 'dios', 'jesus', 'cristo',
+  'angel', 'qwerty', 'qwertyui', 'qwertyuiop', 'qwer', 'asdf', 'asdfgh', 'asdfghjk', 'asdfghjkl', 'zxcvbnm', 'abc',
+  'abcd', 'abcdef', 'abcdefgh', '1q2w3e4r', '1q2w3e4r5t', '1qaz2wsx', 'zaq12wsx', 'q1w2e3r4', 'sunshine', 'princess',
+  'princesa', 'football', 'futbol', 'soccer', 'baseball', 'basketball', 'trustno', 'dragon', 'starwars', 'whatever',
+  'shadow', 'master', 'freedom', 'batman', 'superman', 'spiderman', 'pokemon', 'minecraft', 'charlie', 'michael',
+  'jordan', 'monkey', 'hunter', 'killer', 'ranger', 'buster', 'flower', 'lovely', 'mariposa', 'estrella', 'corazon',
+  'chocolate', 'computadora', 'computer', 'internet', 'america', 'colombia', 'mexico', 'argentina', 'españa', 'espana',
+  'peru', 'chile', 'venezuela', 'barcelona', 'realmadrid', 'madrid', 'perro', 'gato', 'tigre', 'samsung', 'iphone',
+  'google', 'facebook', 'instagram', 'linkedin',
 ]);
 
-/** Rejects passwords that are on the common list or are one repeated character. */
+const LEET: Record<string, string> = { '@': 'a', '4': 'a', '3': 'e', '1': 'i', '!': 'i', '0': 'o', '$': 's', '5': 's', '7': 't' };
+
+/** Returns why a new password is too weak, or null when it is acceptable. */
 export function passwordWeakness(password: string): string | null {
   if (password.length < 8 || password.length > 128) return 'debe tener entre 8 y 128 caracteres';
-  if (COMMON_PASSWORDS.has(password.toLowerCase()) || /^(.)\1+$/.test(password)) {
-    return 'es demasiado común; elige otra más difícil de adivinar';
-  }
-  return null;
+  const lower = password.toLowerCase();
+  const base = lower.replace(/[\d\W_]+$/u, '');
+  const unleet = (value: string) => value.replace(/[@4310!$57]/g, (ch) => LEET[ch] ?? ch).replace(/[\d\W_]+$/u, '');
+  const isCommon = [lower, base, unleet(lower), unleet(base)].some((candidate) => COMMON_BASES.has(candidate));
+  const repeatsOneChunk = /^(.{1,4})\1+$/u.test(password); // aaaaaaaa, 12341234, 123123123
+  const shortDigitsOnly = /^\d{8,11}$/.test(password); // dates, phone numbers, 12345678
+  return isCommon || repeatsOneChunk || shortDigitsOnly ? 'es demasiado común; elige otra más difícil de adivinar' : null;
 }
 
 export function parseLoginInput(value: unknown): LoginInput {

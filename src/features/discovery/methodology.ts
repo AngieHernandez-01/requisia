@@ -45,6 +45,8 @@ export interface MethodologyStep {
   /** What to do next when this step is still pending. */
   readonly hint: string;
   readonly done: (s: ProcessSignals) => boolean;
+  /** Set when the step is completed in the governance drawer; the UI opens that tab. */
+  readonly governanceTab?: 'objectives' | 'stakeholders';
 }
 
 export interface MethodologyProfile {
@@ -88,10 +90,10 @@ const PROFILES: readonly MethodologyProfile[] = [
     boardView: false,
     orderByPriority: true,
     steps: [
-      { label: 'Product Goal', hint: 'Define el Product Goal en Gobernanza → Objetivos.', done: (s) => s.goal },
+      { label: 'Product Goal', hint: 'Define el Product Goal del proyecto.', governanceTab: 'objectives', done: (s) => s.goal },
       { label: 'Product Backlog', hint: 'Prioriza cada elemento del backlog para ordenarlo.', done: (s) => all(s.prioritized, s.requirements) },
       { label: 'Refinamiento', hint: 'Escribe criterios Dado / Cuando / Entonces en cada elemento.', done: (s) => all(s.withCriterion, s.requirements) },
-      { label: 'Definition of Done', hint: 'Define la Definition of Done en Gobernanza → Objetivos.', done: (s) => s.definitionOfDone > 0 },
+      { label: 'Definition of Done', hint: 'Define la Definition of Done del equipo.', governanceTab: 'objectives', done: (s) => s.definitionOfDone > 0 },
     ],
   },
   {
@@ -107,7 +109,7 @@ const PROFILES: readonly MethodologyProfile[] = [
       { label: 'Entradas', hint: 'Añade los primeros requisitos al tablero.', done: (s) => s.requirements > 0 },
       { label: 'Criterios claros', hint: 'Cada tarjeta necesita un criterio de aceptación antes de avanzar.', done: (s) => all(s.withCriterion, s.requirements) },
       { label: 'Flujo', hint: 'Mueve tarjetas por el tablero (En revisión → Aprobado → …).', done: (s) => s.inFlow > 0 },
-      { label: 'Terminado', hint: 'Define cuándo una tarjeta está terminada (Definición de terminado).', done: (s) => s.definitionOfDone > 0 },
+      { label: 'Terminado', hint: 'Define cuándo una tarjeta está terminada (Definición de terminado).', governanceTab: 'objectives', done: (s) => s.definitionOfDone > 0 },
     ],
   },
   {
@@ -120,7 +122,7 @@ const PROFILES: readonly MethodologyProfile[] = [
     boardView: false,
     orderByPriority: false,
     steps: [
-      { label: 'Alcance formal', hint: 'Define el objetivo general y qué queda dentro y fuera del alcance.', done: (s) => s.goal && s.scope },
+      { label: 'Alcance formal', hint: 'Define el objetivo general y qué queda dentro y fuera del alcance.', governanceTab: 'objectives', done: (s) => s.goal && s.scope },
       { label: 'Backlog priorizado', hint: 'Prioriza cada requisito.', done: (s) => all(s.prioritized, s.requirements) },
       { label: 'Entregas iterativas', hint: 'Marca como «Implementado» lo que ya se entregó.', done: (s) => s.delivered > 0 },
       { label: 'Cierre', hint: 'Completa fuente y criterio, y define la Definition of Done.', done: (s) => all(s.ready, s.requirements) && s.definitionOfDone > 0 },
@@ -136,7 +138,7 @@ const PROFILES: readonly MethodologyProfile[] = [
     boardView: false,
     orderByPriority: false,
     steps: [
-      { label: 'Interesados', hint: 'Registra a los interesados y sus roles.', done: (s) => s.stakeholders > 0 },
+      { label: 'Interesados', hint: 'Registra a los interesados y sus roles.', governanceTab: 'stakeholders', done: (s) => s.stakeholders > 0 },
       { label: 'Justificación', hint: 'Prioriza cada requisito explicando por qué importa.', done: (s) => all(s.prioritized, s.requirements) },
       { label: 'Fit Criterion', hint: 'Escribe un criterio medible para cada requisito.', done: (s) => all(s.withCriterion, s.requirements) },
       { label: 'Quality Gateway', hint: 'Revisa cada requisito y llévalo a «Aprobado».', done: (s) => all(s.approvedOrLater, s.requirements) },
@@ -272,12 +274,13 @@ export interface ProcessStepStatus {
   readonly label: string;
   readonly hint: string;
   readonly done: boolean;
+  readonly governanceTab?: 'objectives' | 'stakeholders';
 }
 
 export function methodologyProcess(methodology: ProjectMethodology, signals: ProcessSignals): {
   readonly steps: readonly ProcessStepStatus[];
   readonly next: ProcessStepStatus | null;
 } {
-  const steps = getMethodologyProfile(methodology).steps.map((step) => ({ label: step.label, hint: step.hint, done: step.done(signals) }));
+  const steps = getMethodologyProfile(methodology).steps.map((step) => ({ ...step, done: step.done(signals) }));
   return { steps, next: steps.find((step) => !step.done) ?? null };
 }

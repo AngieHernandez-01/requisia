@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
 import { PRIVATE_PAGE_ROBOTS } from '../../../../lib/seo.ts';
+import { ProjectGovernancePanel } from '../../../../components/projects/project-governance-panel.tsx';
 import { RequirementForm } from '../../../../components/requirements/requirement-forms.tsx';
 import { RequirementsWorkspace } from '../../../../components/requirements/requirements-workspace.tsx';
 import { Breadcrumbs } from '../../../../components/ui/breadcrumbs.tsx';
@@ -114,6 +115,14 @@ export default async function RequirementsPage({ params }: { params: Promise<{ i
           }
           actionLabel="Revisar y Exportar SRS"
           href={`/projects/${id}/requirements/export`}
+          action={process.next?.governanceTab ? (
+            <ProjectGovernancePanel
+              projectId={project.id}
+              governance={project.governance}
+              methodology={project.methodology}
+              trigger={{ label: `Definir ${process.next.label}`, tab: process.next.governanceTab, primary: true }}
+            />
+          ) : undefined}
         />
       </section>
 

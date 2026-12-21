@@ -48,7 +48,7 @@ import {
 import type { CriterionReviewState, RequirementKind } from '../../features/discovery/web.ts';
 import { ConfirmDeleteButton } from '../ui/confirm-delete-button.tsx';
 import { FormError } from '../ui/form-feedback.tsx';
-import { LayoutGridIcon, SearchIcon, SlidersIcon, TableIcon } from '../ui/icons.tsx';
+import { KanbanIcon, LayoutGridIcon, SearchIcon, SlidersIcon, TableIcon } from '../ui/icons.tsx';
 import { useFormMutation } from '../ui/use-form-mutation.ts';
 import {
   RequirementBlocksEditor,
@@ -245,7 +245,7 @@ export function RequirementsWorkspace({
                 aria-pressed={view === 'board'}
                 onClick={() => setView('board')}
               >
-                <LayoutGridIcon size={15} />
+                <KanbanIcon size={15} />
                 <span>Tablero</span>
               </button>
             )}

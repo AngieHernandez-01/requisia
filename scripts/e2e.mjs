@@ -68,7 +68,8 @@ try {
   await page.goto(baseUrl, { waitUntil: 'networkidle' });
 
   const rowsBeforeSearchProject = await page.locator('.project-row').count();
-  const searchProjectName = `Gestión Ágil ${randomUUID()}`;
+  const searchTag = randomUUID().slice(0, 8);
+  const searchProjectName = `Gestión Ágil ${searchTag}`;
   const searchProjectResponse = await page.request.post(`${baseUrl}/api/projects`, { data: { name: searchProjectName } });
   assert.equal(searchProjectResponse.status(), 201);
   await page.reload();
@@ -80,7 +81,8 @@ try {
   const searchInput = page.getByRole('searchbox', { name: 'Buscar por nombre' });
   const clearSearch = page.getByRole('button', { name: 'Limpiar búsqueda' });
   assert.equal(await clearSearch.isVisible(), true, 'the search clear control should remain visible');
-  await searchInput.fill('GESTION AGIL');
+  // The tag keeps the search unique when earlier runs left projects in the same database.
+  await searchInput.fill(`GESTION AGIL ${searchTag.toUpperCase()}`);
   await page.getByRole('status').filter({ hasText: '1 proyecto encontrado.' }).waitFor();
   assert.equal(await page.locator('.project-row').count(), 1, 'search should ignore case and accents while matching a substring');
   assert.equal(await page.locator('.project-row strong').innerText(), searchProjectName);
@@ -166,7 +168,8 @@ try {
   await createdRequirement.getByText('Falta definir el criterio').waitFor();
   const requirementIdLabel = await createdRequirement.locator('.requirement-heading strong').innerText();
   assert.match(requirementIdLabel, /^REQ-\d{3,}$/);
-  const requirementNumericId = Number(requirementIdLabel.slice(4));
+  // The REQ code restarts per project; the DOM id carries the database id.
+  const requirementNumericId = Number((await createdRequirement.getAttribute('id')).slice('requirement-'.length));
   const requirementCard = page.locator(`#requirement-${requirementNumericId}`);
   assert.equal(await requirementCard.locator('.requirement-priority span').innerText(), 'Sin priorizar', 'a new requirement must not receive a default priority');
   const invalidPriorityCategory = await page.request.put(`${baseUrl}/api/projects/${createdProjectId}/requirements/${requirementNumericId}/priority`, { data: { category: 'later', rationale: 'Reason' } });

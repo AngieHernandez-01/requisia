@@ -51,7 +51,7 @@ export function ProjectGovernancePanel({
   readonly governance: ProjectGovernanceData;
   readonly methodology?: ProjectMethodology;
   /** Renders only a button that opens the editor on one tab (used outside the panel). */
-  readonly trigger?: { readonly label: string; readonly tab: GovTab };
+  readonly trigger?: { readonly label: string; readonly tab: GovTab; readonly primary?: boolean };
 }) {
   const profile = getMethodologyProfile(methodology);
   const router = useRouter();
@@ -471,7 +471,11 @@ export function ProjectGovernancePanel({
   if (trigger) {
     return (
       <>
-        <button type="button" className="secondary-button compact-button" onClick={() => openTab(trigger.tab)}>
+        <button
+          type="button"
+          className={trigger.primary ? 'primary-button compact-button next-step-cta' : 'secondary-button compact-button'}
+          onClick={() => openTab(trigger.tab)}
+        >
           {trigger.label}
         </button>
         {drawer}

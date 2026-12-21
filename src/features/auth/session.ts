@@ -161,7 +161,7 @@ export async function authenticateUser(input: LoginInput): Promise<
     .where(eq(users.email, input.email))
     .limit(1);
 
-  if (!row || !row.passwordHash || !verifyPassword(input.password, row.passwordHash)) {
+  if (!row?.passwordHash || !verifyPassword(input.password, row.passwordHash)) {
     return { result: 'invalid_credentials' };
   }
 

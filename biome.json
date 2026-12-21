@@ -22,6 +22,23 @@
     }
   },
   "files": {
-    "includes": ["src/**", "scripts/**"]
-  }
+    "includes": [
+      "src/**",
+      "scripts/**"
+    ]
+  },
+  "overrides": [
+    {
+      "includes": [
+        "scripts/e2e.mjs"
+      ],
+      "linter": {
+        "rules": {
+          "performance": {
+            "useDomNodeTextContent": "off"
+          }
+        }
+      }
+    }
+  ]
 }

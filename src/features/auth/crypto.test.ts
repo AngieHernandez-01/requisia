@@ -71,7 +71,12 @@ test('rejects common and single-character passwords at registration and change',
   assert.equal(passwordWeakness('Password123'), passwordWeakness('password123'));
   assert.ok(passwordWeakness('12345678'));
   assert.ok(passwordWeakness('aaaaaaaa'));
-  assert.equal(passwordWeakness('cielo-verde-2026'), null);
+  for (const weak of ['P@ssw0rd', 'Barcelona2026!', '1qaz2wsx', '123123123', '11223344', 'Tequiero!!']) {
+    assert.ok(passwordWeakness(weak), `${weak} must be rejected`);
+  }
+  for (const fine of ['cielo-verde-2026', 'MiPerroToby2019!', '49 gatos negros', '123456789012345']) {
+    assert.equal(passwordWeakness(fine), null, `${fine} must be accepted`);
+  }
   assert.throws(() => parseRegisterInput({ name: 'Ana', email: 'a@b.co', password: 'password' }), /demasiado común/);
   assert.throws(() => parsePasswordChangeInput({ currentPassword: 'x', newPassword: 'qwerty123' }, true), /demasiado común/);
 });
