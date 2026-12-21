@@ -19,6 +19,7 @@ import {
   type ProjectTemplateConfig,
   type WritingSyntax,
 } from '../../features/discovery/templates.ts';
+import { getMethodologyProfile, readinessSummary } from '../../features/discovery/methodology.ts';
 import { FormError, SubmitButton } from '../ui/form-feedback.tsx';
 import { SlideDrawer } from '../ui/slide-drawer.tsx';
 import { useFormMutation } from '../ui/use-form-mutation.ts';
@@ -54,6 +55,9 @@ export function ProjectTemplateFields({
 }) {
   const domainPreset = getDomainPreset(value.domain);
   const priorityMeta = getPrioritizationMeta(value.prioritizationMethod);
+  const methodologyProfile = getMethodologyProfile(value.methodology);
+  const methodologyOption = METHODOLOGY_OPTIONS.find((opt) => opt.id === value.methodology);
+  const standardOption = EXPORT_STANDARD_OPTIONS.find((opt) => opt.id === value.exportStandard);
 
   function selectDomain(nextDomain: ProjectDomain) {
     const preset = getDomainPreset(nextDomain);
@@ -99,6 +103,13 @@ export function ProjectTemplateFields({
               <option key={opt.id} value={opt.id}>{opt.label}</option>
             ))}
           </select>
+          <p className="field-hint">
+            {methodologyOption?.description}
+            {methodologyProfile.steps.length > 0 && (
+              <> <strong>Proceso:</strong> {methodologyProfile.steps.map((step) => step.label).join(' → ')}.</>
+            )}
+            {' '}Un requisito queda listo {readinessSummary({ methodology: value.methodology, prioritizationMethod: value.prioritizationMethod })}.
+          </p>
         </div>
 
         <div className="template-field-group">
@@ -112,6 +123,7 @@ export function ProjectTemplateFields({
               <option key={opt.id} value={opt.id}>{opt.label}</option>
             ))}
           </select>
+          <p className="field-hint"><strong>Estructura del documento:</strong> {standardOption?.structure}</p>
         </div>
       </div>
 
@@ -364,6 +376,13 @@ export function ProjectTemplateSettingsDrawer({
       <SlideDrawer open={open} title="Plantilla, estándar y priorización" onClose={() => setOpen(false)}>
         <form className="drawer-editor-form" onSubmit={submit}>
           <ProjectTemplateFields value={config} onChange={setConfig} />
+          {config.prioritizationMethod !== initialConfig.prioritizationMethod && initialConfig.prioritizationMethod !== 'none' && (
+            <p className="field-hint priority-change-warning" role="note">
+              Las prioridades ya asignadas con {getPrioritizationMeta(initialConfig.prioritizationMethod).shortLabel} no se borran,
+              pero dejarán de contar: cada requisito mostrará su prioridad anterior hasta que lo vuelvas a priorizar con el nuevo método.
+              Si regresas a {getPrioritizationMeta(initialConfig.prioritizationMethod).shortLabel}, se recuperan.
+            </p>
+          )}
           <FormError error={error} errorRef={errorRef} id="template-settings-error" />
           <SubmitButton pending={pending} label="Guardar configuración" pendingLabel="Guardando…" />
         </form>

@@ -779,6 +779,10 @@ export function parseProjectGovernanceInput(value: unknown): ProjectGovernanceDa
     patch.outOfScope = parseNullableStringList(input.outOfScope, 'Fuera de alcance', 240) ?? [];
   }
 
+  if (Object.hasOwn(input, 'definitionOfDone')) {
+    patch.definitionOfDone = parseNullableStringList(input.definitionOfDone, 'Definition of Done', 240) ?? [];
+  }
+
   if (Object.hasOwn(input, 'risks')) {
     if (!Array.isArray(input.risks) || input.risks.length > 40) {
       throw new Error('La matriz de riesgos admite hasta 40 riesgos');
@@ -820,7 +824,7 @@ export function parseProjectGovernanceInput(value: unknown): ProjectGovernanceDa
       const name = typeof row.name === 'string' ? row.name.trim() : '';
       const role = typeof row.role === 'string' ? row.role.trim() : '';
       if (!name || name.length > 120) throw new Error('Cada stakeholder requiere nombre (1 a 120 caracteres)');
-      if (!role || role.length > 120) throw new Error('Cada stakeholder requiere rol (1 a 120 caracteres)');
+      if (role.length > 120) throw new Error('El rol del stakeholder admite hasta 120 caracteres');
       if (typeof row.decisionLevel !== 'string' || !validStakeholderLevels.includes(row.decisionLevel as StakeholderDecisionLevel)) {
         throw new Error('El nivel de decisión del stakeholder no es válido');
       }

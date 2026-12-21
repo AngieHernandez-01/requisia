@@ -263,8 +263,9 @@ export function CriterionReviewForm({
   }
 
   if (!requirement.acceptanceCriterion) return null;
-  if (requirement.state === 'reviewed') return <p className="criterion-review-status reviewed">Criterio revisado explícitamente</p>;
-  if (requirement.state !== 'pending') return <p className="criterion-review-status">Sin revisión solicitada</p>;
+  if (requirement.state === 'reviewed') return <p className="criterion-review-status reviewed">Criterio revisado</p>;
+  // Nothing to show until an edit changes the requirement's meaning and asks for a review.
+  if (requirement.state !== 'pending') return null;
   return (
     <form className="criterion-review-form" onSubmit={submit}>
       <p className="criterion-review-status pending">Pendiente de revisión</p>

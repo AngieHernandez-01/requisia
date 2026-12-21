@@ -8,6 +8,7 @@ import {
   parsePasswordChangeInput,
   parseProfileNameInput,
   parseRegisterInput,
+  passwordWeakness,
   verifyPassword,
 } from './crypto.ts';
 
@@ -29,8 +30,8 @@ test('generates unique session tokens and hashes them deterministically', () => 
 
 test('validates register and login inputs cleanly', () => {
   assert.deepEqual(
-    parseRegisterInput({ name: '  Angie  ', email: ' ANGIE@Ejemplo.COM ', password: 'password123' }),
-    { name: 'Angie', email: 'angie@ejemplo.com', password: 'password123' },
+    parseRegisterInput({ name: '  Angie  ', email: ' ANGIE@Ejemplo.COM ', password: 'cielo-verde-2026' }),
+    { name: 'Angie', email: 'angie@ejemplo.com', password: 'cielo-verde-2026' },
   );
   assert.throws(() => parseRegisterInput({ name: 'A', email: 'a@b.com', password: 'password123' }), /nombre/i);
   assert.throws(() => parseRegisterInput({ name: 'Angie', email: 'bad-email', password: 'password123' }), /correo/i);
@@ -64,4 +65,13 @@ test('validates profile name and password change inputs', () => {
     () => parsePasswordChangeInput({ newPassword: 'short' }, false),
     /8 caracteres/i,
   );
+});
+
+test('rejects common and single-character passwords at registration and change', () => {
+  assert.equal(passwordWeakness('Password123'), passwordWeakness('password123'));
+  assert.ok(passwordWeakness('12345678'));
+  assert.ok(passwordWeakness('aaaaaaaa'));
+  assert.equal(passwordWeakness('cielo-verde-2026'), null);
+  assert.throws(() => parseRegisterInput({ name: 'Ana', email: 'a@b.co', password: 'password' }), /demasiado común/);
+  assert.throws(() => parsePasswordChangeInput({ currentPassword: 'x', newPassword: 'qwerty123' }, true), /demasiado común/);
 });

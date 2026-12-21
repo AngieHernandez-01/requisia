@@ -5,11 +5,14 @@ import { PRIVATE_PAGE_ROBOTS } from '../../../../lib/seo.ts';
 import { RequirementForm } from '../../../../components/requirements/requirement-forms.tsx';
 import { RequirementsWorkspace } from '../../../../components/requirements/requirements-workspace.tsx';
 import { Breadcrumbs } from '../../../../components/ui/breadcrumbs.tsx';
+import { MethodologyProcess } from '../../../../components/ui/methodology-process.tsx';
 import { NextStepBar } from '../../../../components/ui/next-step-bar.tsx';
 import { ProgressBar } from '../../../../components/ui/progress-bar.tsx';
 import { ProjectTabs } from '../../../../components/ui/project-tabs.tsx';
 import { resolveActor } from '../../../../features/auth/session.ts';
 import { listProjectAttachments, listProjectQuestions, listProjectRequirements, listProjectSources, readProject } from '../../../../features/discovery/repository.ts';
+import { buildProcessSignals, getMethodologyProfile, methodologyProcess, readinessSummary, requirementMissing } from '../../../../features/discovery/methodology.ts';
+import { hasCurrentPriority } from '../../../../features/discovery/templates.ts';
 import { projectIdFromRoute } from '../../../../features/discovery/web.ts';
 
 export const dynamic = 'force-dynamic';
@@ -33,11 +36,22 @@ export default async function RequirementsPage({ params }: { params: Promise<{ i
     listProjectAttachments(id),
   ]);
 
-  const incompleteCount = requirements.filter((req) => !req.sourceId || !req.acceptanceCriterion).length;
-  const unprioritizedCount = requirements.filter((req) => !req.priority && !req.priorityData).length;
-  const pendingReviewCount = requirements.filter((req) => req.criterionReviewState === 'pending').length;
+  const readiness = { methodology: project.methodology, prioritizationMethod: project.prioritizationMethod, enabledTools: project.enabledTools };
+  const profile = getMethodologyProfile(project.methodology);
+  const readyCount = requirements.filter((req) => requirementMissing(req, readiness).length === 0).length;
+  const notReadyCount = requirements.length - readyCount;
   const noPriority = project.prioritizationMethod === 'none';
-  const readyCount = requirements.filter((req) => Boolean(req.sourceId && req.acceptanceCriterion && (noPriority || req.priority || req.priorityData))).length;
+  const unprioritizedCount = requirements.filter((req) => !hasCurrentPriority(req, project.prioritizationMethod)).length;
+  const pendingReviewCount = requirements.filter((req) => req.criterionReviewState === 'pending').length;
+  const process = methodologyProcess(project.methodology, buildProcessSignals({
+    context: readiness,
+    requirements,
+    governance: project.governance,
+    constraints: project.constraints?.length ?? 0,
+    sources: sources.length,
+    resolvedQuestions: questions.filter((q) => q.status === 'resolved').length,
+    attachments: attachments.length,
+  }));
 
   return (
     <main className="shell detail-shell requirements-shell">
@@ -52,8 +66,8 @@ export default async function RequirementsPage({ params }: { params: Promise<{ i
         <div className="detail-intro-header">
           <div>
             <p className="eyebrow">REQUISITOS · {project.name}</p>
-            <h1 id="page-title" className="detail-title">Borradores de requisitos</h1>
-            <p className="lead">Convierte evidencia en requisitos editables. Los campos faltantes quedan señalados; un borrador no representa aprobación.</p>
+            <h1 id="page-title" className="detail-title">{project.methodology === 'scrum' ? 'Product Backlog' : 'Requisitos'}</h1>
+            <p className="lead">Cada requisito muestra su estado y lo que le falta. Con {profile.name}, un requisito está listo {readinessSummary(readiness)}.</p>
           </div>
           <div className="detail-intro-actions">
             <ProjectTabs projectId={id} active="requirements" />
@@ -66,8 +80,8 @@ export default async function RequirementsPage({ params }: { params: Promise<{ i
             <dd>{requirements.length}</dd>
           </div>
           <div className="kpi-card">
-            <dt>Incompletos</dt>
-            <dd className={incompleteCount > 0 ? 'kpi-warning' : ''}>{incompleteCount}</dd>
+            <dt>Con datos pendientes</dt>
+            <dd className={notReadyCount > 0 ? 'kpi-warning' : ''}>{notReadyCount}</dd>
           </div>
           {!noPriority && (
             <div className="kpi-card">
@@ -76,24 +90,27 @@ export default async function RequirementsPage({ params }: { params: Promise<{ i
             </div>
           )}
           <div className="kpi-card">
-            <dt>Revisión pendiente</dt>
+            <dt>Criterio por revisar</dt>
             <dd className={pendingReviewCount > 0 ? 'kpi-error' : ''}>{pendingReviewCount}</dd>
           </div>
         </dl>
         {requirements.length > 0 && (
           <ProgressBar
-            label={noPriority ? 'Madurez de requisitos (con fuente y criterio)' : 'Madurez de requisitos (con fuente, criterio y prioridad)'}
+            label={`Requisitos listos ${readinessSummary(readiness)}`}
             value={readyCount}
             total={requirements.length}
             detail={`${readyCount} de ${requirements.length} listos`}
           />
         )}
+        <MethodologyProcess name={profile.name} steps={process.steps} />
         <NextStepBar
           stageLabel="Siguiente paso recomendado"
           summary={
             requirements.length === 0
               ? 'Crea tu primer requisito abajo para comenzar a estructurar el documento entregable.'
-              : `${readyCount} de ${requirements.length} requisitos completos${noPriority ? '' : ' y priorizados'}. Revisa la trazabilidad y genera el entregable final.`
+              : process.next
+                ? `${process.next.label}: ${process.next.hint}`
+                : `${readyCount} de ${requirements.length} requisitos listos. Revisa la trazabilidad y genera el entregable final.`
           }
           actionLabel="Revisar y Exportar SRS"
           href={`/projects/${id}/requirements/export`}
@@ -107,6 +124,7 @@ export default async function RequirementsPage({ params }: { params: Promise<{ i
         questions={questions}
         attachments={attachments}
         objectives={project.governance.objectives ?? []}
+        methodology={project.methodology}
         prioritizationMethod={project.prioritizationMethod}
         enabledTools={project.enabledTools}
         customPrioritization={project.customPrioritization}

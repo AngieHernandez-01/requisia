@@ -1,17 +1,17 @@
 'use client';
 
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import {
   displayRequirementId,
+  missingLabel,
   nfrCategoryLabel,
-  priorityLabel,
-  requirementCompletenessLabel,
   requirementKindLabel,
   requirementKindShortLabel,
-  reviewStateLabel,
   verificationMethodLabel,
 } from '../../features/discovery/export.ts';
+import { getMethodologyProfile, requirementMissing } from '../../features/discovery/methodology.ts';
 import {
   analyzeMoscowBalance,
   matchesRequirementFilters,
@@ -33,17 +33,23 @@ import type {
   RequirementMeasurement,
 } from '../../features/discovery/schema.ts';
 import {
+  currentPriorityData,
   formatFlexiblePriority,
   getPrioritizationMeta,
+  sortByPriority,
+  stalePriorityLabel,
   type FlexiblePriorityData,
   type PrioritizationMethod,
   type ProjectCustomPrioritization,
   type ProjectEnabledTools,
+  type ProjectMethodology,
   type WritingSyntax,
 } from '../../features/discovery/templates.ts';
-import type { CriterionReviewState, RequirementKind, RequirementPriorityCategory } from '../../features/discovery/web.ts';
+import type { CriterionReviewState, RequirementKind } from '../../features/discovery/web.ts';
 import { ConfirmDeleteButton } from '../ui/confirm-delete-button.tsx';
+import { FormError } from '../ui/form-feedback.tsx';
 import { LayoutGridIcon, SearchIcon, SlidersIcon, TableIcon } from '../ui/icons.tsx';
+import { useFormMutation } from '../ui/use-form-mutation.ts';
 import {
   RequirementBlocksEditor,
   RequirementRichBlocksView,
@@ -88,6 +94,7 @@ export function RequirementsWorkspace({
   questions,
   attachments = [],
   objectives = [],
+  methodology = 'hybrid',
   prioritizationMethod = 'moscow',
   customPrioritization = null,
   writingSyntax = 'free',
@@ -99,6 +106,7 @@ export function RequirementsWorkspace({
   readonly questions: readonly { id: string; prompt: string; status: 'open' | 'resolved' }[];
   readonly attachments?: readonly AttachmentSummary[];
   readonly objectives?: readonly ProjectObjective[];
+  readonly methodology?: ProjectMethodology;
   readonly prioritizationMethod?: PrioritizationMethod;
   readonly customPrioritization?: ProjectCustomPrioritization | null;
   readonly writingSyntax?: WritingSyntax;
@@ -109,7 +117,10 @@ export function RequirementsWorkspace({
   );
   const showNfrCategory = enabledTools?.nfrIso25010 ?? true;
   const noPriority = prioritizationMethod === 'none';
-  const [view, setView] = useState<'cards' | 'matrix'>('cards');
+  const profile = getMethodologyProfile(methodology);
+  const readiness = { methodology, prioritizationMethod, enabledTools: enabledTools ?? null };
+  const missingOf = (requirement: WorkspaceRequirement) => requirementMissing(requirement, readiness);
+  const [view, setView] = useState<'cards' | 'matrix' | 'board'>(profile.boardView ? 'board' : 'cards');
   const [statusFilter, setStatusFilter] = useState<RequirementStatusFilter>('all');
   const [priorityFilter, setPriorityFilter] = useState<RequirementPriorityFilter>('all');
   const [kindFilter, setKindFilter] = useState<RequirementKindFilter>('all');
@@ -118,10 +129,18 @@ export function RequirementsWorkspace({
   const [query, setQuery] = useState('');
   const [filtersOpen, setFiltersOpen] = useState(false);
 
-  const balance = analyzeMoscowBalance(requirements);
+  const balance = analyzeMoscowBalance(
+    requirements.map((r) => ({ priority: currentPriorityData(r, prioritizationMethod)?.value ?? null })),
+  );
 
-  const filtered = requirements.filter((requirement) =>
-    matchesRequirementFilters(requirement, {
+  // Scrum and Kanban work from an ordered backlog; other methodologies keep creation order.
+  const ordered = profile.orderByPriority && !noPriority ? sortByPriority(requirements, prioritizationMethod) : requirements;
+  const filtered = ordered.filter((requirement) =>
+    matchesRequirementFilters({
+      ...requirement,
+      missingCount: missingOf(requirement).length,
+      currentPriorityValue: currentPriorityData(requirement, prioritizationMethod)?.value ?? null,
+    }, {
       status: statusFilter,
       priority: priorityFilter,
       kind: kindFilter,
@@ -219,6 +238,17 @@ export function RequirementsWorkspace({
               <LayoutGridIcon size={15} />
               <span>Tarjetas</span>
             </button>
+            {profile.boardView && (
+              <button
+                type="button"
+                className={`view-toggle-btn${view === 'board' ? ' is-active' : ''}`}
+                aria-pressed={view === 'board'}
+                onClick={() => setView('board')}
+              >
+                <LayoutGridIcon size={15} />
+                <span>Tablero</span>
+              </button>
+            )}
             <button
               type="button"
               className={`view-toggle-btn${view === 'matrix' ? ' is-active' : ''}`}
@@ -242,9 +272,9 @@ export function RequirementsWorkspace({
                   onChange={(event) => setStatusFilter(event.target.value as RequirementStatusFilter)}
                 >
                   <option value="all">Todos</option>
-                  <option value="incomplete">Solo incompletos</option>
-                  <option value="complete">Campos completos</option>
-                  <option value="pending_review">Revisión pendiente</option>
+                  <option value="incomplete">Con datos pendientes</option>
+                  <option value="complete">Listos</option>
+                  <option value="pending_review">Criterio por revisar</option>
                 </select>
               </label>
 
@@ -337,6 +367,48 @@ export function RequirementsWorkspace({
           <h2>Ningún requisito coincide con estos filtros</h2>
           <p>Ajusta o limpia los filtros para volver a ver todos los requisitos guardados.</p>
         </div>
+      ) : view === 'board' ? (
+        <div className="kanban-board" role="list" aria-label="Tablero Kanban por estado del ciclo de vida">
+          {LIFECYCLE_STATE_OPTIONS.map((column, columnIndex) => {
+            const items = filtered.filter((r) => (r.lifecycleState || 'draft') === column.id);
+            const nextState = LIFECYCLE_STATE_OPTIONS[columnIndex + 1];
+            return (
+              <section key={column.id} className="kanban-column" role="listitem" aria-labelledby={`kanban-${column.id}`}>
+                <h3 id={`kanban-${column.id}`} className="kanban-column-title">
+                  <span className={`lifecycle-badge lifecycle-${column.id}`}>{column.label}</span>
+                  <span className="count-pill">{items.length}</span>
+                </h3>
+                <ul className="kanban-cards">
+                  {items.map((requirement) => {
+                    const missing = missingOf(requirement);
+                    const flex = formatFlexiblePriority(prioritizationMethod, requirement.priorityData, requirement.priority, requirement.priorityRationale);
+                    return (
+                      <li key={requirement.id} className="kanban-card">
+                        <div className="kanban-card-head">
+                          <a href={`#requirement-${requirement.id}`} className="req-id-badge" onClick={() => setView('cards')}>
+                            {displayRequirementId(requirement.codeNumber)}
+                          </a>
+                          {!noPriority && <span className="priority-badge">{flex ? flex.short : 'Sin priorizar'}</span>}
+                        </div>
+                        <p>{requirement.statement}</p>
+                        {missing.length > 0 && <span className="requirement-status incomplete">{missingLabel(missing)}</span>}
+                        {nextState && (
+                          <MoveLifecycleButton
+                            projectId={projectId}
+                            requirementId={requirement.id}
+                            target={nextState.id}
+                            label={nextState.label}
+                            blocked={missing.length > 0}
+                          />
+                        )}
+                      </li>
+                    );
+                  })}
+                </ul>
+              </section>
+            );
+          })}
+        </div>
       ) : view === 'matrix' ? (
         <div className="rtm-table-wrap">
           <table className="rtm-table">
@@ -348,17 +420,19 @@ export function RequirementsWorkspace({
                 <th scope="col">Fuente</th>
                 <th scope="col">Preguntas</th>
                 {!noPriority && <th scope="col">Prioridad</th>}
-                <th scope="col">Revisión de criterio</th>
                 <th scope="col">Estado</th>
+                <th scope="col">Pendiente</th>
               </tr>
             </thead>
             <tbody>
               {filtered.map((requirement) => {
-                const isIncomplete = !requirement.sourceId || !requirement.acceptanceCriterion;
+                const missing = missingOf(requirement);
                 const kind = (requirement.kind || 'functional') as RequirementKind;
-                const priority = requirement.priority
-                  ? { category: requirement.priority as RequirementPriorityCategory, rationale: requirement.priorityRationale ?? '' }
-                  : undefined;
+                const flex = formatFlexiblePriority(prioritizationMethod, requirement.priorityData, requirement.priority, requirement.priorityRationale);
+                const pending = [
+                  ...missing,
+                  ...(requirement.criterionReviewState === 'pending' ? ['revisar criterio'] : []),
+                ];
                 return (
                   <tr key={requirement.id}>
                     <td><strong className="req-id-badge">{displayRequirementId(requirement.codeNumber)}</strong></td>
@@ -371,7 +445,7 @@ export function RequirementsWorkspace({
                     <td>
                       {requirement.sourceId && requirement.sourceTitle
                         ? <Link href={`/projects/${projectId}#source-${requirement.sourceId}`}>{requirement.sourceTitle}</Link>
-                        : <span className="rtm-missing">Falta fuente</span>}
+                        : <span className="muted">—</span>}
                     </td>
                     <td>
                       {requirement.questionLinks.length > 0 ? (
@@ -388,34 +462,22 @@ export function RequirementsWorkspace({
                     </td>
                     {!noPriority && (
                       <td>
-                        {(() => {
-                          const flex = formatFlexiblePriority(
-                            prioritizationMethod,
-                            requirement.priorityData,
-                            requirement.priority,
-                            requirement.priorityRationale,
-                          );
-                          return (
-                            <span className="requirement-priority" data-priority={requirement.priority ?? (flex?.tone ?? 'none')}>
-                              <span className="priority-badge" title={flex?.label ?? priorityLabel(priority)}>
-                                {flex ? flex.short : 'Sin priorizar'}
-                              </span>
-                            </span>
-                          );
-                        })()}
+                        <span className="requirement-priority" data-priority={flex?.tone ?? 'none'}>
+                          <span className="priority-badge" title={flex?.label ?? 'Sin priorizar'}>
+                            {flex ? flex.short : 'Sin priorizar'}
+                          </span>
+                        </span>
                       </td>
                     )}
                     <td>
-                      {requirement.acceptanceCriterion ? (
-                        <span className={`criterion-review-status ${requirement.criterionReviewState === 'pending' ? 'pending' : requirement.criterionReviewState === 'reviewed' ? 'reviewed' : ''}`}>
-                          {reviewStateLabel(requirement.criterionReviewState as CriterionReviewState)}
-                        </span>
-                      ) : <span className="rtm-missing">Falta criterio</span>}
+                      <span className={`lifecycle-badge lifecycle-${requirement.lifecycleState || 'draft'}`}>
+                        {lifecycleStateLabel(requirement.lifecycleState)}
+                      </span>
                     </td>
                     <td>
-                      <span className={isIncomplete ? 'requirement-status incomplete' : 'requirement-status'}>
-                        {isIncomplete ? 'Incompleto' : 'Completo'}
-                      </span>
+                      {pending.length
+                        ? <span className="rtm-missing">{pending.join(', ')}</span>
+                        : <span className="requirement-status">Listo</span>}
                     </td>
                   </tr>
                 );
@@ -426,11 +488,10 @@ export function RequirementsWorkspace({
       ) : (
         <ul className="requirement-list">
           {filtered.map((requirement) => {
-            const isIncomplete = !requirement.sourceId || !requirement.acceptanceCriterion;
+            const missing = missingOf(requirement);
+            const lifecycle = requirement.lifecycleState || 'draft';
             const kind = (requirement.kind || 'functional') as RequirementKind;
-            const priority = requirement.priority
-              ? { category: requirement.priority as RequirementPriorityCategory, rationale: requirement.priorityRationale ?? '' }
-              : undefined;
+            const stalePriority = stalePriorityLabel(requirement, prioritizationMethod);
             const flexPriority = formatFlexiblePriority(
               prioritizationMethod,
               requirement.priorityData,
@@ -447,11 +508,7 @@ export function RequirementsWorkspace({
                   <div className="requirement-heading-badges">
                     <strong className="req-id-badge">{displayRequirementId(requirement.codeNumber)}</strong>
                     <span className={`kind-badge kind-${kind}`}>{requirementKindLabel(kind)}</span>
-                    {requirement.lifecycleState && requirement.lifecycleState !== 'draft' && (
-                      <span className={`lifecycle-badge lifecycle-${requirement.lifecycleState}`}>
-                        {lifecycleStateLabel(requirement.lifecycleState)}
-                      </span>
-                    )}
+                    <span className={`lifecycle-badge lifecycle-${lifecycle}`}>{lifecycleStateLabel(lifecycle)}</span>
                     {linkedObjective && (
                       <span className="meta-pill" title={linkedObjective.title}>{linkedObjective.code}</span>
                     )}
@@ -462,22 +519,22 @@ export function RequirementsWorkspace({
                       <span className="meta-pill">Verificación: {verificationMethodLabel(requirement.verificationMethod)}</span>
                     )}
                   </div>
-                  <span className={isIncomplete ? 'requirement-status incomplete' : 'requirement-status'}>
-                    {requirementCompletenessLabel({
-                      hasSource: Boolean(requirement.sourceId),
-                      hasCriterion: Boolean(requirement.acceptanceCriterion),
-                    })}
-                  </span>
+                  {missing.length > 0 ? (
+                    <span className="requirement-status incomplete">{missingLabel(missing)}</span>
+                  ) : lifecycle === 'draft' ? (
+                    <span className="requirement-status">Listo para revisión</span>
+                  ) : null}
                 </div>
                 <p className="requirement-statement">{requirement.statement}</p>
                 {!noPriority && (
-                  <p className="requirement-priority" data-priority={requirement.priority ?? (flexPriority?.tone ?? 'none')}>
+                  <p className="requirement-priority" data-priority={flexPriority?.tone ?? 'none'}>
                     <strong>Prioridad:</strong>{' '}
-                    <span className="priority-badge">{flexPriority ? flexPriority.label : priorityLabel(priority)}</span>
+                    <span className="priority-badge">{flexPriority ? flexPriority.label : 'Sin priorizar'}</span>
+                    {stalePriority && <span className="muted"> · Prioridad anterior ({stalePriority}). Vuelve a priorizar con el método actual.</span>}
                   </p>
                 )}
-                {!noPriority && (flexPriority?.rationale || requirement.priorityRationale) && (
-                  <p className="priority-rationale"><strong>Justificación:</strong> {flexPriority?.rationale || requirement.priorityRationale}</p>
+                {!noPriority && flexPriority?.rationale && (
+                  <p className="priority-rationale"><strong>Justificación:</strong> {flexPriority.rationale}</p>
                 )}
                 {reqDeps.length > 0 && (
                   <div className="req-dependencies-strip" aria-label="Dependencias del requisito">
@@ -502,10 +559,10 @@ export function RequirementsWorkspace({
                     <dt>Fuente</dt>
                     <dd>{requirement.sourceId && requirement.sourceTitle
                       ? <Link href={`/projects/${projectId}#source-${requirement.sourceId}`}>{requirement.sourceTitle}</Link>
-                      : <span className="muted">Falta una fuente de este proyecto</span>}</dd>
+                      : <span className="muted">{profile.readiness.source ? 'Falta una fuente de este proyecto' : 'Sin fuente (opcional)'}</span>}</dd>
                   </div>
                   <div>
-                    <dt>Criterio de aceptación</dt>
+                    <dt>{profile.criterionLabel}</dt>
                     <dd>
                       {requirement.acceptanceCriterion || <span className="muted">Falta definir el criterio</span>}
                       {requirement.questionLinks.length > 0 && (
@@ -590,5 +647,42 @@ export function RequirementsWorkspace({
         </ul>
       )}
     </section>
+  );
+}
+
+function MoveLifecycleButton({
+  projectId,
+  requirementId,
+  target,
+  label,
+  blocked,
+}: {
+  readonly projectId: string;
+  readonly requirementId: number;
+  readonly target: RequirementLifecycleState;
+  readonly label: string;
+  readonly blocked: boolean;
+}) {
+  const router = useRouter();
+  const { pending, error, errorRef, mutate } = useFormMutation();
+  return (
+    <>
+      <button
+        type="button"
+        className="secondary-button compact-button kanban-move"
+        disabled={pending || blocked}
+        title={blocked ? 'Completa los datos pendientes antes de avanzar' : undefined}
+        onClick={() => mutate({
+          url: `/api/projects/${projectId}/requirements/${requirementId}/governance`,
+          method: 'PUT',
+          body: { lifecycleState: target },
+          fallbackError: 'No se pudo mover la tarjeta.',
+          onSuccess: () => router.refresh(),
+        })}
+      >
+        Mover a {label} →
+      </button>
+      <FormError error={error} errorRef={errorRef} />
+    </>
   );
 }

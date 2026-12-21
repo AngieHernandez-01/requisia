@@ -26,15 +26,23 @@ export interface FilterableRequirement {
   readonly priorityData?: { readonly value: string } | null;
   readonly lifecycleState?: string;
   readonly objectiveId?: string | null;
+  /** Missing fields per the project's methodology; falls back to source + criterion. */
+  readonly missingCount?: number;
+  /** Priority value under the project's current method (null = unprioritized). */
+  readonly currentPriorityValue?: string | null;
 }
 
 export function matchesRequirementFilters(
   requirement: FilterableRequirement,
   filters: RequirementFilterCriteria,
 ): boolean {
-  const isIncomplete = !requirement.sourceId || !requirement.acceptanceCriterion;
+  const isIncomplete = requirement.missingCount !== undefined
+    ? requirement.missingCount > 0
+    : !requirement.sourceId || !requirement.acceptanceCriterion;
   const reviewState = requirement.criterionReviewState as CriterionReviewState;
-  const effectivePriority = requirement.priorityData?.value ?? requirement.priority;
+  const effectivePriority = requirement.currentPriorityValue !== undefined
+    ? requirement.currentPriorityValue
+    : requirement.priorityData?.value ?? requirement.priority;
 
   if (filters.status === 'incomplete' && !isIncomplete) return false;
   if (filters.status === 'complete' && isIncomplete) return false;

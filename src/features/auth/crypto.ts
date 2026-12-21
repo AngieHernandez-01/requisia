@@ -53,10 +53,26 @@ export function parseRegisterInput(value: unknown): RegisterInput {
   if (!email || email.length > 160 || !EMAIL_PATTERN.test(email)) {
     throw new Error('Ingresa un correo electrónico válido');
   }
-  if (password.length < 8 || password.length > 128) {
-    throw new Error('La contraseña debe tener al menos 8 caracteres');
-  }
+  const weakness = passwordWeakness(password);
+  if (weakness) throw new Error(`La contraseña ${weakness}`);
   return { name, email, password };
+}
+
+// shortcut: a short list of the most common passwords, not a breached-password service; switch to a k-anonymity breach check if accounts hold sensitive data.
+const COMMON_PASSWORDS = new Set([
+  'password', 'password1', 'password123', 'contraseña', 'contrasena', 'contraseña1', '12345678', '123456789',
+  '1234567890', '87654321', '11111111', '00000000', 'qwertyui', 'qwerty123', 'qwertyuiop', 'asdfghjk',
+  'iloveyou', 'abc12345', 'abcd1234', 'abcdefgh', 'admin123', 'welcome1', 'letmein1', 'requisia',
+  'teamo123', 'bienvenido', 'superman', 'futbol123', 'colombia', 'mexico123', 'argentina', 'monkey123',
+]);
+
+/** Rejects passwords that are on the common list or are one repeated character. */
+export function passwordWeakness(password: string): string | null {
+  if (password.length < 8 || password.length > 128) return 'debe tener entre 8 y 128 caracteres';
+  if (COMMON_PASSWORDS.has(password.toLowerCase()) || /^(.)\1+$/.test(password)) {
+    return 'es demasiado común; elige otra más difícil de adivinar';
+  }
+  return null;
 }
 
 export function parseLoginInput(value: unknown): LoginInput {
@@ -111,8 +127,7 @@ export function parsePasswordChangeInput(
   if (requireCurrentPassword && !currentPassword) {
     throw new Error('Ingresa tu contraseña actual');
   }
-  if (newPassword.length < 8 || newPassword.length > 128) {
-    throw new Error('La nueva contraseña debe tener al menos 8 caracteres');
-  }
+  const weakness = passwordWeakness(newPassword);
+  if (weakness) throw new Error(`La nueva contraseña ${weakness}`);
   return { currentPassword, newPassword };
 }

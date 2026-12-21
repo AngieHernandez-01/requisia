@@ -26,3 +26,9 @@ test('analyzeRequirementQuality warns about compound requirements and implementa
   const impl = analyzeRequirementQuality('La aplicación debe construirse con React y PostgreSQL.');
   assert.ok(impl.some((hint) => hint.kind === 'implementation'));
 });
+
+test('detects ambiguous words written with accents', () => {
+  const hints = analyzeRequirementQuality('El tiempo de respuesta debe ser óptimo.');
+  assert.ok(hints.some((hint) => hint.kind === 'ambiguity'), 'óptimo must be flagged like optimo');
+  assert.equal(analyzeRequirementQuality('Optimización del flujo en 2 s.').length, 0, 'a longer word is not the ambiguous term');
+});

@@ -298,21 +298,21 @@ export const DOMAIN_PRESETS: readonly DomainPreset[] = [
 
 export const METHODOLOGY_OPTIONS: readonly { id: ProjectMethodology; label: string; description: string }[] = [
   { id: 'predictive', label: 'Predictivo / Formal (ISO 29148 / PMI)', description: 'Fases estructuradas, trazabilidad estricta y verificación formal.' },
-  { id: 'scrum', label: 'Scrum (Scrum Guide 2020)', description: 'Product Goal, Product Backlog, Historias de Usuario y Definition of Done.' },
-  { id: 'kanban', label: 'Kanban / Flujo continuo', description: 'Priorización continua por valor y costo de retraso.' },
+  { id: 'scrum', label: 'Scrum (Scrum Guide 2020)', description: 'Product Goal, Product Backlog ordenado y Definition of Done.' },
+  { id: 'kanban', label: 'Kanban / Flujo continuo', description: 'Tablero por estados y flujo continuo ordenado por prioridad.' },
   { id: 'hybrid', label: 'Híbrido (PMI)', description: 'Combina alcance formal con entregas iterativas.' },
-  { id: 'volere', label: 'Volere (Fit Criteria)', description: 'Plantilla integral con criterios cuantificables de ajuste.' },
+  { id: 'volere', label: 'Volere (Fit Criteria)', description: 'Cada requisito con justificación y un criterio de ajuste medible.' },
   { id: 'technical', label: 'Técnico / Obra / Protocolo (ISO 19650)', description: 'Enfocado en planos, medidas, checklists y tablas de especificaciones.' },
   { id: 'none', label: 'Ninguna (trabajo libre)', description: 'Sin metodología definida: escribe y organiza a tu manera.' },
 ];
 
-export const EXPORT_STANDARD_OPTIONS: readonly { id: ProjectExportStandard; label: string; short: string; badge: string }[] = [
-  { id: 'iso29148', label: 'ISO/IEC/IEEE 29148:2018 (Estándar vigente)', short: 'ISO/IEC/IEEE 29148:2018', badge: 'Vigente' },
-  { id: 'ieee830', label: 'IEEE 830 (Clásico universitario)', short: 'IEEE 830', badge: 'Académico' },
-  { id: 'agile', label: 'Ágil / Scrum (Backlog, INVEST y BDD)', short: 'Ágil / Scrum', badge: 'Scrum' },
-  { id: 'volere', label: 'Volere (Fit Criteria y Negocio)', short: 'Volere', badge: 'Negocio' },
-  { id: 'technical_sheet', label: 'Ficha técnica multidisciplinaria (Planos y Medidas)', short: 'Ficha técnica', badge: 'Obra / Prot.' },
-  { id: 'none', label: 'Ninguno (documento libre)', short: 'Documento libre', badge: 'Libre' },
+export const EXPORT_STANDARD_OPTIONS: readonly { id: ProjectExportStandard; label: string; short: string; badge: string; structure: string }[] = [
+  { id: 'iso29148', label: 'ISO/IEC/IEEE 29148:2018 (Estándar vigente)', short: 'ISO/IEC/IEEE 29148:2018', badge: 'Vigente', structure: 'Propósito y alcance → Interesados → Definiciones y referencias → Requisitos FR / NFR → Verificación' },
+  { id: 'ieee830', label: 'IEEE 830 (Clásico universitario)', short: 'IEEE 830', badge: 'Académico', structure: '1. Introducción → 2. Descripción general → 3. Requisitos específicos → Apéndices' },
+  { id: 'agile', label: 'Ágil / Scrum (Backlog y BDD)', short: 'Ágil / Scrum', badge: 'Scrum', structure: 'Product Goal → Product Backlog ordenado por prioridad → Definition of Done' },
+  { id: 'volere', label: 'Volere (Fit Criteria y Negocio)', short: 'Volere', badge: 'Negocio', structure: 'Propósito → Interesados → Restricciones → Requisitos con justificación y Fit Criterion → Riesgos' },
+  { id: 'technical_sheet', label: 'Ficha técnica multidisciplinaria (Planos y Medidas)', short: 'Ficha técnica', badge: 'Obra / Prot.', structure: 'Datos del proyecto → Cuadro de especificaciones → Checklist de verificación → Detalle por requisito' },
+  { id: 'none', label: 'Ninguno (documento libre)', short: 'Documento libre', badge: 'Libre', structure: 'Contexto → Lista de requisitos → Anexos' },
 ];
 
 export const WRITING_SYNTAX_OPTIONS: readonly { id: WritingSyntax; label: string; template: string; hint: string }[] = [
@@ -330,9 +330,9 @@ export const WRITING_SYNTAX_OPTIONS: readonly { id: WritingSyntax; label: string
   },
   {
     id: 'user_story',
-    label: 'Historia de Usuario (INVEST)',
+    label: 'Historia de Usuario',
     template: 'Como [rol de usuario], quiero [acción concreta], para [beneficio medible].',
-    hint: 'Estándar Scrum/Ágil evaluado con criterios INVEST y criterios BDD (Dado/Cuando/Entonces).',
+    hint: 'Formato Scrum/Ágil: Como / quiero / para, con criterios de aceptación Dado / Cuando / Entonces.',
   },
 ];
 
@@ -523,6 +523,20 @@ export function getDomainPreset(domain: string | null | undefined): DomainPreset
   return DOMAIN_PRESETS.find((preset) => preset.id === domain) ?? DOMAIN_PRESETS[0]!;
 }
 
+/** Template config that a domain preset suggests; the wizard starts from the first domain's preset. */
+export function presetTemplateConfig(domain: ProjectDomain): ProjectTemplateConfig {
+  const preset = getDomainPreset(domain);
+  return {
+    domain,
+    methodology: preset.defaultMethodology,
+    exportStandard: preset.defaultExportStandard,
+    prioritizationMethod: preset.defaultPrioritization,
+    customPrioritization: null,
+    writingSyntax: preset.defaultSyntax,
+    enabledTools: preset.defaultTools,
+  };
+}
+
 export function getPrioritizationMeta(method: string | null | undefined): PrioritizationMethodMeta {
   return PRIORITIZATION_METHODS.find((m) => m.id === method) ?? PRIORITIZATION_METHODS[0]!;
 }
@@ -536,80 +550,123 @@ export interface FlexiblePriorityData {
   readonly rationale: string;
 }
 
+export interface PrioritizedRequirementLike {
+  readonly priority: string | null;
+  readonly priorityRationale?: string | null;
+  readonly priorityData?: FlexiblePriorityData | null;
+}
+
+/**
+ * Priority recorded with the project's current method. A priority saved under another
+ * method (the project switched methods afterwards) does not count until re-prioritized.
+ */
+export function currentPriorityData(
+  requirement: PrioritizedRequirementLike,
+  method: PrioritizationMethod,
+): FlexiblePriorityData | null {
+  if (method === 'none') return null;
+  if (requirement.priorityData) return requirement.priorityData.method === method ? requirement.priorityData : null;
+  // Legacy rows only stored the MoSCoW category column.
+  if (method === 'moscow' && requirement.priority) {
+    return { method: 'moscow', value: requirement.priority, rationale: requirement.priorityRationale ?? '' };
+  }
+  return null;
+}
+
+export function hasCurrentPriority(requirement: PrioritizedRequirementLike, method: PrioritizationMethod): boolean {
+  return currentPriorityData(requirement, method) !== null;
+}
+
+/** Label of a priority left over from a previous method, or null when there is none. */
+export function stalePriorityLabel(requirement: PrioritizedRequirementLike, method: PrioritizationMethod): string | null {
+  if (method === 'none' || hasCurrentPriority(requirement, method)) return null;
+  const data = requirement.priorityData
+    ?? (requirement.priority ? { method: 'moscow' as const, value: requirement.priority, rationale: requirement.priorityRationale ?? '' } : null);
+  if (!data) return null;
+  const formatted = formatPriorityData(data);
+  return formatted ? `${getPrioritizationMeta(data.method).shortLabel}: ${formatted.short}` : null;
+}
+
+function formatPriorityData(
+  priorityData: FlexiblePriorityData,
+): { readonly label: string; readonly short: string; readonly tone: string; readonly rationale: string | null } {
+  const meta = getPrioritizationMeta(priorityData.method);
+  if (meta.mode === 'categorical' && meta.options) {
+    const opt = meta.options.find((o) => o.value === priorityData.value);
+    if (opt) {
+      return { label: opt.label, short: opt.short, tone: opt.tone, rationale: priorityData.rationale };
+    }
+  }
+  if (priorityData.method === 'rice' && typeof priorityData.score === 'number') {
+    const tone = priorityData.score >= 50 ? 'critical' : priorityData.score >= 15 ? 'high' : 'medium';
+    return { label: `RICE ${priorityData.score}`, short: `RICE ${priorityData.score}`, tone, rationale: priorityData.rationale };
+  }
+  if (priorityData.method === 'wsjf' && typeof priorityData.score === 'number') {
+    const tone = priorityData.score >= 10 ? 'critical' : priorityData.score >= 4 ? 'high' : 'medium';
+    return { label: `WSJF ${priorityData.score}`, short: `WSJF ${priorityData.score}`, tone, rationale: priorityData.rationale };
+  }
+  if (priorityData.method === 'expert_judgment' && typeof priorityData.score === 'number') {
+    const tone = priorityData.score >= 4.5 ? 'critical' : priorityData.score >= 3.5 ? 'high' : 'medium';
+    const judges = priorityData.metrics?.judges ? ` (${priorityData.metrics.judges} jueces)` : '';
+    return {
+      label: `Juicio de expertos: ${priorityData.score}/5${judges}`,
+      short: `${priorityData.score}/5`,
+      tone,
+      rationale: priorityData.rationale,
+    };
+  }
+  if (priorityData.method === 'weighted_matrix' && typeof priorityData.score === 'number') {
+    const tone = priorityData.score >= 75 ? 'critical' : priorityData.score >= 50 ? 'high' : 'medium';
+    return {
+      label: `Matriz ponderada: ${priorityData.score}/100`,
+      short: `${priorityData.score}/100`,
+      tone,
+      rationale: priorityData.rationale,
+    };
+  }
+  return {
+    label: priorityData.label || priorityData.value,
+    short: priorityData.label || priorityData.value,
+    tone: 'high',
+    rationale: priorityData.rationale,
+  };
+}
+
+/** Display data for the priority recorded with `method`; null when unprioritized under that method. */
 export function formatFlexiblePriority(
-  _method: PrioritizationMethod,
+  method: PrioritizationMethod,
   priorityData: FlexiblePriorityData | null | undefined,
   legacyMoscowPriority: string | null | undefined,
   legacyRationale: string | null | undefined,
 ): { readonly label: string; readonly short: string; readonly tone: string; readonly rationale: string | null } | null {
-  if (priorityData) {
-    const meta = getPrioritizationMeta(priorityData.method);
-    if (meta.mode === 'categorical' && meta.options) {
-      const opt = meta.options.find((o) => o.value === priorityData.value);
-      if (opt) {
-        return { label: opt.label, short: opt.short, tone: opt.tone, rationale: priorityData.rationale };
-      }
-    }
-    if (priorityData.method === 'rice' && typeof priorityData.score === 'number') {
-      const tone = priorityData.score >= 50 ? 'critical' : priorityData.score >= 15 ? 'high' : 'medium';
-      return {
-        label: `RICE ${priorityData.score}`,
-        short: `RICE ${priorityData.score}`,
-        tone,
-        rationale: priorityData.rationale,
-      };
-    }
-    if (priorityData.method === 'wsjf' && typeof priorityData.score === 'number') {
-      const tone = priorityData.score >= 10 ? 'critical' : priorityData.score >= 4 ? 'high' : 'medium';
-      return {
-        label: `WSJF ${priorityData.score}`,
-        short: `WSJF ${priorityData.score}`,
-        tone,
-        rationale: priorityData.rationale,
-      };
-    }
-    if (priorityData.method === 'expert_judgment' && typeof priorityData.score === 'number') {
-      const tone = priorityData.score >= 4.5 ? 'critical' : priorityData.score >= 3.5 ? 'high' : 'medium';
-      const judges = priorityData.metrics?.judges ? ` (${priorityData.metrics.judges} jueces)` : '';
-      return {
-        label: `Juicio de expertos: ${priorityData.score}/5${judges}`,
-        short: `${priorityData.score}/5`,
-        tone,
-        rationale: priorityData.rationale,
-      };
-    }
-    if (priorityData.method === 'weighted_matrix' && typeof priorityData.score === 'number') {
-      const tone = priorityData.score >= 75 ? 'critical' : priorityData.score >= 50 ? 'high' : 'medium';
-      return {
-        label: `Matriz ponderada: ${priorityData.score}/100`,
-        short: `${priorityData.score}/100`,
-        tone,
-        rationale: priorityData.rationale,
-      };
-    }
-    return {
-      label: priorityData.label || priorityData.value,
-      short: priorityData.label || priorityData.value,
-      tone: 'high',
-      rationale: priorityData.rationale,
-    };
-  }
+  const current = currentPriorityData(
+    { priority: legacyMoscowPriority ?? null, priorityRationale: legacyRationale ?? null, priorityData: priorityData ?? null },
+    method,
+  );
+  return current ? formatPriorityData(current) : null;
+}
 
-  // Fallback to legacy MoSCoW column
-  if (legacyMoscowPriority) {
-    const moscow = getPrioritizationMeta('moscow');
-    const opt = moscow.options?.find((o) => o.value === legacyMoscowPriority);
-    if (opt) {
-      return {
-        label: opt.label,
-        short: opt.short,
-        tone: opt.tone,
-        rationale: legacyRationale ?? null,
-      };
-    }
-  }
+/** Rank for ordering a backlog: lower is more important; unprioritized items go last. */
+export function priorityRank(requirement: PrioritizedRequirementLike, method: PrioritizationMethod): number {
+  const data = currentPriorityData(requirement, method);
+  if (!data) return Number.POSITIVE_INFINITY;
+  if (typeof data.score === 'number') return -data.score;
+  const options = getPrioritizationMeta(method).options;
+  const index = options ? options.findIndex((o) => o.value === data.value) : -1;
+  return index >= 0 ? index : options?.length ?? 0;
+}
 
-  return null;
+/** Sorts by the current method's priority (score descending or category order), then by code. */
+export function sortByPriority<T extends PrioritizedRequirementLike & { readonly codeNumber?: number; readonly id: number }>(
+  requirements: readonly T[],
+  method: PrioritizationMethod,
+): T[] {
+  return [...requirements].sort((a, b) => {
+    const rankA = priorityRank(a, method);
+    const rankB = priorityRank(b, method);
+    if (rankA !== rankB) return rankA < rankB ? -1 : 1;
+    return (a.codeNumber ?? a.id) - (b.codeNumber ?? b.id);
+  });
 }
 
 export function normalizeEnabledTools(raw: Partial<ProjectEnabledTools> | null | undefined): ProjectEnabledTools {

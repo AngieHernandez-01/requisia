@@ -12,7 +12,10 @@ const ONE_HOUR = 60 * 60 * 1000;
 
 export const RATE_LIMITS = {
   // Login limits count failed attempts only, so many people behind one shared IP (a classroom) can still sign in.
-  loginFailuresPerEmail: { limit: 10, windowMs: FIFTEEN_MINUTES },
+  // Keyed by email + IP so a stranger elsewhere cannot lock someone out with 10 bad guesses;
+  // the per-email backstop still caps guessing spread across many IPs.
+  loginFailuresPerEmailIp: { limit: 10, windowMs: FIFTEEN_MINUTES },
+  loginFailuresPerEmail: { limit: 50, windowMs: FIFTEEN_MINUTES },
   loginFailuresPerIp: { limit: 100, windowMs: FIFTEEN_MINUTES },
   registerPerIp: { limit: 5, windowMs: ONE_HOUR },
   passwordChangePerUser: { limit: 5, windowMs: FIFTEEN_MINUTES },

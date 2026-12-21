@@ -3,12 +3,12 @@
 import { useRouter } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
 import {
-  DEFAULT_TEMPLATE_CONFIG,
   DOMAIN_PRESETS,
   EXPORT_STANDARD_OPTIONS,
   getDomainPreset,
   getPrioritizationMeta,
   METHODOLOGY_OPTIONS,
+  presetTemplateConfig,
   WRITING_SYNTAX_OPTIONS,
   type ProjectDomain,
   type ProjectTemplateConfig,
@@ -41,7 +41,8 @@ export function ProjectForm() {
   const [name, setName] = useState('');
   const [problem, setProblem] = useState('');
   const [affectedPeopleText, setAffectedPeopleText] = useState('');
-  const [template, setTemplate] = useState<ProjectTemplateConfig>(DEFAULT_TEMPLATE_CONFIG);
+  // Starts with the first domain's own preset so the preview matches the selected domain.
+  const [template, setTemplate] = useState<ProjectTemplateConfig>(() => presetTemplateConfig(DOMAIN_PRESETS[0]!.id));
   const [includeStarterQuestions, setIncludeStarterQuestions] = useState(false);
 
   const preset = getDomainPreset(template.domain);
@@ -62,16 +63,7 @@ export function ProjectForm() {
   ].filter(Boolean) as string[];
 
   function handleDomainQuickSelect(nextDomain: ProjectDomain) {
-    const nextPreset = getDomainPreset(nextDomain);
-    setTemplate({
-      domain: nextDomain,
-      methodology: nextPreset.defaultMethodology,
-      exportStandard: nextPreset.defaultExportStandard,
-      prioritizationMethod: nextPreset.defaultPrioritization,
-      customPrioritization: null,
-      writingSyntax: nextPreset.defaultSyntax,
-      enabledTools: nextPreset.defaultTools,
-    });
+    setTemplate(presetTemplateConfig(nextDomain));
   }
 
   function goToStep(next: 0 | 1 | 2) {
@@ -228,7 +220,7 @@ export function ProjectForm() {
                   maxLength={2400}
                   placeholder={preset.peoplePlaceholder}
                 />
-                <p className="field-hint">Hasta 20 grupos, uno por línea.</p>
+                <p className="field-hint">Hasta 20 grupos, uno por línea. Se guardan como personas e interesados (stakeholders) del proyecto.</p>
               </div>
 
               <div className="wizard-summary-box">
@@ -318,7 +310,6 @@ export function ProjectForm() {
 export function ProjectContextForm({
   projectId,
   problem,
-  affectedPeople,
   assumptions,
   constraints,
   showAssumptionsConstraints = true,
@@ -326,7 +317,6 @@ export function ProjectContextForm({
   readonly projectId: string;
   readonly showAssumptionsConstraints?: boolean;
   readonly problem: string | null;
-  readonly affectedPeople: readonly string[] | null;
   readonly assumptions?: readonly string[] | null;
   readonly constraints?: readonly string[] | null;
 }) {
@@ -337,7 +327,6 @@ export function ProjectContextForm({
     event.preventDefault();
     const data = new FormData(event.currentTarget);
     const nextProblem = String(data.get('problem') ?? '').trim();
-    const nextPeople = parseAffectedPeople(data.get('affectedPeople'));
     const nextAssumptions = parseAffectedPeople(data.get('assumptions'));
     const nextConstraints = parseAffectedPeople(data.get('constraints'));
 
@@ -346,7 +335,6 @@ export function ProjectContextForm({
       method: 'PATCH',
       body: {
         problem: nextProblem || null,
-        affectedPeople: nextPeople.length ? nextPeople : null,
         // Hidden fields are omitted (not nulled) so a disabled tool never erases saved data.
         ...(showAssumptionsConstraints
           ? {
@@ -371,15 +359,6 @@ export function ProjectContextForm({
           rows={3}
           maxLength={2000}
           defaultValue={problem ?? ''}
-        />
-        <label htmlFor={`context-people-${projectId}`}>¿A quién afecta?</label>
-        <textarea
-          id={`context-people-${projectId}`}
-          name="affectedPeople"
-          rows={3}
-          maxLength={2419}
-          defaultValue={affectedPeople?.join('\n') ?? ''}
-          placeholder="Ej. Estudiantes y docentes"
         />
         {showAssumptionsConstraints && (
           <>

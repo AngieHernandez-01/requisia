@@ -16,8 +16,13 @@ export async function POST(request: Request) {
     );
   }
   try {
+    const ip = clientIp(request);
+    const emailIpKey = `login:email-ip:${input.email}:${ip}`;
     const emailKey = `login:email:${input.email}`;
-    const ipKey = `login:ip:${clientIp(request)}`;
+    const ipKey = `login:ip:${ip}`;
+    if (await isRateLimited(emailIpKey, RATE_LIMITS.loginFailuresPerEmailIp)) {
+      return tooManyAttemptsResponse(RATE_LIMITS.loginFailuresPerEmailIp);
+    }
     if (await isRateLimited(emailKey, RATE_LIMITS.loginFailuresPerEmail)) {
       return tooManyAttemptsResponse(RATE_LIMITS.loginFailuresPerEmail);
     }
@@ -27,6 +32,7 @@ export async function POST(request: Request) {
     const outcome = await authenticateUser(input);
     if (outcome.result === 'invalid_credentials') {
       // shortcut: check-then-record lets a burst of parallel requests exceed the limit by a few; use a locked counter if that matters.
+      await consumeRateLimit(emailIpKey, RATE_LIMITS.loginFailuresPerEmailIp);
       await consumeRateLimit(emailKey, RATE_LIMITS.loginFailuresPerEmail);
       await consumeRateLimit(ipKey, RATE_LIMITS.loginFailuresPerIp);
       return NextResponse.json({ error: 'Correo o contraseña incorrectos' }, { status: 401 });

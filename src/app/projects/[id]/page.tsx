@@ -12,11 +12,14 @@ import { QuestionEditForm, QuestionForm, QuestionResolutionForm, ReopenQuestionB
 import { ConfirmDeleteButton } from '../../../components/ui/confirm-delete-button.tsx';
 import { Breadcrumbs } from '../../../components/ui/breadcrumbs.tsx';
 import { DisclosureSection } from '../../../components/ui/disclosure-section.tsx';
+import { MethodologyProcess } from '../../../components/ui/methodology-process.tsx';
 import { NextStepBar } from '../../../components/ui/next-step-bar.tsx';
 import { ProjectTabs } from '../../../components/ui/project-tabs.tsx';
 import { ProgressBar } from '../../../components/ui/progress-bar.tsx';
 import { resolveActor } from '../../../features/auth/session.ts';
-import { listProjectAttachments, listProjectNotes, listProjectSources, readProject } from '../../../features/discovery/repository.ts';
+import { STAKEHOLDER_LEVEL_LABELS } from '../../../features/discovery/governance.ts';
+import { buildProcessSignals, getMethodologyProfile, methodologyProcess } from '../../../features/discovery/methodology.ts';
+import { listProjectAttachments, listProjectNotes, listProjectRequirements, listProjectSources, readProject } from '../../../features/discovery/repository.ts';
 import { getDomainPreset, getPrioritizationMeta } from '../../../features/discovery/templates.ts';
 import { projectIdFromRoute } from '../../../features/discovery/web.ts';
 
@@ -40,11 +43,24 @@ export default async function ProjectPage({ params }: { params: Promise<{ id?: s
   if (!project) notFound();
   const sources = await listProjectSources(id);
   const notes = await listProjectNotes(id);
-  const projectAttachments = (await listProjectAttachments(id)).filter((att) => att.requirementId === null);
+  const allAttachments = await listProjectAttachments(id);
+  const projectAttachments = allAttachments.filter((att) => att.requirementId === null);
+  const requirements = await listProjectRequirements(id);
   const openQuestions = project.questions.filter((question) => question.status === 'open');
   const resolvedQuestions = project.questions.filter((question) => question.status === 'resolved');
   const domainPreset = getDomainPreset(project.domain);
   const priorityMeta = getPrioritizationMeta(project.prioritizationMethod);
+  const profile = getMethodologyProfile(project.methodology);
+  const stakeholders = project.governance.stakeholders ?? [];
+  const process = methodologyProcess(project.methodology, buildProcessSignals({
+    context: { methodology: project.methodology, prioritizationMethod: project.prioritizationMethod, enabledTools: project.enabledTools },
+    requirements,
+    governance: project.governance,
+    constraints: project.constraints?.length ?? 0,
+    sources: sources.length,
+    resolvedQuestions: resolvedQuestions.length,
+    attachments: allAttachments.length,
+  }));
 
   return (
     <main className="shell detail-shell">
@@ -55,6 +71,7 @@ export default async function ProjectPage({ params }: { params: Promise<{ id?: s
             <p className="eyebrow">ETAPA 1 · LEVANTAMIENTO · {domainPreset.label.toUpperCase()}</p>
             <h1 id="page-title" className="detail-title">{project.name}</h1>
             <div className="project-template-badges">
+              <span className="meta-pill">Metodología: {profile.name}</span>
               <span className="meta-pill">{project.prioritizationMethod === 'none' ? 'Sin priorización' : `Priorización: ${project.customPrioritization?.name || priorityMeta.shortLabel}`}</span>
               <ProjectTemplateSettingsDrawer
                 projectId={project.id}
@@ -98,12 +115,15 @@ export default async function ProjectPage({ params }: { params: Promise<{ id?: s
             detail={`${resolvedQuestions.length} de ${project.questions.length} resueltas`}
           />
         )}
+        <MethodologyProcess name={profile.name} steps={process.steps} />
         <NextStepBar
           stageLabel="Siguiente paso recomendado"
           summary={
-            openQuestions.length > 0
-              ? `Tienes ${openQuestions.length} ${openQuestions.length === 1 ? 'pregunta abierta' : 'preguntas abiertas'} y ${sources.length} ${sources.length === 1 ? 'fuente' : 'fuentes'}. Cuando tengas evidencia base, pasa a redactar requisitos.`
-              : 'Levantamiento al día. Ya puedes convertir esta información en requisitos trazables y priorizados.'
+            process.next
+              ? `${process.next.label}: ${process.next.hint}`
+              : openQuestions.length > 0
+                ? `Tienes ${openQuestions.length} ${openQuestions.length === 1 ? 'pregunta abierta' : 'preguntas abiertas'} y ${sources.length} ${sources.length === 1 ? 'fuente' : 'fuentes'}. Cuando tengas evidencia base, pasa a redactar requisitos.`
+                : 'Levantamiento al día. Ya puedes convertir esta información en requisitos trazables.'
           }
           actionLabel="Continuar a Requisitos"
           href={`/projects/${project.id}/requirements`}
@@ -183,7 +203,6 @@ export default async function ProjectPage({ params }: { params: Promise<{ id?: s
           <ProjectContextForm
             projectId={project.id}
             problem={project.problem ?? null}
-            affectedPeople={project.affectedPeople ?? null}
             showAssumptionsConstraints={project.enabledTools.assumptionsConstraints}
             assumptions={project.assumptions ?? null}
             constraints={project.constraints ?? null}
@@ -193,12 +212,22 @@ export default async function ProjectPage({ params }: { params: Promise<{ id?: s
             <div className="saved-context-content">
               <h3>Problema</h3>
               <p>{project.problem || <span className="muted">Aún no definido</span>}</p>
-              <h3>Personas afectadas</h3>
-              {project.affectedPeople?.length ? (
+              <h3>Personas e interesados</h3>
+              {stakeholders.length ? (
                 <ul className="people-list">
-                  {project.affectedPeople.map((person) => <li key={person}>{person}</li>)}
+                  {stakeholders.map((person) => (
+                    <li key={person.id}>
+                      {person.name}{person.role ? ` · ${person.role}` : ''} <span className="muted">({STAKEHOLDER_LEVEL_LABELS[person.decisionLevel]})</span>
+                    </li>
+                  ))}
                 </ul>
               ) : <p className="muted">Aún no definido</p>}
+              <ProjectGovernancePanel
+                projectId={project.id}
+                governance={project.governance}
+                methodology={project.methodology}
+                trigger={{ label: 'Editar personas e interesados', tab: 'stakeholders' }}
+              />
               {project.assumptions?.length ? (
                 <>
                   <h3>Supuestos</h3>
@@ -310,7 +339,7 @@ export default async function ProjectPage({ params }: { params: Promise<{ id?: s
           summary="Gobernanza, objetivos, riesgos y firmas"
           badge="Opcional"
         >
-          <ProjectGovernancePanel projectId={project.id} governance={project.governance} />
+          <ProjectGovernancePanel projectId={project.id} governance={project.governance} methodology={project.methodology} />
         </DisclosureSection>
       </div>
     </main>

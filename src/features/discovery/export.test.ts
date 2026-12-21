@@ -3,7 +3,7 @@ import test from 'node:test';
 import {
   displayRequirementId,
   priorityLabel,
-  requirementCompletenessLabel,
+  requirementStateLabel,
   reviewStateLabel,
 } from './export.ts';
 
@@ -12,10 +12,10 @@ test('assigns stable REQ identifiers to saved requirements', () => {
   assert.equal(displayRequirementId(1042), 'REQ-1042');
 });
 
-test('keeps incomplete drafts distinct from complete fields that are not approval', () => {
-  assert.equal(requirementCompletenessLabel({ hasSource: false, hasCriterion: false }), 'Borrador incompleto: falta fuente y criterio de aceptación');
-  assert.equal(requirementCompletenessLabel({ hasSource: true, hasCriterion: false }), 'Borrador incompleto: falta criterio de aceptación');
-  assert.equal(requirementCompletenessLabel({ hasSource: true, hasCriterion: true }), 'Campos registrados · no implica aprobación');
+test('one state per requirement: lifecycle stage plus what is still missing', () => {
+  assert.equal(requirementStateLabel(null, ['fuente', 'criterio']), 'Borrador · falta fuente y criterio');
+  assert.equal(requirementStateLabel('in_review', ['fuente', 'criterio', 'prioridad']), 'En revisión · falta fuente, criterio y prioridad');
+  assert.equal(requirementStateLabel('approved', []), 'Aprobado');
 });
 
 test('labels priority as undecided unless the saved category and rationale exist', () => {
@@ -41,7 +41,6 @@ test('exports project slug, Markdown report, and RFC 4180 CSV with UTF-8 BOM', (
     id: 'f47ac10b-58cc-4372-a567-0e02b2c3d479',
     name: 'Préstamo de equipos',
     problem: 'Evitar choques, "dobles reservas", y retrasos.',
-    affectedPeople: ['Estudiantes', 'Técnicos'],
     sources: [{ id: 's1', title: 'Política', url: 'https://example.test/pol' }],
     questions: [
       { id: 'q1', prompt: '¿Se puede editar?', status: 'open', answer: null, resolvedAt: null },
@@ -65,7 +64,7 @@ test('exports project slug, Markdown report, and RFC 4180 CSV with UTF-8 BOM', (
 
   const md = buildMarkdownReport(sample);
   assert.match(md, /# Préstamo de equipos/);
-  assert.match(md, /### REQ-001 · NFR/);
+  assert.match(md, /#### REQ-001 · NFR/);
   assert.match(md, /- \[ \] ¿Se puede editar\?/);
   assert.match(md, /- \[x\] \*\*¿Requiere aprobación\?\*\* — Sí, del técnico\./);
 
@@ -75,7 +74,7 @@ test('exports project slug, Markdown report, and RFC 4180 CSV with UTF-8 BOM', (
 });
 
 test('CSV export neutralizes spreadsheet formula injection', () => {
-  const base = { id: 'f47ac10b-58cc-4372-a567-0e02b2c3d479', name: 'P', problem: null, affectedPeople: [], sources: [], questions: [] };
+  const base = { id: 'f47ac10b-58cc-4372-a567-0e02b2c3d479', name: 'P', problem: null, sources: [], questions: [] };
   const csv = buildTraceabilityCsv({
     ...base,
     requirements: [{ id: 1, statement: '=HYPERLINK("http://evil.test","x")', kind: 'functional', sourceId: null, sourceTitle: null, sourceUrl: null, acceptanceCriterion: '+1+1', criterionReviewState: 'reviewed', criterionReviewRevision: 1, priority: null, priorityRationale: null, questionLinks: [] }],
@@ -90,7 +89,6 @@ test('exports requirement measurements, checklists, custom tables, and attachmen
     id: 'f47ac10b-58cc-4372-a567-0e02b2c3d479',
     name: 'Remodelación de estudio',
     problem: 'Adecuar espacio físico.',
-    affectedPeople: ['Arquitecto'],
     sources: [],
     questions: [],
     requirements: [
@@ -146,10 +144,10 @@ test('exports requirement measurements, checklists, custom tables, and attachmen
   assert.match(md, /\| Altura libre \| 2\.60 \| m \|/);
   assert.match(md, /- \[x\] Verificar plano eléctrico/);
   assert.match(md, /- \[ \] Confirmar carga máxima/);
-  assert.match(md, /#### Acabados/);
+  assert.match(md, /\*\*Acabados\*\*/);
   assert.match(md, /\| Estudio \| Porcelanato mate \|/);
   assert.match(md, /\*\*Plano planta baja\*\* \(`planta-baja\.png`\)/);
-  assert.match(md, /## Anexo de planos y archivos adjuntos/);
+  assert.match(md, /## \d+\. Anexos/);
   assert.match(md, /\*\*Presupuesto general\*\* \(`presupuesto\.pdf`\)/);
 });
 
@@ -158,7 +156,6 @@ test('exports governance modules (objectives, risks, stakeholders, versions, sig
     id: 'f47ac10b-58cc-4372-a567-0e02b2c3d479',
     name: 'Sistema clínico',
     problem: 'Trazabilidad.',
-    affectedPeople: ['Médicos'],
     sources: [],
     questions: [],
     governance: {
@@ -208,20 +205,20 @@ test('exports governance modules (objectives, risks, stakeholders, versions, sig
     ],
   });
 
-  assert.match(md, /### Objetivo general/);
+  assert.match(md, /\*\*Objetivo general\*\*/);
   assert.match(md, /\*\*OBJ-1:\*\* Reducir errores en 90%/);
-  assert.match(md, /## Matriz de Stakeholders/);
-  assert.match(md, /## Matriz de Riesgos/);
+  assert.match(md, /## \d+\. Interesados \(stakeholders\)/);
+  assert.match(md, /## \d+\. Riesgos/);
   assert.match(md, /\| \*\*Falla de red\*\* \| Alta \| Alta \| Crítico \| Modo offline \| TI \|/);
-  assert.match(md, /## Control de Versiones/);
-  assert.match(md, /## Aprobación y Firmas/);
-  assert.match(md, /\*\*Ciclo de vida:\*\* Aprobado/);
+  assert.match(md, /## \d+\. Control de versiones y aprobación/);
+  assert.match(md, /### Firmas/);
+  assert.match(md, /\*\*Estado:\*\* Aprobado · falta fuente, criterio y prioridad/);
   assert.match(md, /\*\*Dependencias \/ Conflictos:\*\* Depende de REQ-002/);
 });
 
 test('exports omit priority columns and lines when the project uses no prioritization', () => {
   const report = {
-    id: 'f47ac10b-58cc-4372-a567-0e02b2c3d479', name: 'Libre', problem: null, affectedPeople: [], sources: [], questions: [],
+    id: 'f47ac10b-58cc-4372-a567-0e02b2c3d479', name: 'Libre', problem: null, sources: [], questions: [],
     prioritizationMethod: 'none',
     requirements: [{ id: 1, statement: 'Registrar reservas.', kind: 'functional', sourceId: null, sourceTitle: null, sourceUrl: null, acceptanceCriterion: null, criterionReviewState: 'not_requested', criterionReviewRevision: 0, priority: 'wont', priorityRationale: 'Vieja', questionLinks: [] }],
   } as unknown as Parameters<typeof buildTraceabilityCsv>[0];

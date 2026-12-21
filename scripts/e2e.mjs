@@ -4,6 +4,12 @@ import { randomUUID } from 'node:crypto';
 
 const baseUrl = process.env.BASE_URL;
 if (!baseUrl) throw new Error('BASE_URL must point to the running local web app');
+// The suite exercises anonymous local use; with REQUIRE_AUTH=true every page redirects to /login.
+const probe = await fetch(baseUrl, { redirect: 'manual' });
+if (probe.status >= 300 && probe.status < 400 && (probe.headers.get('location') ?? '').includes('/login')) {
+  throw new Error('The app requires sign-in. Start the server with REQUIRE_AUTH=false for the E2E suite (see README).');
+}
+
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH ?? '/usr/bin/chromium', headless: true, args: ['--no-sandbox'] });
 
 async function assertNoHorizontalOverflow(page, width, height = 844) {
@@ -98,7 +104,6 @@ try {
   const contextEditor = contextPanel.locator('.context-edit-disclosure');
   await contextEditor.locator('summary').click();
   await contextEditor.getByLabel('¿Qué problema quieres comprender?').fill('Problema actualizado para el informe.');
-  await contextEditor.getByLabel('¿A quién afecta?').fill('Estudiantes\nDocentes');
   await contextEditor.getByRole('button', { name: 'Guardar contexto' }).click();
   await contextEditor.getByRole('status').filter({ hasText: 'Contexto guardado.' }).waitFor();
   await contextPanel.locator('.saved-context summary').click();
@@ -107,21 +112,23 @@ try {
   const reopenedContextEditor = page.locator('#project-context .context-edit-disclosure');
   await reopenedContextEditor.locator('summary').click();
   const reopenedProblem = reopenedContextEditor.getByLabel('¿Qué problema quieres comprender?');
-  const reopenedPeople = reopenedContextEditor.getByLabel('¿A quién afecta?');
   assert.equal(await reopenedProblem.inputValue(), 'Problema actualizado para el informe.');
-  assert.equal(await reopenedPeople.inputValue(), 'Estudiantes\nDocentes');
+  assert.equal(await reopenedContextEditor.getByLabel('¿A quién afecta?').count(), 0, 'people are edited once, as stakeholders');
+  const legacyPeople = await page.request.patch(`${baseUrl}/api/projects/${createdProjectId}`, { data: { affectedPeople: ['Estudiantes', 'Docentes'] } });
+  assert.equal(legacyPeople.status(), 204, 'the API still accepts affected groups');
   const partialContextUpdate = await page.request.patch(`${baseUrl}/api/projects/${createdProjectId}`, {
     data: { problem: 'Problema más reciente para el informe.' },
   });
   assert.equal(partialContextUpdate.status(), 204, 'a partial context update must succeed');
   let savedContext = await (await page.request.get(`${baseUrl}/api/projects/${createdProjectId}`)).json();
   assert.equal(savedContext.problem, 'Problema más reciente para el informe.');
-  assert.deepEqual(savedContext.affectedPeople, ['Estudiantes', 'Docentes'], 'omitting affected groups must preserve them');
+  assert.deepEqual(savedContext.governance.stakeholders.map((person) => person.name), ['Estudiantes', 'Docentes'], 'affected groups must be preserved and read as stakeholders');
   const explicitPeopleClear = await page.request.patch(`${baseUrl}/api/projects/${createdProjectId}`, { data: { affectedPeople: [] } });
   assert.equal(explicitPeopleClear.status(), 204, 'an empty group list must explicitly clear affected groups');
   savedContext = await (await page.request.get(`${baseUrl}/api/projects/${createdProjectId}`)).json();
   assert.equal(savedContext.problem, 'Problema más reciente para el informe.', 'clearing groups must not change the problem');
-  assert.equal(savedContext.affectedPeople, undefined, 'a cleared context field remains absent from the existing project read shape');
+  assert.equal(savedContext.affectedPeople, undefined, 'affected groups are no longer a separate field in the read shape');
+  assert.deepEqual(savedContext.governance.stakeholders, [], 'clearing affected groups must leave no stakeholders behind');
   const invalidContextRequests = await Promise.all([
     page.request.patch(`${baseUrl}/api/projects/not-a-uuid`, { data: { problem: 'Invalid ID' } }),
     page.request.patch(`${baseUrl}/api/projects/${createdProjectId}`, { data: { name: 'Not a context field' } }),
@@ -149,13 +156,13 @@ try {
 
   await page.getByRole('link', { name: 'Ver requisitos del proyecto' }).click();
   await page.waitForURL(`${projectUrl}/requirements`);
-  await page.getByRole('heading', { name: 'Borradores de requisitos', level: 1 }).waitFor();
+  await page.getByRole('heading', { name: 'Product Backlog', level: 1 }).waitFor(); // Software preset uses Scrum
   await page.getByLabel('Enunciado del requisito').fill('La aplicación conserva un borrador.');
   await page.getByRole('button', { name: 'Guardar borrador' }).click();
   const createdRequirement = page.locator('.requirement-item').filter({ hasText: 'La aplicación conserva un borrador.' });
   await createdRequirement.waitFor();
-  await createdRequirement.getByText('Borrador incompleto: falta fuente y criterio de aceptación').waitFor();
-  await createdRequirement.getByText('Falta una fuente de este proyecto').waitFor();
+  await createdRequirement.getByText('Falta criterio y prioridad', { exact: true }).waitFor();
+  await createdRequirement.getByText('Sin fuente (opcional)').waitFor();
   await createdRequirement.getByText('Falta definir el criterio').waitFor();
   const requirementIdLabel = await createdRequirement.locator('.requirement-heading strong').innerText();
   assert.match(requirementIdLabel, /^REQ-\d{3,}$/);
@@ -189,8 +196,8 @@ try {
   await requirementCard.getByLabel('Fuente de este proyecto').selectOption(savedSources[0].id);
   await requirementCard.getByLabel('Criterio de aceptación').fill('Dado un borrador, cuando se abre el proyecto, entonces conserva su identificador.');
   await requirementCard.getByRole('button', { name: 'Guardar cambios' }).click();
-  await requirementCard.getByText('Campos registrados · no implica aprobación').waitFor();
-  await requirementCard.getByText('Sin revisión solicitada', { exact: true }).waitFor();
+  await requirementCard.getByText('Listo para revisión', { exact: true }).waitFor();
+  assert.equal(await requirementCard.locator('.criterion-review-status').count(), 0, 'no review status is shown until a review is requested');
   await requirementCard.getByText(`Editar ${requirementIdLabel}`, { exact: true }).click();
   await requirementCard.getByLabel('Este cambio modifica el significado del requisito').check();
   await requirementCard.getByRole('button', { name: 'Guardar cambios' }).click();
@@ -212,7 +219,7 @@ try {
   const staleConfirmation = await page.request.put(`${baseUrl}/api/projects/${createdProjectId}/requirements/${requirementNumericId}/criterion-review`, { data: { revision: Number(staleCriterionRevision) } });
   assert.equal(staleConfirmation.status(), 409, 'an outdated review confirmation must not clear newer pending work');
   await requirementCard.getByRole('button', { name: 'Confirmar que revisé este criterio' }).click();
-  await requirementCard.getByText('Criterio revisado explícitamente', { exact: true }).waitFor();
+  await requirementCard.getByText('Criterio revisado', { exact: true }).waitFor();
   assert.equal(await requirementCard.locator('.requirement-heading strong').innerText(), requirementIdLabel, 'editing must preserve the database-generated requirement ID');
   assert.equal(await requirementCard.getByRole('link', { name: 'Guía de prueba', exact: true }).getAttribute('href'), `/projects/${createdProjectId}#source-${savedSources[0].id}`, 'the source reference must return to its in-project source');
   const traceQuestionResponses = await Promise.all([
@@ -260,8 +267,8 @@ try {
   assert.equal(criterionOnlyDraftResponse.status(), 201);
   const criterionOnlyDraft = await criterionOnlyDraftResponse.json();
   await page.reload();
-  await page.getByText('Borrador incompleto: falta criterio de aceptación').waitFor();
-  await page.getByText('Borrador incompleto: falta fuente').waitFor();
+  await page.locator(`#requirement-${sourceOnlyDraft.id}`).getByText('Falta criterio y prioridad', { exact: true }).waitFor();
+  await page.locator(`#requirement-${criterionOnlyDraft.id}`).getByText('Falta prioridad', { exact: true }).waitFor();
   const statementOnlyEdit = await page.request.patch(`${baseUrl}/api/projects/${createdProjectId}/requirements/${sourceOnlyDraft.id}`, { data: { statement: 'Updated source-only draft' } });
   assert.equal(statementOnlyEdit.status(), 200);
   assert.equal((await statementOnlyEdit.json()).sourceId, savedSources[0].id, 'omitting the source on a wording edit must preserve the reference');
@@ -379,7 +386,7 @@ try {
   await persistedRequirement.waitFor();
   assert.equal(await persistedRequirement.locator('.requirement-heading strong').innerText(), requirementIdLabel, 'the requirement ID must persist in a fresh browser context');
   await persistedRequirement.locator('.requirement-evidence dd').filter({ hasText: 'Dado un borrador revisado, cuando se abre, entonces conserva su identificador.' }).waitFor();
-  await persistedRequirement.getByText('Criterio revisado explícitamente', { exact: true }).waitFor();
+  await persistedRequirement.getByText('Criterio revisado', { exact: true }).waitFor();
   assert.equal(await persistedRequirement.getByRole('link', { name: /¿Qué dato de prueba falta\? · abierta/ }).count(), 0, 'the explicitly unlinked question must stay unlinked after reopening');
   assert.equal(await persistedRequirement.getByRole('link', { name: /¿Qué equipo confirma el resultado\? · abierta/ }).getAttribute('href'), `/projects/${createdProjectId}#question-${traceQuestions[1].id}`);
   assert.equal(await persistedRequirement.getByRole('link', { name: /¿Qué evidencia sintética hace falta\? · resuelta/ }).getAttribute('href'), `/projects/${createdProjectId}#question-${question.id}`, 'resolved question links must persist after reopening');
@@ -414,7 +421,7 @@ try {
   await exportedRequirement.locator('.export-fields dd').filter({ hasText: "Won't · no en esta entrega" }).waitFor();
   await exportedRequirement.locator('.export-rationale').filter({ hasText: 'Se deja fuera de esta entrega para limitar el alcance.' }).waitFor();
   assert.ok(await exportReport.getByText('Sin priorizar', { exact: true }).count() >= 1, 'unprioritized drafts must remain explicit');
-  await exportReport.getByText('Borrador incompleto: falta fuente y criterio de aceptación', { exact: true }).waitFor();
+  await exportReport.getByText('Borrador · falta criterio y prioridad', { exact: true }).first().waitFor();
   await exportedRequirement.getByRole('link', { name: 'Guía de prueba', exact: true }).waitFor();
   assert.equal(await exportReport.getByText('https://example.test/guia', { exact: true }).count(), 2, 'the saved source URL must be readable in the requirement and reference list');
   for (const linkedQuestion of [traceQuestions[1], question]) {
