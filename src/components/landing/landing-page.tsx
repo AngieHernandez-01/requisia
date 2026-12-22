@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { BrandLogo } from '../ui/brand-logo.tsx';
+import { LandingPreview } from './landing-preview.tsx';
 
 const STANDARDS = [
   'ISO/IEC/IEEE 29148:2018',
@@ -125,72 +126,7 @@ export function LandingPage() {
           </p>
         </div>
 
-        <aside className="landing-preview" aria-label="Vista previa de un proyecto en Requisia">
-          <header className="landing-preview-header">
-            <div className="landing-preview-title-group">
-              <span className="landing-preview-eyebrow">PROYECTO DE EJEMPLO</span>
-              <strong className="landing-preview-name">Clínica Dental Norte</strong>
-            </div>
-            <span className="landing-preview-badge">84% listo</span>
-          </header>
-
-          <div className="landing-preview-progress" aria-hidden="true">
-            <span className="landing-preview-progress-bar" />
-          </div>
-
-          <div className="landing-preview-tabs" aria-hidden="true">
-            <span>Resumen</span>
-            <span className="is-active">Requisitos</span>
-            <span>Trazabilidad</span>
-            <span>Exportar</span>
-          </div>
-
-          <div className="landing-preview-list">
-            <article className="landing-preview-card">
-              <div className="landing-preview-card-top">
-                <code className="landing-preview-code">REQ-001</code>
-                <div className="landing-preview-pills">
-                  <span className="landing-preview-pill is-accent">Prioridad alta</span>
-                  <span className="landing-preview-pill is-success">Listo</span>
-                </div>
-              </div>
-              <p className="landing-preview-statement">
-                El paciente debe poder confirmar o reprogramar su cita desde el móvil con al menos 24 horas de
-                anticipación.
-              </p>
-              <div className="landing-preview-tags">
-                <span>Confirmado por cliente</span>
-                <span>Objetivo 1</span>
-              </div>
-            </article>
-
-            <article className="landing-preview-card">
-              <div className="landing-preview-card-top">
-                <code className="landing-preview-code">REQ-002</code>
-                <div className="landing-preview-pills">
-                  <span className="landing-preview-pill is-info">Prioridad media</span>
-                  <span className="landing-preview-pill">En revisión</span>
-                </div>
-              </div>
-              <p className="landing-preview-statement">
-                Incluir plano de distribución de consultorios y lista de equipamiento requerido en el anexo técnico.
-              </p>
-              <div className="landing-preview-tags">
-                <span>Plano adjunto</span>
-                <span>Checklist 4/4</span>
-              </div>
-            </article>
-          </div>
-
-          <footer className="landing-preview-footer">
-            <span className="landing-preview-footer-label">Descarga lista</span>
-            <div className="landing-preview-formats">
-              <span>PDF A4</span>
-              <span>Markdown</span>
-              <span>CSV</span>
-            </div>
-          </footer>
-        </aside>
+        <LandingPreview />
       </section>
 
       <section id="como-funciona" className="landing-section" aria-labelledby="how-it-works-title">
