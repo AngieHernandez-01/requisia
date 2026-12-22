@@ -1,14 +1,24 @@
 import Link from 'next/link';
-import { redirect } from 'next/navigation';
+import { LandingPage } from '../components/landing/landing-page.tsx';
 import { ProjectList } from '../components/project-list.tsx';
 import { resolveActor } from '../features/auth/session.ts';
 import { listProjectSummaries } from '../features/discovery/repository.ts';
 
 export const dynamic = 'force-dynamic';
 
-export default async function HomePage() {
+export default async function HomePage({
+  searchParams,
+}: {
+  readonly searchParams?: Promise<{ view?: string }>;
+}) {
   const actor = await resolveActor();
-  if (actor.status === 'unauthorized') redirect('/login');
+  if (actor.status === 'unauthorized') {
+    return <LandingPage />;
+  }
+  const params = searchParams ? await searchParams : undefined;
+  if (!actor.user && params?.view === 'landing') {
+    return <LandingPage />;
+  }
   const projects = await listProjectSummaries(actor.userId);
   const projectItems = projects.map((project) => ({
     ...project,
