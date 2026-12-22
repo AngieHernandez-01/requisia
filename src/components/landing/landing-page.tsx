@@ -16,35 +16,35 @@ const DOMAINS = [
   'Ingeniería',
   'Salud',
   'Negocios',
-  'Investigación académica',
+  'Tesis e investigación',
 ] as const;
 
 const STEPS = [
   {
     number: '01',
-    title: 'Configura a tu medida',
+    title: 'Cuéntale qué proyecto vas a hacer',
     description:
-      'Elige ámbito, metodología, estándar de entrega y priorización, o activa el modo simple para empezar sin fricción.',
+      'Elige tu rubro o activa el modo simple. Si quieres, Requisia te sugiere las primeras preguntas clave para arrancar sin hoja en blanco.',
   },
   {
     number: '02',
-    title: 'Levanta y traza requisitos',
+    title: 'Ordena todo lo que necesita',
     description:
-      'Centraliza preguntas, fuentes, glosario y requisitos REQ-NNN con plantillas EARS/BDD, dependencias y matriz RTM.',
+      'Anota cada requisito, marca prioridades, adjunta planos o medidas y revisa qué dudas siguen abiertas antes de avanzar.',
   },
   {
     number: '03',
-    title: 'Exporta listo para presentar',
+    title: 'Descarga un documento presentable',
     description:
-      'Genera un documento PDF A4 imprimible con planos, riesgos, glosario y firmas, o descarga en Markdown y CSV.',
+      'Exporta en un clic un PDF A4 listo para tu cliente, equipo o universidad, o llévalo a Markdown y Excel (CSV).',
   },
 ] as const;
 
 const HIGHLIGHTS = [
   {
-    title: 'Priorización multidisciplinaria',
+    title: 'Decide qué va primero',
     description:
-      'Soporte nativo para MoSCoW, Semáforo RAG, RICE, Kano, WSJF, Eisenhower, Matriz Ponderada o una escala propia.',
+      'Ordena por importancia con un semáforo simple, prioridades clásicas (MoSCoW, RICE, Kano) o tu propia escala.',
     icon: (
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
         <line x1="4" y1="21" x2="4" y2="14" />
@@ -60,9 +60,9 @@ const HIGHLIGHTS = [
     ),
   },
   {
-    title: 'Bloques técnicos por requisito',
+    title: 'Planos, medidas y listas en el mismo sitio',
     description:
-      'Adjunta planos e imágenes incrustados en el PDF, tablas personalizadas, mediciones y checklists interactivos.',
+      'Adjunta imágenes y planos que salen incluidos en el PDF, además de tablas personalizadas y checklists interactivos.',
     icon: (
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
         <rect x="3" y="3" width="7" height="7" rx="1.5" />
@@ -73,9 +73,9 @@ const HIGHLIGHTS = [
     ),
   },
   {
-    title: 'Calidad y trazabilidad (RTM)',
+    title: 'Te avisa si algo quedó confuso',
     description:
-      'Avisos automáticos de sintaxis, clasificación funcional y no funcional ISO/IEC 25010:2023 y vínculo directo a objetivos.',
+      'Detecta textos ambiguos o incompletos y te muestra cómo cada requisito responde a los objetivos del proyecto.',
     icon: (
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
         <polyline points="9 11 12 14 22 4" />
@@ -84,9 +84,9 @@ const HIGHLIGHTS = [
     ),
   },
   {
-    title: 'Gobernanza en un solo espacio',
+    title: 'Preparado para entregas formales',
     description:
-      'Glosario IREB, matriz de riesgos Probabilidad × Impacto, mapa de stakeholders y control de versiones con firmas.',
+      'Cuando tu proyecto lo necesite, activa glosario, matriz de riesgos, responsables y control de versiones con firmas.',
     icon: (
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
         <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
@@ -100,28 +100,28 @@ export function LandingPage() {
     <main className="shell landing-shell">
       <section className="landing-hero" aria-labelledby="landing-title">
         <div className="landing-hero-copy">
-          <p className="eyebrow">ESPACIO DE REQUISITOS</p>
+          <p className="eyebrow">ORGANIZA TU PROYECTO</p>
           <h1 id="landing-title" className="landing-title">
-            De las preguntas iniciales a una especificación lista para entregar.
+            Convierte las ideas de tu proyecto en un plan claro, listo para entregar.
           </h1>
           <p className="landing-subtitle">
-            Requisia estructura el levantamiento, la trazabilidad y la documentación de requisitos para proyectos de
-            software, arquitectura, ingeniería, salud, negocios o investigación académica.
+            Reúne preguntas, decisiones, prioridades y planos en un solo lugar, y descárgalo en un documento limpio
+            para tu equipo, cliente o universidad.
           </p>
           <div className="landing-actions">
             <Link href="/register" className="landing-btn-primary">
-              <span>Crear cuenta gratis</span>
+              <span>Empezar gratis</span>
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                 <line x1="5" y1="12" x2="19" y2="12" />
                 <polyline points="12 5 19 12 12 19" />
               </svg>
             </Link>
-            <Link href="/login" className="landing-btn-secondary">
-              Iniciar sesión
-            </Link>
+            <a href="#como-funciona" className="landing-btn-ghost">
+              Ver cómo funciona
+            </a>
           </div>
           <p className="landing-meta">
-            Acceso con correo o Google · Proyectos privados por cuenta · Exportación PDF, Markdown y CSV
+            Gratis · Acceso con correo o Google · Tus proyectos son privados
           </p>
         </div>
 
@@ -129,15 +129,19 @@ export function LandingPage() {
           <header className="landing-preview-header">
             <div className="landing-preview-title-group">
               <span className="landing-preview-eyebrow">PROYECTO DE EJEMPLO</span>
-              <strong className="landing-preview-name">Plataforma Clínica v2</strong>
+              <strong className="landing-preview-name">Clínica Dental Norte</strong>
             </div>
-            <span className="landing-preview-badge is-accent">ISO/IEC/IEEE 29148</span>
+            <span className="landing-preview-badge">84% listo</span>
           </header>
 
+          <div className="landing-preview-progress" aria-hidden="true">
+            <span className="landing-preview-progress-bar" />
+          </div>
+
           <div className="landing-preview-tabs" aria-hidden="true">
-            <span>Contexto</span>
+            <span>Resumen</span>
             <span className="is-active">Requisitos</span>
-            <span>Matriz RTM</span>
+            <span>Trazabilidad</span>
             <span>Exportar</span>
           </div>
 
@@ -146,18 +150,17 @@ export function LandingPage() {
               <div className="landing-preview-card-top">
                 <code className="landing-preview-code">REQ-001</code>
                 <div className="landing-preview-pills">
-                  <span className="landing-preview-pill is-accent">Must</span>
-                  <span className="landing-preview-pill is-success">Verificado</span>
+                  <span className="landing-preview-pill is-accent">Prioridad alta</span>
+                  <span className="landing-preview-pill is-success">Listo</span>
                 </div>
               </div>
               <p className="landing-preview-statement">
-                Cuando un paciente solicite su historia clínica, el sistema debe validar el consentimiento firmado en
-                menos de 2 segundos.
+                El paciente debe poder confirmar o reprogramar su cita desde el móvil con al menos 24 horas de
+                anticipación.
               </p>
               <div className="landing-preview-tags">
-                <span>EARS</span>
-                <span>ISO 25010 · Seguridad</span>
-                <span>OBJ-01</span>
+                <span>Confirmado por cliente</span>
+                <span>Objetivo 1</span>
               </div>
             </article>
 
@@ -165,23 +168,22 @@ export function LandingPage() {
               <div className="landing-preview-card-top">
                 <code className="landing-preview-code">REQ-002</code>
                 <div className="landing-preview-pills">
-                  <span className="landing-preview-pill is-info">Should</span>
-                  <span className="landing-preview-pill">Aprobado</span>
+                  <span className="landing-preview-pill is-info">Prioridad media</span>
+                  <span className="landing-preview-pill">En revisión</span>
                 </div>
               </div>
               <p className="landing-preview-statement">
-                Incluir plano de distribución de sala y checklist de verificación técnica en el anexo entregable.
+                Incluir plano de distribución de consultorios y lista de equipamiento requerido en el anexo técnico.
               </p>
               <div className="landing-preview-tags">
                 <span>Plano adjunto</span>
                 <span>Checklist 4/4</span>
-                <span>OBJ-02</span>
               </div>
             </article>
           </div>
 
           <footer className="landing-preview-footer">
-            <span className="landing-preview-footer-label">Entregable listo</span>
+            <span className="landing-preview-footer-label">Descarga lista</span>
             <div className="landing-preview-formats">
               <span>PDF A4</span>
               <span>Markdown</span>
@@ -191,38 +193,17 @@ export function LandingPage() {
         </aside>
       </section>
 
-      <section className="landing-strip" aria-label="Estándares y ámbitos compatibles">
-        <div className="landing-strip-row">
-          <span className="landing-strip-label">Estándares</span>
-          <ul className="landing-strip-list">
-            {STANDARDS.map((item) => (
-              <li key={item} className="landing-strip-chip">
-                {item}
-              </li>
-            ))}
-          </ul>
-        </div>
-        <div className="landing-strip-row">
-          <span className="landing-strip-label">Ámbitos</span>
-          <ul className="landing-strip-list is-domains">
-            {DOMAINS.map((domain) => (
-              <li key={domain}>{domain}</li>
-            ))}
-          </ul>
-        </div>
-      </section>
-
-      <section className="landing-section" aria-labelledby="how-it-works-title">
+      <section id="como-funciona" className="landing-section" aria-labelledby="how-it-works-title">
         <header className="landing-section-header">
           <p className="eyebrow">CÓMO FUNCIONA</p>
           <h2 id="how-it-works-title" className="landing-section-title">
-            Tres pasos, sin documentos dispersos.
+            Tres pasos, sin archivos sueltos.
           </h2>
         </header>
 
         <ol className="landing-steps">
           {STEPS.map((step) => (
-            <li key={step.number} className="landing-step-card">
+            <li key={step.number} className="landing-step">
               <span className="landing-step-number" aria-hidden="true">
                 {step.number}
               </span>
@@ -235,9 +216,9 @@ export function LandingPage() {
 
       <section className="landing-section" aria-labelledby="highlights-title">
         <header className="landing-section-header">
-          <p className="eyebrow">CAPACIDADES CLAVE</p>
+          <p className="eyebrow">QUÉ PUEDES HACER</p>
           <h2 id="highlights-title" className="landing-section-title">
-            Rigor técnico sin complejidad innecesaria.
+            Simple para empezar, completo cuando el proyecto crece.
           </h2>
         </header>
 
@@ -254,19 +235,35 @@ export function LandingPage() {
         </div>
       </section>
 
+      <section className="landing-strip" aria-label="Ámbitos y estándares compatibles">
+        <div className="landing-strip-row">
+          <span className="landing-strip-label">Funciona para</span>
+          <ul className="landing-strip-list is-domains">
+            {DOMAINS.map((domain) => (
+              <li key={domain}>{domain}</li>
+            ))}
+          </ul>
+        </div>
+        <div className="landing-strip-row">
+          <span className="landing-strip-label">Normas opcionales</span>
+          <ul className="landing-strip-list">
+            {STANDARDS.map((item) => (
+              <li key={item} className="landing-strip-chip">
+                {item}
+              </li>
+            ))}
+          </ul>
+        </div>
+      </section>
+
       <section className="landing-cta" aria-labelledby="landing-cta-title">
         <div className="landing-cta-copy">
-          <h2 id="landing-cta-title">Empieza tu próxima especificación con orden y trazabilidad.</h2>
-          <p>Crea tu cuenta gratuita en segundos o inicia sesión para continuar con tus proyectos.</p>
+          <h2 id="landing-cta-title">Empieza tu próximo proyecto con orden desde el día uno.</h2>
+          <p>Crea tu cuenta gratuita en segundos y arma tu primer documento sin hojas sueltas.</p>
         </div>
-        <div className="landing-actions">
-          <Link href="/register" className="landing-btn-primary">
-            Crear cuenta gratis
-          </Link>
-          <Link href="/login" className="landing-btn-secondary">
-            Iniciar sesión
-          </Link>
-        </div>
+        <Link href="/register" className="landing-btn-primary">
+          Crear cuenta gratis
+        </Link>
       </section>
 
       <footer className="landing-footer">
@@ -274,12 +271,8 @@ export function LandingPage() {
           <BrandLogo size={22} />
           <span>Requisia</span>
           <span className="landing-footer-sep" aria-hidden="true">·</span>
-          <span className="landing-footer-note">Gestión y especificación de requisitos</span>
+          <span className="landing-footer-note">Organiza, prioriza y entrega los requisitos de tu proyecto</span>
         </div>
-        <nav className="landing-footer-links" aria-label="Accesos de cuenta">
-          <Link href="/login">Iniciar sesión</Link>
-          <Link href="/register">Registrarse</Link>
-        </nav>
       </footer>
     </main>
   );
