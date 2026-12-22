@@ -111,11 +111,7 @@ export function LandingPage() {
           </p>
           <div className="landing-actions">
             <Link href="/register" className="landing-btn-primary">
-              <span>Empezar gratis</span>
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <line x1="5" y1="12" x2="19" y2="12" />
-                <polyline points="12 5 19 12 12 19" />
-              </svg>
+              Empezar gratis
             </Link>
             <a href="#como-funciona" className="landing-btn-ghost">
               Ver cómo funciona

@@ -221,9 +221,21 @@
 }
 
 .landing-preview-body {
-  min-height: 258px;
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.landing-preview-panel {
+  grid-area: 1 / 1;
+  visibility: hidden;
+  pointer-events: none;
+  opacity: 0;
+}
+
+.landing-preview-panel.is-active {
+  visibility: visible;
+  pointer-events: auto;
+  opacity: 1;
 }
 
 .landing-preview-list,
