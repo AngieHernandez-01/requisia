@@ -2,6 +2,7 @@ import { and, asc, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
 import { addQuestion, createProject, type DiscoveryProject } from './domain.ts';
 import { getDatabase } from './database.ts';
+import { deleteObjectFromR2 } from './r2-storage.ts';
 import { projectAttachments, projectNotes, projectQuestions, projectRequirementQuestions, projectRequirements, projectSources, projects } from './schema.ts';
 import { mergeLegacyStakeholders, type ProjectGovernanceData } from './governance.ts';
 import { requirementMissing } from './methodology.ts';
@@ -703,11 +704,14 @@ async function assertProjectSource(projectId: string, sourceId: string, db = get
 
 export async function deleteProject(projectId: string) {
   const db = getDatabase();
-  return db.transaction(async (tx) => {
+  const outcome = await db.transaction(async (tx) => {
     const [existing] = await tx.select({ id: projects.id }).from(projects).where(eq(projects.id, projectId)).limit(1);
     if (!existing) return undefined;
     // Delete child tables in dependency order so composite FKs without ON DELETE CASCADE never block deletion
-    await tx.delete(projectAttachments).where(eq(projectAttachments.projectId, projectId));
+    const removedAttachments = await tx
+      .delete(projectAttachments)
+      .where(eq(projectAttachments.projectId, projectId))
+      .returning({ storageKey: projectAttachments.storageKey });
     await tx.delete(projectRequirementQuestions).where(eq(projectRequirementQuestions.projectId, projectId));
     await tx.delete(projectNotes).where(eq(projectNotes.projectId, projectId));
     await tx.delete(projectRequirements).where(eq(projectRequirements.projectId, projectId));
@@ -716,8 +720,18 @@ export async function deleteProject(projectId: string) {
     const [deleted] = await tx.delete(projects)
       .where(eq(projects.id, projectId))
       .returning({ id: projects.id });
-    return deleted;
+    return {
+      deleted,
+      storageKeys: removedAttachments
+        .map((a) => a.storageKey)
+        .filter((k): k is string => Boolean(k)),
+    };
   });
+  if (!outcome) return undefined;
+  if (outcome.storageKeys.length > 0) {
+    await Promise.all(outcome.storageKeys.map((key) => deleteObjectFromR2(key)));
+  }
+  return outcome.deleted;
 }
 
 export async function reopenProjectQuestion(projectId: string, questionId: string) {
@@ -889,6 +903,7 @@ export async function saveProjectAttachment(
     readonly mimeType: string;
     readonly sizeBytes: number;
     readonly dataBase64: string;
+    readonly storageKey?: string | null;
   },
 ) {
   const db = getDatabase();
@@ -909,6 +924,7 @@ export async function saveProjectAttachment(
       mimeType: input.mimeType,
       sizeBytes: input.sizeBytes,
       dataBase64: input.dataBase64,
+      storageKey: input.storageKey ?? null,
     }).returning({
       id: projectAttachments.id,
       requirementId: projectAttachments.requirementId,
@@ -930,6 +946,7 @@ export async function readProjectAttachmentBinary(projectId: string, attachmentI
     mimeType: projectAttachments.mimeType,
     sizeBytes: projectAttachments.sizeBytes,
     dataBase64: projectAttachments.dataBase64,
+    storageKey: projectAttachments.storageKey,
   }).from(projectAttachments)
     .where(and(eq(projectAttachments.projectId, projectId), eq(projectAttachments.id, attachmentId)))
     .limit(1);
@@ -939,7 +956,10 @@ export async function readProjectAttachmentBinary(projectId: string, attachmentI
 export async function deleteProjectAttachment(projectId: string, attachmentId: string) {
   const [deleted] = await getDatabase().delete(projectAttachments)
     .where(and(eq(projectAttachments.projectId, projectId), eq(projectAttachments.id, attachmentId)))
-    .returning({ id: projectAttachments.id });
+    .returning({ id: projectAttachments.id, storageKey: projectAttachments.storageKey });
+  if (deleted?.storageKey) {
+    await deleteObjectFromR2(deleted.storageKey);
+  }
   return deleted;
 }
 

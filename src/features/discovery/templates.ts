@@ -9,9 +9,15 @@ export type ProjectDomain =
   | 'software'
   | 'architecture'
   | 'engineering'
+  | 'design_3d'
+  | 'games_media'
+  | 'marketing_content'
+  | 'events_production'
+  | 'education_course'
   | 'health'
   | 'business'
   | 'academic'
+  | 'personal'
   | 'custom';
 
 export type ProjectMethodology =
@@ -274,6 +280,167 @@ export const DOMAIN_PRESETS: readonly DomainPreset[] = [
       '¿Qué fuentes bibliográficas, marco normativo o población de estudio respaldan el análisis?',
       '¿Qué instrumentos de validación (encuestas, rúbricas, pruebas piloto, juicio de expertos) se usarán?',
       '¿Qué queda explícitamente fuera del alcance de esta investigación o entrega académica?',
+    ],
+  },
+  {
+    id: 'design_3d',
+    label: 'Diseño gráfico / 3D / Arte digital',
+    summary: 'Modelado 3D (Blender), UI/UX, branding, ilustración o piezas visuales con referencias, medidas y checklists.',
+    defaultMethodology: 'kanban',
+    defaultExportStandard: 'none',
+    defaultPrioritization: 'rag',
+    defaultSyntax: 'free',
+    defaultTools: {
+      attachments: true,
+      measurements: true,
+      checklist: true,
+      customTables: false,
+      nfrIso25010: false,
+      glossary: false,
+      assumptionsConstraints: false,
+    },
+    problemPlaceholder: 'Ej. Diseñar un escudo estilizado en Blender listo para render en alta resolución y exportación limpia.',
+    namePlaceholder: 'Ej. Modelado 3D de escudo medieval',
+    peoplePlaceholder: 'Diseñador / Artista 3D\nCliente o director de arte\nPúblico objetivo',
+    starterQuestions: [
+      '¿Cuál es el estilo visual, paleta de colores y referencias principales del diseño?',
+      '¿En qué formato, resolución, escala o límite de polígonos debe entregarse el resultado final?',
+      '¿Qué pasos técnicos son obligatorios (boceto, modelado, UV, texturas, iluminación, render)?',
+      '¿Qué fecha límite o hitos de revisión intermedia existen?',
+    ],
+  },
+  {
+    id: 'games_media',
+    label: 'Videojuegos / Audiovisual / Animación',
+    summary: 'Mods, videojuegos, cortometrajes, animación o producción multimedia con assets, guion y flujo Kanban.',
+    defaultMethodology: 'kanban',
+    defaultExportStandard: 'none',
+    defaultPrioritization: 'moscow',
+    defaultSyntax: 'free',
+    defaultTools: {
+      attachments: true,
+      measurements: true,
+      checklist: true,
+      customTables: true,
+      nfrIso25010: false,
+      glossary: false,
+      assumptionsConstraints: true,
+    },
+    problemPlaceholder: 'Ej. Crear un paquete de escudos y texturas personalizadas para Minecraft con estilos coherentes.',
+    namePlaceholder: 'Ej. Pack de escudos personalizados',
+    peoplePlaceholder: 'Jugadores / Comunidad\nArtista 3D / Animador\nDesarrollador o editor',
+    starterQuestions: [
+      '¿Para qué plataforma, motor o versión (Minecraft, Unity, Godot, YouTube) se construye el proyecto?',
+      '¿Qué assets, mecánicas, escenas o pistas de audio son indispensables para la primera versión?',
+      '¿Qué restricciones técnicas aplican (tamaño de textura, FPS, duración, resolución)?',
+      '¿Cómo se probará que cada entrega funciona y se ve bien antes de publicarla?',
+    ],
+  },
+  {
+    id: 'marketing_content',
+    label: 'Marketing / Contenido / Redes sociales',
+    summary: 'Campañas, lanzamientos, calendario editorial y piezas de marca con prioridades claras.',
+    defaultMethodology: 'kanban',
+    defaultExportStandard: 'none',
+    defaultPrioritization: 'impact_effort',
+    defaultSyntax: 'free',
+    defaultTools: {
+      attachments: true,
+      measurements: true,
+      checklist: true,
+      customTables: true,
+      nfrIso25010: false,
+      glossary: false,
+      assumptionsConstraints: false,
+    },
+    problemPlaceholder: 'Ej. Planificar el lanzamiento de una marca personal con piezas semanales para Instagram y LinkedIn.',
+    namePlaceholder: 'Ej. Campaña de lanzamiento Q2',
+    peoplePlaceholder: 'Audiencia objetivo\nCreador de contenido\nDiseñador gráfico',
+    starterQuestions: [
+      '¿Cuál es el objetivo principal de la campaña (alcance, ventas, comunidad, posicionamiento)?',
+      '¿En qué canales y formatos se publicará (reels, carruseles, blog, newsletter)?',
+      '¿Qué métricas concretas definirán si la campaña fue exitosa?',
+      '¿Qué tono de voz, lineamientos de marca o fechas clave deben respetarse?',
+    ],
+  },
+  {
+    id: 'events_production',
+    label: 'Eventos / Logística / Producción',
+    summary: 'Talleres, conferencias, ferias o producciones con cronograma, proveedores, medidas y checklists.',
+    defaultMethodology: 'kanban',
+    defaultExportStandard: 'technical_sheet',
+    defaultPrioritization: 'rag',
+    defaultSyntax: 'free',
+    defaultTools: {
+      attachments: true,
+      measurements: true,
+      checklist: true,
+      customTables: true,
+      nfrIso25010: false,
+      glossary: false,
+      assumptionsConstraints: true,
+    },
+    problemPlaceholder: 'Ej. Organizar un taller presencial para 60 personas con registro, sonido, refrigerio y material impreso.',
+    namePlaceholder: 'Ej. Taller de diseño y prototipado',
+    peoplePlaceholder: 'Asistentes\nOrganizadores\nPonentes / Invitados\nProveedores',
+    starterQuestions: [
+      '¿Cuántas personas asistirán, en qué fecha y en qué lugar (presencial o virtual)?',
+      '¿Qué presupuesto máximo y proveedores clave (sonido, espacio, catering, diseño) se necesitan?',
+      '¿Qué checklist de verificación debe cumplirse antes de abrir puertas?',
+      '¿Qué plan B existe ante imprevistos técnicos o de clima?',
+    ],
+  },
+  {
+    id: 'education_course',
+    label: 'Educación / Curso / Material didáctico',
+    summary: 'Cursos, talleres, guías prácticas o programas formativos con módulos, actividades y criterios claros.',
+    defaultMethodology: 'hybrid',
+    defaultExportStandard: 'none',
+    defaultPrioritization: 'moscow',
+    defaultSyntax: 'free',
+    defaultTools: {
+      attachments: true,
+      measurements: false,
+      checklist: true,
+      customTables: true,
+      nfrIso25010: false,
+      glossary: true,
+      assumptionsConstraints: false,
+    },
+    problemPlaceholder: 'Ej. Diseñar un curso práctico de 6 módulos para enseñar modelado 3D desde cero.',
+    namePlaceholder: 'Ej. Curso práctico de Blender básico',
+    peoplePlaceholder: 'Estudiantes\nInstructor / Docente\nCoordinación académica',
+    starterQuestions: [
+      '¿Qué debe saber hacer el estudiante al terminar el curso o taller?',
+      '¿Qué nivel previo se requiere y cuántas horas o sesiones durará?',
+      '¿Qué ejercicios prácticos, materiales descargables o evaluaciones incluirá cada módulo?',
+      '¿En qué plataforma o formato se entregará el contenido?',
+    ],
+  },
+  {
+    id: 'personal',
+    label: 'Personal / Hobby / Proyecto libre',
+    summary: 'Espacio ligero y sin tecnicismos para organizar ideas, referencias y pasos a tu ritmo.',
+    defaultMethodology: 'none',
+    defaultExportStandard: 'none',
+    defaultPrioritization: 'none',
+    defaultSyntax: 'free',
+    defaultTools: {
+      attachments: true,
+      measurements: false,
+      checklist: true,
+      customTables: false,
+      nfrIso25010: false,
+      glossary: false,
+      assumptionsConstraints: false,
+    },
+    problemPlaceholder: 'Ej. Organizar las ideas, referencias y pasos pendientes para terminar mi proyecto personal.',
+    namePlaceholder: 'Ej. Mi proyecto personal',
+    peoplePlaceholder: 'Yo\nColaboradores (opcional)',
+    starterQuestions: [
+      '¿Qué resultado concreto quiero lograr al terminar este proyecto?',
+      '¿Qué materiales, referencias o recursos ya tengo listos?',
+      '¿Cuáles son los primeros 3 pasos pequeños para empezar hoy?',
     ],
   },
   {

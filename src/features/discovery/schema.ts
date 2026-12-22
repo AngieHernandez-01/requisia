@@ -97,7 +97,7 @@ export const projects = pgTable('projects', {
   index('projects_created_at_id_idx').on(table.createdAt, table.id),
   index('projects_user_id_idx').on(table.userId),
   check('projects_next_requirement_number_positive', sql`${table.nextRequirementNumber} >= 1`),
-  check('projects_domain_valid', sql`${table.domain} IN ('software', 'architecture', 'engineering', 'health', 'business', 'academic', 'custom')`),
+  check('projects_domain_valid', sql`${table.domain} IN ('software', 'architecture', 'engineering', 'design_3d', 'games_media', 'marketing_content', 'events_production', 'education_course', 'health', 'business', 'academic', 'personal', 'custom')`),
   check('projects_methodology_valid', sql`${table.methodology} IN ('predictive', 'scrum', 'kanban', 'hybrid', 'volere', 'technical', 'none')`),
   check('projects_export_standard_valid', sql`${table.exportStandard} IN ('iso29148', 'ieee830', 'agile', 'volere', 'technical_sheet', 'none')`),
   check('projects_prioritization_method_valid', sql`${table.prioritizationMethod} IN ('moscow', 'rag', 'eisenhower', 'impact_effort', 'rice', 'wsjf', 'kano', 'expert_judgment', 'weighted_matrix', 'simple', 'custom', 'none')`),
@@ -236,7 +236,8 @@ export const projectAttachments = pgTable('project_attachments', {
   fileName: text('file_name').notNull(),
   mimeType: text('mime_type').notNull(),
   sizeBytes: integer('size_bytes').notNull(),
-  dataBase64: text('data_base64').notNull(),
+  dataBase64: text('data_base64').default('').notNull(),
+  storageKey: text('storage_key'),
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
 }, (table) => [
   index('project_attachments_project_created_idx').on(table.projectId, table.createdAt, table.id),

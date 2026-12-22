@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server.js';
 import { denyProjectAccess } from '../../../../../../features/auth/project-access.ts';
+import { downloadObjectFromR2 } from '../../../../../../features/discovery/r2-storage.ts';
 import { deleteProjectAttachment, readProjectAttachmentBinary } from '../../../../../../features/discovery/repository.ts';
 import { attachmentIdFromRoute, isImageMimeType, projectIdFromRoute } from '../../../../../../features/discovery/web.ts';
 
@@ -26,9 +27,14 @@ export async function GET(_request: Request, context: { params: Promise<{ id?: s
     if (!row) {
       return NextResponse.json({ error: 'No se encontró el archivo adjunto' }, { status: 404 });
     }
-    const buffer = Buffer.from(row.dataBase64, 'base64');
+    const buffer = row.storageKey
+      ? await downloadObjectFromR2(row.storageKey)
+      : Buffer.from(row.dataBase64, 'base64');
+    if (!buffer) {
+      return NextResponse.json({ error: 'No se encontró el archivo en el almacenamiento' }, { status: 404 });
+    }
     const disposition = isImageMimeType(row.mimeType) || row.mimeType === 'application/pdf' ? 'inline' : 'attachment';
-    return new NextResponse(buffer, {
+    return new NextResponse(new Uint8Array(buffer), {
       status: 200,
       headers: {
         'content-type': row.mimeType,

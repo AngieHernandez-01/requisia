@@ -202,7 +202,21 @@ export function parseCriterionReviewInput(value: unknown): { revision: number } 
 }
 
 const priorityCategories: readonly RequirementPriorityCategory[] = ['must', 'should', 'could', 'wont'];
-const validDomains: readonly ProjectDomain[] = ['software', 'architecture', 'engineering', 'health', 'business', 'academic', 'custom'];
+const validDomains: readonly ProjectDomain[] = [
+  'software',
+  'architecture',
+  'engineering',
+  'design_3d',
+  'games_media',
+  'marketing_content',
+  'events_production',
+  'education_course',
+  'health',
+  'business',
+  'academic',
+  'personal',
+  'custom',
+];
 const validMethodologies: readonly ProjectMethodology[] = ['predictive', 'scrum', 'kanban', 'hybrid', 'volere', 'technical', 'none'];
 const validExportStandards: readonly ProjectExportStandard[] = ['iso29148', 'ieee830', 'agile', 'volere', 'technical_sheet', 'none'];
 // Methods a requirement can be prioritized with; a project may also choose 'none' (no prioritization).
