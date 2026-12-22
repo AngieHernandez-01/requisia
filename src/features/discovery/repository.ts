@@ -2,6 +2,7 @@ import { and, asc, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
 import { addQuestion, createProject, type DiscoveryProject } from './domain.ts';
 import { getDatabase } from './database.ts';
+import type { ParsedProjectImport } from './project-transfer.ts';
 import { deleteObjectFromR2 } from './r2-storage.ts';
 import { projectAttachments, projectNotes, projectQuestions, projectRequirementQuestions, projectRequirements, projectSources, projects } from './schema.ts';
 import { mergeLegacyStakeholders, type ProjectGovernanceData } from './governance.ts';
@@ -1102,5 +1103,118 @@ export async function seedExampleProject(userId: string | null = null) {
     ]);
 
     return savedProject!;
+  });
+}
+
+export async function importProjectFromPayload(
+  parsed: ParsedProjectImport,
+  userId: string | null = null,
+) {
+  const db = getDatabase();
+  return db.transaction(async (tx) => {
+    const [savedProject] = await tx
+      .insert(projects)
+      .values({
+        userId,
+        name: parsed.project.name,
+        problem: parsed.project.problem ?? null,
+        affectedPeople: parsed.project.affectedPeople ? [...parsed.project.affectedPeople] : null,
+        assumptions: parsed.project.assumptions ? [...parsed.project.assumptions] : null,
+        constraints: parsed.project.constraints ? [...parsed.project.constraints] : null,
+        domain: parsed.project.domain,
+        methodology: parsed.project.methodology,
+        exportStandard: parsed.project.exportStandard,
+        prioritizationMethod: parsed.project.prioritizationMethod,
+        customPrioritization: parsed.project.customPrioritization ?? null,
+        writingSyntax: parsed.project.writingSyntax,
+        enabledTools: parsed.project.enabledTools,
+        tags: parsed.project.tags ? [...parsed.project.tags] : null,
+        glossary: parsed.project.glossary ? [...parsed.project.glossary] : null,
+        governance: parsed.project.governance ?? null,
+        nextRequirementNumber: parsed.requirements.length + 1,
+      })
+      .returning({ id: projects.id, name: projects.name, createdAt: projects.createdAt });
+
+    const projectId = savedProject!.id;
+
+    const insertedSourceIds: string[] = [];
+    for (const src of parsed.sources) {
+      const [row] = await tx
+        .insert(projectSources)
+        .values({ projectId, title: src.title, url: src.url })
+        .returning({ id: projectSources.id });
+      insertedSourceIds.push(row!.id);
+    }
+
+    const insertedQuestionIds: string[] = [];
+    for (const q of parsed.questions) {
+      const [row] = await tx
+        .insert(projectQuestions)
+        .values({
+          projectId,
+          prompt: q.prompt,
+          status: q.answer ? 'resolved' : 'open',
+          answer: q.answer ?? null,
+          resolvedAt: q.answer ? new Date() : null,
+        })
+        .returning({ id: projectQuestions.id });
+      insertedQuestionIds.push(row!.id);
+    }
+
+    for (const note of parsed.notes) {
+      await tx.insert(projectNotes).values({
+        projectId,
+        body: note.body,
+        sourceId: note.sourceIndex !== undefined ? (insertedSourceIds[note.sourceIndex] ?? null) : null,
+        questionId: note.questionIndex !== undefined ? (insertedQuestionIds[note.questionIndex] ?? null) : null,
+      });
+    }
+
+    for (let idx = 0; idx < parsed.requirements.length; idx++) {
+      const req = parsed.requirements[idx]!;
+      const [savedReq] = await tx
+        .insert(projectRequirements)
+        .values({
+          projectId,
+          codeNumber: idx + 1,
+          statement: req.statement,
+          kind: req.kind,
+          nfrCategory: req.nfrCategory ?? null,
+          verificationMethod: req.verificationMethod ?? null,
+          lifecycleState: req.lifecycleState,
+          sourceId: req.sourceIndex !== undefined ? (insertedSourceIds[req.sourceIndex] ?? null) : null,
+          acceptanceCriterion: req.acceptanceCriterion ?? null,
+          criterionReviewState: 'not_requested',
+          criterionReviewRevision: 0,
+          priority: req.priority ?? null,
+          priorityRationale: req.priorityRationale ?? null,
+          priorityData: req.priorityData ?? null,
+          measurements: req.measurements ? [...req.measurements] : null,
+          checklist: req.checklist ? [...req.checklist] : null,
+          customTables: req.customTables ? [...req.customTables] : null,
+        })
+        .returning({ id: projectRequirements.id });
+
+      if (req.questionIndexes.length > 0) {
+        const links = req.questionIndexes
+          .map((qIdx) => insertedQuestionIds[qIdx])
+          .filter((qid): qid is string => Boolean(qid))
+          .map((questionId) => ({ projectId, requirementId: savedReq!.id, questionId }));
+        if (links.length > 0) {
+          await tx.insert(projectRequirementQuestions).values(links);
+        }
+      }
+    }
+
+    return {
+      id: savedProject!.id,
+      name: savedProject!.name,
+      counts: {
+        sources: insertedSourceIds.length,
+        questions: insertedQuestionIds.length,
+        notes: parsed.notes.length,
+        requirements: parsed.requirements.length,
+      },
+    };
   });
 }

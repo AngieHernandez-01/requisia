@@ -19,8 +19,8 @@ export async function GET(request: Request, context: { params: Promise<{ id?: st
   }
 
   const format = new URL(request.url).searchParams.get('format');
-  if (format !== 'md' && format !== 'csv') {
-    return NextResponse.json({ error: 'Formato de exportación no válido. Usa md o csv.' }, { status: 400 });
+  if (format !== 'md' && format !== 'csv' && format !== 'json') {
+    return NextResponse.json({ error: 'Formato de exportación no válido. Usa md, csv o json.' }, { status: 400 });
   }
 
   try {
@@ -30,6 +30,61 @@ export async function GET(request: Request, context: { params: Promise<{ id?: st
     }
 
     const slug = projectSlug(report.name);
+    if (format === 'json') {
+      const sourceIndexById = new Map(report.sources.map((s, idx) => [s.id, idx]));
+      const questionIndexById = new Map(report.questions.map((q, idx) => [q.id, idx]));
+      const portable = {
+        schemaVersion: 1,
+        exportedAt: new Date().toISOString(),
+        project: {
+          name: report.name,
+          domain: report.domain ?? 'custom',
+          methodology: report.methodology ?? 'none',
+          exportStandard: report.exportStandard ?? 'none',
+          prioritizationMethod: report.prioritizationMethod ?? 'none',
+          customPrioritization: report.customPrioritization ?? null,
+          writingSyntax: report.writingSyntax ?? 'free',
+          enabledTools: report.enabledTools,
+          problem: report.problem ?? '',
+          affectedPeople: report.governance?.stakeholders?.map((s) => s.name) ?? [],
+          assumptions: report.assumptions ?? [],
+          constraints: report.constraints ?? [],
+          glossary: report.glossary ?? [],
+          governance: report.governance ?? null,
+        },
+        sources: report.sources.map((s) => ({ title: s.title, url: s.url })),
+        questions: report.questions.map((q) => ({
+          prompt: q.prompt,
+          answer: q.answer ?? '',
+        })),
+        notes: [],
+        requirements: report.requirements.map((r) => ({
+          statement: r.statement,
+          kind: r.kind,
+          ...(r.nfrCategory ? { nfrCategory: r.nfrCategory } : {}),
+          ...(r.verificationMethod ? { verificationMethod: r.verificationMethod } : {}),
+          lifecycleState: r.lifecycleState ?? 'draft',
+          ...(r.sourceId && sourceIndexById.has(r.sourceId) ? { sourceIndex: sourceIndexById.get(r.sourceId) } : {}),
+          ...(r.acceptanceCriterion ? { acceptanceCriterion: r.acceptanceCriterion } : {}),
+          ...(r.priority ? { priority: r.priority } : {}),
+          ...(r.priorityRationale ? { priorityRationale: r.priorityRationale } : {}),
+          ...(r.priorityData ? { priorityData: r.priorityData } : {}),
+          ...(r.measurements?.length ? { measurements: r.measurements } : {}),
+          ...(r.checklist?.length ? { checklist: r.checklist } : {}),
+          ...(r.customTables?.length ? { customTables: r.customTables } : {}),
+          questionIndexes: r.questionLinks
+            .map((ql) => questionIndexById.get(ql.id))
+            .filter((idx): idx is number => idx !== undefined),
+        })),
+      };
+      return new NextResponse(`${JSON.stringify(portable, null, 2)}\n`, {
+        status: 200,
+        headers: {
+          'content-type': 'application/json; charset=utf-8',
+          'content-disposition': `attachment; filename="requisia-${slug}.json"`,
+        },
+      });
+    }
     if (format === 'csv') {
       const csv = buildTraceabilityCsv(report);
       return new NextResponse(csv, {

@@ -4583,6 +4583,55 @@ select:hover {
   box-shadow: none !important;
 }
 
+/* ==========================================================================
+   AI JSON Template & Project Import Card
+   ========================================================================== */
+.import-project-card {
+  margin-top: 20px;
+  padding: 18px 20px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-xs);
+  display: grid;
+  gap: 14px;
+}
+
+.import-project-copy {
+  display: grid;
+  gap: 4px;
+}
+
+.import-project-copy h2 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.import-project-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+@media (max-width: 640px) {
+  .import-project-card {
+    padding: 16px 14px;
+  }
+
+  .import-project-actions {
+    display: grid;
+    grid-template-columns: 1fr;
+  }
+
+  .import-project-actions > a,
+  .import-project-actions > button {
+    width: 100%;
+    justify-content: center;
+  }
+}
+
 /* Methodology process strip (project and requirements pages) */
 .methodology-process {
   margin-top: 14px;
