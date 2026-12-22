@@ -45,13 +45,23 @@ export function UserMenu({ user }: { readonly user: AuthUser | null }) {
   }, [open]);
 
   if (!user) {
-    if (pathname === '/login' || pathname === '/register') {
+    if (
+      pathname === '/login' ||
+      pathname === '/register' ||
+      pathname === '/forgot-password' ||
+      pathname === '/reset-password'
+    ) {
       return null;
     }
     return (
-      <Link href="/login" className="topbar-link auth-topbar-link">
-        Iniciar sesión
-      </Link>
+      <div className="topbar-auth-group">
+        <Link href="/login" className="topbar-link auth-topbar-link">
+          Iniciar sesión
+        </Link>
+        <Link href="/register" className="topbar-cta">
+          Registrarse
+        </Link>
+      </div>
     );
   }
 
@@ -61,7 +71,7 @@ export function UserMenu({ user }: { readonly user: AuthUser | null }) {
     try {
       await fetch('/api/auth/logout', { method: 'POST' });
       showToast('Sesión cerrada.');
-      router.push('/login');
+      router.push('/');
       router.refresh();
     } finally {
       setBusy(false);

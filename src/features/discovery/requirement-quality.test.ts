@@ -26,3 +26,26 @@ test('analyzeRequirementQuality warns about compound requirements and implementa
   const impl = analyzeRequirementQuality('La aplicación debe construirse con React y PostgreSQL.');
   assert.ok(impl.some((hint) => hint.kind === 'implementation'));
 });
+
+test('detects ambiguous words written with accents', () => {
+  const hints = analyzeRequirementQuality('El tiempo de respuesta debe ser óptimo.');
+  assert.ok(hints.some((hint) => hint.kind === 'ambiguity'), 'óptimo must be flagged like optimo');
+  assert.equal(analyzeRequirementQuality('Optimización del flujo en 2 s.').length, 0, 'a longer word is not the ambiguous term');
+});
+
+test('quality hints have short labels for lists', async () => {
+  const { qualityHintShortLabel } = await import('./requirement-quality.ts');
+  const labels = analyzeRequirementQuality('Debe ser rápido y guardar en PostgreSQL.').map(qualityHintShortLabel);
+  assert.deepEqual(labels, ['Ambiguo: rápido/a', 'Menciona tecnología']);
+});
+
+test('warns when the statement does not follow the project syntax or keeps template brackets', () => {
+  const kinds = (text: string, syntax: 'free' | 'ears' | 'user_story') => analyzeRequirementQuality(text, '', syntax).map((h) => h.kind);
+  assert.deepEqual(kinds('Cuando el docente confirma, el sistema debe enviar un correo.', 'ears'), []);
+  assert.deepEqual(kinds('El sistema deberá registrar cada préstamo.', 'ears'), []);
+  assert.deepEqual(kinds('Registrar cada préstamo.', 'ears'), ['syntax']);
+  assert.deepEqual(kinds('Como docente, quiero reservar un equipo, para preparar mi clase.', 'user_story'), []);
+  assert.deepEqual(kinds('Reservar un equipo.', 'user_story'), ['syntax']);
+  assert.deepEqual(kinds('Reservar un equipo.', 'free'), []);
+  assert.deepEqual(kinds('Como [rol de usuario], quiero reservar, para usarlo.', 'user_story'), ['placeholder']);
+});

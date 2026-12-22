@@ -88,7 +88,7 @@ POSTGRES_DB=requisia_e2e POSTGRES_USER=requisia_e2e POSTGRES_PASSWORD=e2e-local-
 
 export DATABASE_URL='postgres://requisia_e2e:e2e-local-only@127.0.0.1:55432/requisia_e2e'
 npm run db:migrate
-npm run dev -- --port 3001
+REQUIRE_AUTH=false npm run dev -- --port 3001   # la suite usa la app sin iniciar sesión
 BASE_URL=http://127.0.0.1:3001 npm run test:e2e
 
 # Al terminar, elimina la base temporal:

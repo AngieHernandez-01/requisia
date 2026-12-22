@@ -54,6 +54,25 @@ export const sessions = pgTable('sessions', {
   index('sessions_expires_at_idx').on(table.expiresAt),
 ]);
 
+export const passwordResetTokens = pgTable('password_reset_tokens', {
+  tokenHash: text('token_hash').primaryKey(),
+  userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+  usedAt: timestamp('used_at', { withTimezone: true }),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+}, (table) => [
+  index('password_reset_tokens_user_id_idx').on(table.userId),
+  index('password_reset_tokens_expires_at_idx').on(table.expiresAt),
+]);
+
+export const authRateLimits = pgTable('auth_rate_limits', {
+  key: text('key').primaryKey(),
+  attempts: integer('attempts').notNull(),
+  windowStartedAt: timestamp('window_started_at', { withTimezone: true }).defaultNow().notNull(),
+}, (table) => [
+  index('auth_rate_limits_window_started_at_idx').on(table.windowStartedAt),
+]);
+
 export const projects = pgTable('projects', {
   id: uuid('id').defaultRandom().primaryKey(),
   userId: uuid('user_id').references(() => users.id, { onDelete: 'cascade' }),
@@ -79,9 +98,9 @@ export const projects = pgTable('projects', {
   index('projects_user_id_idx').on(table.userId),
   check('projects_next_requirement_number_positive', sql`${table.nextRequirementNumber} >= 1`),
   check('projects_domain_valid', sql`${table.domain} IN ('software', 'architecture', 'engineering', 'health', 'business', 'academic', 'custom')`),
-  check('projects_methodology_valid', sql`${table.methodology} IN ('predictive', 'scrum', 'kanban', 'hybrid', 'volere', 'technical')`),
-  check('projects_export_standard_valid', sql`${table.exportStandard} IN ('iso29148', 'ieee830', 'agile', 'volere', 'technical_sheet')`),
-  check('projects_prioritization_method_valid', sql`${table.prioritizationMethod} IN ('moscow', 'rag', 'eisenhower', 'impact_effort', 'rice', 'wsjf', 'kano', 'expert_judgment', 'weighted_matrix', 'simple', 'custom')`),
+  check('projects_methodology_valid', sql`${table.methodology} IN ('predictive', 'scrum', 'kanban', 'hybrid', 'volere', 'technical', 'none')`),
+  check('projects_export_standard_valid', sql`${table.exportStandard} IN ('iso29148', 'ieee830', 'agile', 'volere', 'technical_sheet', 'none')`),
+  check('projects_prioritization_method_valid', sql`${table.prioritizationMethod} IN ('moscow', 'rag', 'eisenhower', 'impact_effort', 'rice', 'wsjf', 'kano', 'expert_judgment', 'weighted_matrix', 'simple', 'custom', 'none')`),
   check('projects_writing_syntax_valid', sql`${table.writingSyntax} IN ('free', 'ears', 'user_story')`),
 ]);
 

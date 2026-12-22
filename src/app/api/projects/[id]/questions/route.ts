@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server.js';
+import { denyProjectAccess } from '../../../../../features/auth/project-access.ts';
 import { readProject, saveQuestion } from '../../../../../features/discovery/repository.ts';
 import { parseQuestionInput, projectIdFromRoute } from '../../../../../features/discovery/web.ts';
 
@@ -10,6 +11,8 @@ export async function POST(request: Request, context: { params: Promise<{ id?: s
   let input: ReturnType<typeof parseQuestionInput>;
   try { input = parseQuestionInput(await request.json()); }
   catch (error) { return NextResponse.json({ error: error instanceof SyntaxError ? 'El cuerpo de la solicitud no contiene JSON válido' : error instanceof Error ? error.message : 'Datos de la pregunta no válidos' }, { status: 400 }); }
+  const denied = await denyProjectAccess(id);
+  if (denied) return denied;
   try {
     const project = await readProject(id);
     if (!project) return NextResponse.json({ error: 'No se encontró el proyecto' }, { status: 404 });

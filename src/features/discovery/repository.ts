@@ -3,7 +3,8 @@ import { randomUUID } from 'node:crypto';
 import { addQuestion, createProject, type DiscoveryProject } from './domain.ts';
 import { getDatabase } from './database.ts';
 import { projectAttachments, projectNotes, projectQuestions, projectRequirementQuestions, projectRequirements, projectSources, projects } from './schema.ts';
-import type { ProjectGovernanceData } from './governance.ts';
+import { mergeLegacyStakeholders, type ProjectGovernanceData } from './governance.ts';
+import { requirementMissing } from './methodology.ts';
 import {
   getDomainPreset,
   normalizeEnabledTools,
@@ -23,6 +24,12 @@ function projectOwnerCondition(userId?: string | null) {
   return userId === null ? isNull(projects.userId) : eq(projects.userId, userId);
 }
 
+export async function isProjectAccessible(id: string, userId: string | null): Promise<boolean> {
+  const [row] = await getDatabase().select({ id: projects.id }).from(projects)
+    .where(and(eq(projects.id, id), projectOwnerCondition(userId))).limit(1);
+  return row !== undefined;
+}
+
 export async function listProjects(userId?: string | null) {
   const ownerWhere = projectOwnerCondition(userId);
   const query = getDatabase().select({ id: projects.id, name: projects.name, createdAt: projects.createdAt })
@@ -31,30 +38,62 @@ export async function listProjects(userId?: string | null) {
 }
 
 export async function listProjectSummaries(userId?: string | null) {
+  const db = getDatabase();
   const ownerWhere = projectOwnerCondition(userId);
-  const base = getDatabase().select({
+  const base = db.select({
     id: projects.id,
     name: projects.name,
     domain: projects.domain,
     methodology: projects.methodology,
     exportStandard: projects.exportStandard,
     prioritizationMethod: projects.prioritizationMethod,
+    enabledTools: projects.enabledTools,
     createdAt: projects.createdAt,
     openQuestionCount: sql<number>`count(DISTINCT ${projectQuestions.id}) FILTER (WHERE ${projectQuestions.status} = 'open')`.mapWith(Number),
-    requirementCount: sql<number>`(SELECT count(*)::int FROM ${projectRequirements} WHERE ${projectRequirements.projectId} = ${projects.id})`.mapWith(Number),
-    readyRequirementCount: sql<number>`(SELECT count(*)::int FROM ${projectRequirements} WHERE ${projectRequirements.projectId} = ${projects.id} AND ${projectRequirements.sourceId} IS NOT NULL AND ${projectRequirements.acceptanceCriterion} IS NOT NULL AND (${projectRequirements.priority} IS NOT NULL OR ${projectRequirements.priorityData} IS NOT NULL))`.mapWith(Number),
   })
     .from(projects)
     .leftJoin(projectQuestions, eq(projects.id, projectQuestions.projectId));
 
-  return (ownerWhere ? base.where(ownerWhere) : base)
+  const rows = await (ownerWhere ? base.where(ownerWhere) : base)
     .groupBy(projects.id)
     .orderBy(desc(projects.createdAt), desc(projects.id));
+  if (rows.length === 0) return [];
+
+  // Readiness depends on each project's methodology, so it is computed with the same rule the UI uses.
+  const requirementRows = await db.select({
+    projectId: projectRequirements.projectId,
+    sourceId: projectRequirements.sourceId,
+    acceptanceCriterion: projectRequirements.acceptanceCriterion,
+    verificationMethod: projectRequirements.verificationMethod,
+    priority: projectRequirements.priority,
+    priorityRationale: projectRequirements.priorityRationale,
+    priorityData: projectRequirements.priorityData,
+    measurements: projectRequirements.measurements,
+    checklist: projectRequirements.checklist,
+    customTables: projectRequirements.customTables,
+  }).from(projectRequirements)
+    .where(inArray(projectRequirements.projectId, rows.map((row) => row.id)));
+
+  return rows.map(({ enabledTools, ...row }) => {
+    const context = {
+      methodology: (row.methodology || 'hybrid') as ProjectMethodology,
+      prioritizationMethod: (row.prioritizationMethod || 'moscow') as PrioritizationMethod,
+      enabledTools: normalizeEnabledTools(enabledTools),
+    };
+    const own = requirementRows.filter((req) => req.projectId === row.id);
+    return {
+      ...row,
+      requirementCount: own.length,
+      readyRequirementCount: own.filter((req) => requirementMissing(req, context).length === 0).length,
+    };
+  });
 }
 
 export async function saveProject(input: ProjectFormInput, userId: string | null = null) {
   const id = randomUUID();
-  const project = createProject({ id, ...(input.problem ? { problem: input.problem } : {}), ...(input.affectedPeople ? { affectedPeople: input.affectedPeople } : {}) });
+  const project = createProject({ id, ...(input.problem ? { problem: input.problem } : {}) });
+  // "Who is affected" from the wizard becomes the project's stakeholder list (one list of people).
+  const stakeholders = mergeLegacyStakeholders([], input.affectedPeople);
   const preset = getDomainPreset(input.domain);
   const domain = input.domain ?? 'software';
   const methodology = input.methodology ?? (input.domain ? preset.defaultMethodology : 'hybrid');
@@ -69,7 +108,8 @@ export async function saveProject(input: ProjectFormInput, userId: string | null
       userId,
       name: input.name,
       problem: project.problem ?? null,
-      affectedPeople: project.affectedPeople ? [...project.affectedPeople] : null,
+      affectedPeople: null,
+      ...(stakeholders.length ? { governance: { stakeholders } } : {}),
       domain,
       methodology,
       exportStandard,
@@ -118,7 +158,7 @@ export async function readProject(id: string, userId?: string | null): Promise<(
   const rows = await db.select().from(projectQuestions).where(eq(projectQuestions.projectId, id))
     .orderBy(asc(projectQuestions.createdAt), asc(projectQuestions.id));
   return {
-    ...createProject({ id: row.id, ...(row.problem === null ? {} : { problem: row.problem }), ...(row.affectedPeople === null ? {} : { affectedPeople: row.affectedPeople }) }),
+    ...createProject({ id: row.id, ...(row.problem === null ? {} : { problem: row.problem }) }),
     name: row.name,
     createdAt: row.createdAt,
     ...(row.assumptions === null ? {} : { assumptions: [...row.assumptions] }),
@@ -131,7 +171,7 @@ export async function readProject(id: string, userId?: string | null): Promise<(
     writingSyntax: (row.writingSyntax || 'free') as WritingSyntax,
     enabledTools: normalizeEnabledTools(row.enabledTools),
     glossary: row.glossary ?? [],
-    governance: row.governance ?? {},
+    governance: { ...(row.governance ?? {}), stakeholders: mergeLegacyStakeholders(row.governance?.stakeholders, row.affectedPeople) },
     questions: rows.map((question) => question.status === 'resolved' && question.answer && question.resolvedAt
       ? { id: question.id, prompt: question.prompt, status: 'resolved' as const, answer: question.answer, resolvedAt: question.resolvedAt.toISOString() }
       : { id: question.id, prompt: question.prompt, status: 'open' as const }),
@@ -182,7 +222,8 @@ export async function saveProjectGovernance(id: string, patch: ProjectGovernance
       ...patch,
     };
     const [updated] = await tx.update(projects)
-      .set({ governance: merged, updatedAt: new Date() })
+      // Saving stakeholders absorbs the legacy affected-people list, so it is cleared.
+      .set({ governance: merged, ...(patch.stakeholders ? { affectedPeople: null } : {}), updatedAt: new Date() })
       .where(eq(projects.id, id))
       .returning({ id: projects.id, governance: projects.governance });
     return updated;
@@ -470,8 +511,10 @@ export async function readProjectExportReport(projectId: string, userId?: string
       .where(eq(projectAttachments.projectId, projectId))
       .orderBy(asc(projectAttachments.createdAt), asc(projectAttachments.id));
 
+    const { affectedPeople, ...projectFields } = project;
     return {
-      ...project,
+      ...projectFields,
+      governance: { ...(project.governance ?? {}), stakeholders: mergeLegacyStakeholders(project.governance?.stakeholders, affectedPeople) },
       sources,
       questions,
       attachments,
@@ -920,7 +963,9 @@ export async function seedExampleProject(userId: string | null = null) {
       userId,
       name: 'Préstamo de equipos de laboratorio',
       problem: 'Los estudiantes necesitan una forma predecible de reservar cámaras y micrófonos compartidos del laboratorio para planificar sus entregas académicas sin choques de horario.',
-      affectedPeople: ['Estudiantes de medios audiovisuales', 'Personal técnico del laboratorio', 'Docentes de taller'],
+      governance: {
+        stakeholders: mergeLegacyStakeholders([], ['Estudiantes de medios audiovisuales', 'Personal técnico del laboratorio', 'Docentes de taller']),
+      },
       assumptions: [
         'Los estudiantes ya cuentan con carné o correo institucional activo.',
         'El laboratorio mantiene actualizado su inventario físico diario.',

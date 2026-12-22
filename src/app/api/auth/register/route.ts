@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server.js';
+import { clientIp, RATE_LIMITS, rateLimitExceeded } from '../../../../features/auth/rate-limit.ts';
 import { parseRegisterInput } from '../../../../features/auth/crypto.ts';
 import { registerUser, setSessionCookie } from '../../../../features/auth/session.ts';
 
@@ -15,6 +16,8 @@ export async function POST(request: Request) {
     );
   }
   try {
+    const limited = await rateLimitExceeded([{ key: `register:ip:${clientIp(request)}`, rule: RATE_LIMITS.registerPerIp }]);
+    if (limited) return limited;
     const outcome = await registerUser(input);
     if (outcome.result === 'email_exists') {
       return NextResponse.json({ error: 'Ya existe una cuenta registrada con este correo' }, { status: 409 });

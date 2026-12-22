@@ -3,12 +3,12 @@
 import { useRouter } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
 import {
-  DEFAULT_TEMPLATE_CONFIG,
   DOMAIN_PRESETS,
   EXPORT_STANDARD_OPTIONS,
   getDomainPreset,
   getPrioritizationMeta,
   METHODOLOGY_OPTIONS,
+  presetTemplateConfig,
   WRITING_SYNTAX_OPTIONS,
   type ProjectDomain,
   type ProjectTemplateConfig,
@@ -27,14 +27,28 @@ function parseAffectedPeople(raw: FormDataEntryValue | null): string[] {
     .filter(Boolean);
 }
 
+const WIZARD_STEPS = [
+  { id: 0, short: 'Básico', title: 'Nombre y ámbito' },
+  { id: 1, short: 'Plantilla', title: 'Metodología y estándar' },
+  { id: 2, short: 'Contexto', title: 'Contexto inicial' },
+] as const;
+
 export function ProjectForm() {
   const router = useRouter();
   const { pending, error, errorRef, mutate } = useFormMutation();
-  const [template, setTemplate] = useState<ProjectTemplateConfig>(DEFAULT_TEMPLATE_CONFIG);
+  const [step, setStep] = useState<0 | 1 | 2>(0);
+  const [direction, setDirection] = useState<'forward' | 'back'>('forward');
+  const [name, setName] = useState('');
+  const [problem, setProblem] = useState('');
+  const [affectedPeopleText, setAffectedPeopleText] = useState('');
+  // Starts with the first domain's own preset so the preview matches the selected domain.
+  const [template, setTemplate] = useState<ProjectTemplateConfig>(() => presetTemplateConfig(DOMAIN_PRESETS[0]!.id));
   const [includeStarterQuestions, setIncludeStarterQuestions] = useState(false);
 
   const preset = getDomainPreset(template.domain);
-  const methodologyLabel = METHODOLOGY_OPTIONS.find((m) => m.id === template.methodology)?.label ?? template.methodology;
+  const methodologyLabel = template.methodology === 'none'
+    ? 'Sin metodología'
+    : METHODOLOGY_OPTIONS.find((m) => m.id === template.methodology)?.label.split(' (')[0] ?? template.methodology;
   const standardLabel = EXPORT_STANDARD_OPTIONS.find((s) => s.id === template.exportStandard)?.short ?? template.exportStandard;
   const priorityMeta = getPrioritizationMeta(template.prioritizationMethod);
   const syntaxLabel = WRITING_SYNTAX_OPTIONS.find((s) => s.id === template.writingSyntax)?.label ?? template.writingSyntax;
@@ -49,29 +63,30 @@ export function ProjectForm() {
   ].filter(Boolean) as string[];
 
   function handleDomainQuickSelect(nextDomain: ProjectDomain) {
-    const nextPreset = getDomainPreset(nextDomain);
-    setTemplate({
-      domain: nextDomain,
-      methodology: nextPreset.defaultMethodology,
-      exportStandard: nextPreset.defaultExportStandard,
-      prioritizationMethod: nextPreset.defaultPrioritization,
-      customPrioritization: null,
-      writingSyntax: nextPreset.defaultSyntax,
-      enabledTools: nextPreset.defaultTools,
-    });
+    setTemplate(presetTemplateConfig(nextDomain));
+  }
+
+  function goToStep(next: 0 | 1 | 2) {
+    if (next === step) return;
+    setDirection(next > step ? 'forward' : 'back');
+    setStep(next);
   }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const data = new FormData(event.currentTarget);
-    const affectedPeople = parseAffectedPeople(data.get('affectedPeople'));
+    const trimmedName = name.trim();
+    if (!trimmedName) {
+      goToStep(0);
+      return;
+    }
+    const affectedPeople = parseAffectedPeople(affectedPeopleText);
 
     await mutate<{ id: string }>({
       url: '/api/projects',
       method: 'POST',
       body: {
-        name: data.get('name'),
-        problem: data.get('problem'),
+        name: trimmedName,
+        problem: problem.trim() || undefined,
         ...(affectedPeople.length ? { affectedPeople } : {}),
         domain: template.domain,
         methodology: template.methodology,
@@ -92,72 +107,161 @@ export function ProjectForm() {
     });
   }
 
+  const priorityDisplay =
+    template.prioritizationMethod === 'custom' && template.customPrioritization?.name
+      ? template.customPrioritization.name
+      : priorityMeta.shortLabel;
+
   return (
     <div className="new-project-layout">
-      <form className="form-card" onSubmit={submit}>
-        <label htmlFor="project-name">Nombre del proyecto</label>
-        <input
-          id="project-name"
-          name="name"
-          required
-          maxLength={120}
-          placeholder={preset.namePlaceholder}
-        />
-        <label htmlFor="project-domain">Tipo o ámbito del proyecto</label>
-        <select
-          id="project-domain"
-          name="domain"
-          value={template.domain}
-          onChange={(e) => handleDomainQuickSelect(e.target.value as ProjectDomain)}
-        >
-          {DOMAIN_PRESETS.map((item) => (
-            <option key={item.id} value={item.id}>{item.label}</option>
-          ))}
-        </select>
+      <form className="form-card wizard-card" onSubmit={submit}>
+        <nav className="wizard-stepper" aria-label="Pasos para crear proyecto">
+          {WIZARD_STEPS.map((item) => {
+            const isCurrent = step === item.id;
+            const isDone = step > item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                className={`wizard-step-pill${isCurrent ? ' is-active' : ''}${isDone ? ' is-done' : ''}`}
+                aria-current={isCurrent ? 'step' : undefined}
+                onClick={() => goToStep(item.id)}
+              >
+                <span className="wizard-step-num" aria-hidden="true">{isDone ? '✓' : item.id + 1}</span>
+                <span>{item.short}</span>
+              </button>
+            );
+          })}
+        </nav>
+
+        <div key={step} className={`wizard-slide wizard-slide-${direction}`}>
+          {step === 0 && (
+            <div className="wizard-step-body">
+              <div className="wizard-field">
+                <label htmlFor="project-name">Nombre del proyecto</label>
+                <input
+                  id="project-name"
+                  name="name"
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  required
+                  maxLength={120}
+                  placeholder={preset.namePlaceholder}
+                />
+              </div>
+
+              <div className="wizard-field">
+                <label htmlFor="project-domain">Tipo o ámbito del proyecto</label>
+                <select
+                  id="project-domain"
+                  name="domain"
+                  value={template.domain}
+                  onChange={(e) => handleDomainQuickSelect(e.target.value as ProjectDomain)}
+                >
+                  {DOMAIN_PRESETS.map((item) => (
+                    <option key={item.id} value={item.id}>{item.label}</option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="wizard-preset-chip">
+                <span>Plantilla sugerida:</span>
+                <strong>{methodologyLabel} · {standardLabel} · {priorityDisplay}</strong>
+              </div>
+            </div>
+          )}
+
+          {step === 1 && (
+            <div className="wizard-step-body">
+              <div className="wizard-step-header">
+                <h2>2. Plantilla y metodología</h2>
+                <p className="field-hint">Ajusta el estándar, el método de priorización y los bloques que usarás.</p>
+              </div>
+
+              <ProjectTemplateFields
+                value={template}
+                onChange={setTemplate}
+                showDomainSelect={false}
+                showStarterQuestionsOption
+                includeStarterQuestions={includeStarterQuestions}
+                onIncludeStarterQuestionsChange={setIncludeStarterQuestions}
+              />
+            </div>
+          )}
+
+          {step === 2 && (
+            <div className="wizard-step-body">
+              <div className="wizard-step-header">
+                <h2>3. Contexto inicial (opcional)</h2>
+                <p className="field-hint">Si ya conoces el problema o a quién afecta, regístralo aquí. También puedes editarlo después.</p>
+              </div>
+
+              <div className="wizard-field">
+                <label htmlFor="project-problem">¿Qué problema quieres comprender?</label>
+                <textarea
+                  id="project-problem"
+                  name="problem"
+                  value={problem}
+                  onChange={(e) => setProblem(e.target.value)}
+                  rows={3}
+                  maxLength={2000}
+                  placeholder={preset.problemPlaceholder}
+                />
+              </div>
+
+              <div className="wizard-field">
+                <label htmlFor="affected-people">¿A quién afecta?</label>
+                <textarea
+                  id="affected-people"
+                  name="affectedPeople"
+                  value={affectedPeopleText}
+                  onChange={(e) => setAffectedPeopleText(e.target.value)}
+                  rows={3}
+                  maxLength={2400}
+                  placeholder={preset.peoplePlaceholder}
+                />
+                <p className="field-hint">Hasta 20 grupos, uno por línea. Se guardan como personas e interesados (stakeholders) del proyecto.</p>
+              </div>
+
+              <div className="wizard-summary-box">
+                <div><span>Proyecto</span><strong>{name.trim() || 'Sin nombre aún'}</strong></div>
+                <div><span>Configuración</span><strong>{methodologyLabel} · {standardLabel} · {priorityDisplay}</strong></div>
+              </div>
+            </div>
+          )}
+        </div>
+
         <FormError error={error} errorRef={errorRef} id="project-error" />
-        <SubmitButton pending={pending} label="Crear proyecto" pendingLabel="Creando…" />
 
-        <DisclosureSection
-          className="template-disclosure"
-          summary="Personalizar plantilla, metodología, priorización y preguntas guía"
-          badge="Asistente"
-        >
-          <ProjectTemplateFields
-            value={template}
-            onChange={setTemplate}
-            showDomainSelect={false}
-            showStarterQuestionsOption
-            includeStarterQuestions={includeStarterQuestions}
-            onIncludeStarterQuestionsChange={setIncludeStarterQuestions}
-          />
-        </DisclosureSection>
+        <div className={`wizard-footer${step === 0 ? ' is-single' : ''}`}>
+          {step > 0 && (
+            <button
+              type="button"
+              className="secondary-button wizard-nav-btn"
+              onClick={() => goToStep((step - 1) as 0 | 1)}
+            >
+              Atrás
+            </button>
+          )}
 
-        <DisclosureSection
-          className="context-disclosure"
-          summary="Añadir contexto"
-          badge="Opcional"
-          dataContextDetails
-        >
-          <div className="context-fields">
-            <label htmlFor="project-problem">¿Qué problema quieres comprender?</label>
-            <textarea
-              id="project-problem"
-              name="problem"
-              rows={2}
-              maxLength={2000}
-              placeholder={preset.problemPlaceholder}
-            />
-            <label htmlFor="affected-people">¿A quién afecta?</label>
-            <textarea
-              id="affected-people"
-              name="affectedPeople"
-              rows={2}
-              maxLength={2400}
-              placeholder={preset.peoplePlaceholder}
-            />
-            <p className="field-hint">Puedes incluir hasta 20 grupos, uno por línea.</p>
-          </div>
-        </DisclosureSection>
+          {step < 2 ? (
+            <button
+              type="button"
+              className="primary-button wizard-nav-btn"
+              onClick={() => {
+                if (step === 0 && !name.trim()) {
+                  document.getElementById('project-name')?.focus();
+                  return;
+                }
+                goToStep((step + 1) as 1 | 2);
+              }}
+            >
+              Siguiente
+            </button>
+          ) : (
+            <SubmitButton pending={pending} label="Crear proyecto" pendingLabel="Creando…" />
+          )}
+        </div>
       </form>
 
       <aside className="template-preview-card" aria-label="Vista previa de la plantilla seleccionada">
@@ -175,11 +279,7 @@ export function ProjectForm() {
           </div>
           <div>
             <dt>Priorización</dt>
-            <dd>
-              {template.prioritizationMethod === 'custom' && template.customPrioritization?.name
-                ? template.customPrioritization.name
-                : priorityMeta.shortLabel}
-            </dd>
+            <dd>{priorityDisplay}</dd>
           </div>
           <div>
             <dt>Asistente de redacción</dt>
@@ -210,13 +310,13 @@ export function ProjectForm() {
 export function ProjectContextForm({
   projectId,
   problem,
-  affectedPeople,
   assumptions,
   constraints,
+  showAssumptionsConstraints = true,
 }: {
   readonly projectId: string;
+  readonly showAssumptionsConstraints?: boolean;
   readonly problem: string | null;
-  readonly affectedPeople: readonly string[] | null;
   readonly assumptions?: readonly string[] | null;
   readonly constraints?: readonly string[] | null;
 }) {
@@ -227,7 +327,6 @@ export function ProjectContextForm({
     event.preventDefault();
     const data = new FormData(event.currentTarget);
     const nextProblem = String(data.get('problem') ?? '').trim();
-    const nextPeople = parseAffectedPeople(data.get('affectedPeople'));
     const nextAssumptions = parseAffectedPeople(data.get('assumptions'));
     const nextConstraints = parseAffectedPeople(data.get('constraints'));
 
@@ -236,9 +335,13 @@ export function ProjectContextForm({
       method: 'PATCH',
       body: {
         problem: nextProblem || null,
-        affectedPeople: nextPeople.length ? nextPeople : null,
-        assumptions: nextAssumptions.length ? nextAssumptions : null,
-        constraints: nextConstraints.length ? nextConstraints : null,
+        // Hidden fields are omitted (not nulled) so a disabled tool never erases saved data.
+        ...(showAssumptionsConstraints
+          ? {
+              assumptions: nextAssumptions.length ? nextAssumptions : null,
+              constraints: nextConstraints.length ? nextConstraints : null,
+            }
+          : {}),
       },
       fallbackError: 'No se pudo actualizar el contexto.',
       successMessage: 'Contexto guardado.',
@@ -257,33 +360,28 @@ export function ProjectContextForm({
           maxLength={2000}
           defaultValue={problem ?? ''}
         />
-        <label htmlFor={`context-people-${projectId}`}>¿A quién afecta?</label>
-        <textarea
-          id={`context-people-${projectId}`}
-          name="affectedPeople"
-          rows={3}
-          maxLength={2419}
-          defaultValue={affectedPeople?.join('\n') ?? ''}
-          placeholder="Ej. Estudiantes y docentes"
-        />
-        <label htmlFor={`context-assumptions-${projectId}`}>Supuestos <span>Opcional · ISO 29148</span></label>
-        <textarea
-          id={`context-assumptions-${projectId}`}
-          name="assumptions"
-          rows={2}
-          maxLength={4800}
-          defaultValue={assumptions?.join('\n') ?? ''}
-          placeholder="Ej. El estudiante ya tiene correo institucional activo (uno por línea)"
-        />
-        <label htmlFor={`context-constraints-${projectId}`}>Restricciones <span>Opcional · ISO 29148</span></label>
-        <textarea
-          id={`context-constraints-${projectId}`}
-          name="constraints"
-          rows={2}
-          maxLength={4800}
-          defaultValue={constraints?.join('\n') ?? ''}
-          placeholder="Ej. Debe cumplir la política de préstamo del laboratorio (una por línea)"
-        />
+        {showAssumptionsConstraints && (
+          <>
+            <label htmlFor={`context-assumptions-${projectId}`}>Supuestos <span>Opcional · ISO 29148</span></label>
+            <textarea
+              id={`context-assumptions-${projectId}`}
+              name="assumptions"
+              rows={2}
+              maxLength={4800}
+              defaultValue={assumptions?.join('\n') ?? ''}
+              placeholder="Ej. El estudiante ya tiene correo institucional activo (uno por línea)"
+            />
+            <label htmlFor={`context-constraints-${projectId}`}>Restricciones <span>Opcional · ISO 29148</span></label>
+            <textarea
+              id={`context-constraints-${projectId}`}
+              name="constraints"
+              rows={2}
+              maxLength={4800}
+              defaultValue={constraints?.join('\n') ?? ''}
+              placeholder="Ej. Debe cumplir la política de préstamo del laboratorio (una por línea)"
+            />
+          </>
+        )}
         <p className="field-hint">
           Todos los campos son opcionales. Para quitar un dato, deja vacío su campo. Puedes incluir hasta 20 entradas por lista, una por línea.
         </p>

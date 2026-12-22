@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server.js';
+import { denyProjectAccess } from '../../../../../../../features/auth/project-access.ts';
 import { confirmCriterionReview } from '../../../../../../../features/discovery/repository.ts';
 import { parseCriterionReviewInput, projectIdFromRoute, requirementIdFromRoute } from '../../../../../../../features/discovery/web.ts';
 
@@ -16,6 +17,8 @@ export async function PUT(request: Request, context: { params: Promise<{ id?: st
   } catch (error) {
     return NextResponse.json({ error: error instanceof Error ? error.message : 'Datos de revisión no válidos' }, { status: 400 });
   }
+  const denied = await denyProjectAccess(projectId);
+  if (denied) return denied;
   try {
     const result = await confirmCriterionReview(projectId, requirementId, input.revision);
     if (result.result === 'confirmed') return NextResponse.json(result.requirement);

@@ -162,7 +162,14 @@ export function AuthForm({
           </div>
 
           <div className="auth-field">
-            <label htmlFor="auth-password">Contraseña</label>
+            <div className="auth-field-label-row">
+              <label htmlFor="auth-password">Contraseña</label>
+              {!isRegister && (
+                <Link href="/forgot-password" className="auth-forgot-link">
+                  ¿Olvidaste tu contraseña?
+                </Link>
+              )}
+            </div>
             <div className="auth-password-wrap">
               <input
                 id="auth-password"

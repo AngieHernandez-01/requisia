@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server.js';
+import { denyProjectAccess } from '../../../../../features/auth/project-access.ts';
 import { updateProjectTemplate } from '../../../../../features/discovery/repository.ts';
 import { parseProjectTemplateUpdateInput, projectIdFromRoute } from '../../../../../features/discovery/web.ts';
 
@@ -16,6 +17,8 @@ export async function PUT(request: Request, context: { params: Promise<{ id?: st
       { status: 400 },
     );
   }
+  const denied = await denyProjectAccess(projectId);
+  if (denied) return denied;
   try {
     const updated = await updateProjectTemplate(projectId, input);
     return updated

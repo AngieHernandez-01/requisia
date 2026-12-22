@@ -203,11 +203,13 @@ export function parseCriterionReviewInput(value: unknown): { revision: number } 
 
 const priorityCategories: readonly RequirementPriorityCategory[] = ['must', 'should', 'could', 'wont'];
 const validDomains: readonly ProjectDomain[] = ['software', 'architecture', 'engineering', 'health', 'business', 'academic', 'custom'];
-const validMethodologies: readonly ProjectMethodology[] = ['predictive', 'scrum', 'kanban', 'hybrid', 'volere', 'technical'];
-const validExportStandards: readonly ProjectExportStandard[] = ['iso29148', 'ieee830', 'agile', 'volere', 'technical_sheet'];
+const validMethodologies: readonly ProjectMethodology[] = ['predictive', 'scrum', 'kanban', 'hybrid', 'volere', 'technical', 'none'];
+const validExportStandards: readonly ProjectExportStandard[] = ['iso29148', 'ieee830', 'agile', 'volere', 'technical_sheet', 'none'];
+// Methods a requirement can be prioritized with; a project may also choose 'none' (no prioritization).
 const validPrioritizationMethods: readonly PrioritizationMethod[] = [
   'moscow', 'rag', 'eisenhower', 'impact_effort', 'rice', 'wsjf', 'kano', 'expert_judgment', 'weighted_matrix', 'simple', 'custom',
 ];
+const validProjectPrioritizationMethods: readonly PrioritizationMethod[] = [...validPrioritizationMethods, 'none'];
 const validWritingSyntaxes: readonly WritingSyntax[] = ['free', 'ears', 'user_story'];
 
 export function parseRequirementPriorityInput(value: unknown): RequirementPriorityInput {
@@ -335,7 +337,7 @@ function parseOptionalTemplateFields(input: Record<string, unknown>): ProjectTem
 
   let prioritizationMethod: PrioritizationMethod | undefined;
   if (input.prioritizationMethod !== undefined && input.prioritizationMethod !== null && input.prioritizationMethod !== '') {
-    if (typeof input.prioritizationMethod !== 'string' || !validPrioritizationMethods.includes(input.prioritizationMethod as PrioritizationMethod)) {
+    if (typeof input.prioritizationMethod !== 'string' || !validProjectPrioritizationMethods.includes(input.prioritizationMethod as PrioritizationMethod)) {
       throw new Error('El método de priorización no es válido');
     }
     prioritizationMethod = input.prioritizationMethod as PrioritizationMethod;
@@ -777,6 +779,10 @@ export function parseProjectGovernanceInput(value: unknown): ProjectGovernanceDa
     patch.outOfScope = parseNullableStringList(input.outOfScope, 'Fuera de alcance', 240) ?? [];
   }
 
+  if (Object.hasOwn(input, 'definitionOfDone')) {
+    patch.definitionOfDone = parseNullableStringList(input.definitionOfDone, 'Definition of Done', 240) ?? [];
+  }
+
   if (Object.hasOwn(input, 'risks')) {
     if (!Array.isArray(input.risks) || input.risks.length > 40) {
       throw new Error('La matriz de riesgos admite hasta 40 riesgos');
@@ -818,7 +824,7 @@ export function parseProjectGovernanceInput(value: unknown): ProjectGovernanceDa
       const name = typeof row.name === 'string' ? row.name.trim() : '';
       const role = typeof row.role === 'string' ? row.role.trim() : '';
       if (!name || name.length > 120) throw new Error('Cada stakeholder requiere nombre (1 a 120 caracteres)');
-      if (!role || role.length > 120) throw new Error('Cada stakeholder requiere rol (1 a 120 caracteres)');
+      if (role.length > 120) throw new Error('El rol del stakeholder admite hasta 120 caracteres');
       if (typeof row.decisionLevel !== 'string' || !validStakeholderLevels.includes(row.decisionLevel as StakeholderDecisionLevel)) {
         throw new Error('El nivel de decisión del stakeholder no es válido');
       }

@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server.js';
+import { denyProjectAccess } from '../../../../../features/auth/project-access.ts';
 import { saveProjectRequirement } from '../../../../../features/discovery/repository.ts';
 import { parseRequirementInput, projectIdFromRoute } from '../../../../../features/discovery/web.ts';
 
@@ -13,6 +14,8 @@ export async function POST(request: Request, context: { params: Promise<{ id?: s
   } catch (error) {
     return NextResponse.json({ error: error instanceof Error ? error.message : 'Datos del requisito no válidos' }, { status: 400 });
   }
+  const denied = await denyProjectAccess(projectId);
+  if (denied) return denied;
   try {
     const requirement = await saveProjectRequirement(projectId, input);
     return requirement

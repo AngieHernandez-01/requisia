@@ -67,6 +67,28 @@ export interface ProjectGovernanceData {
   readonly stakeholders?: readonly ProjectStakeholder[];
   readonly versions?: readonly ProjectDocumentVersion[];
   readonly signoffs?: readonly ProjectApprovalSignoff[];
+  /** Scrum / Kanban / Hybrid: conditions every finished item must meet. */
+  readonly definitionOfDone?: readonly string[];
+}
+
+/**
+ * Stakeholders are the single list of people involved. Projects created before the merge
+ * kept a plain "affected people" list; those names are shown as stakeholders until the
+ * stakeholder list is saved again (which clears the legacy list).
+ */
+export function mergeLegacyStakeholders(
+  stakeholders: readonly ProjectStakeholder[] | undefined,
+  affectedPeople: readonly string[] | null | undefined,
+): ProjectStakeholder[] {
+  const merged = [...(stakeholders ?? [])];
+  const known = new Set(merged.map((s) => s.name.trim().toLocaleLowerCase('es')));
+  (affectedPeople ?? []).forEach((name, index) => {
+    const key = name.trim().toLocaleLowerCase('es');
+    if (!key || known.has(key)) return;
+    known.add(key);
+    merged.push({ id: `stk-legacy-${index + 1}`, name: name.trim(), role: '', decisionLevel: 'key_user' });
+  });
+  return merged;
 }
 
 export type RequirementLifecycleState = 'draft' | 'in_review' | 'approved' | 'implemented' | 'verified';

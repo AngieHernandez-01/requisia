@@ -19,18 +19,23 @@ import {
   type ProjectTemplateConfig,
   type WritingSyntax,
 } from '../../features/discovery/templates.ts';
+import { getMethodologyProfile, readinessSummary } from '../../features/discovery/methodology.ts';
 import { FormError, SubmitButton } from '../ui/form-feedback.tsx';
 import { SlideDrawer } from '../ui/slide-drawer.tsx';
 import { useFormMutation } from '../ui/use-form-mutation.ts';
 
-const TOOL_TOGGLES: readonly { key: keyof ProjectEnabledTools; label: string }[] = [
-  { key: 'attachments', label: 'Planos e imágenes adjuntas' },
-  { key: 'measurements', label: 'Medidas y parámetros numéricos' },
-  { key: 'checklist', label: 'Checklists interactivos' },
-  { key: 'customTables', label: 'Tablas personalizadas' },
-  { key: 'nfrIso25010', label: 'Calidad NFR (ISO/IEC 25010:2023)' },
-  { key: 'glossary', label: 'Glosario de términos (IREB)' },
-  { key: 'assumptionsConstraints', label: 'Supuestos y restricciones' },
+const TOOL_TOGGLES: readonly {
+  key: keyof ProjectEnabledTools;
+  label: string;
+  description: string;
+}[] = [
+  { key: 'attachments', label: 'Planos y archivos', description: 'Imágenes, diagramas o PDFs' },
+  { key: 'measurements', label: 'Medidas y cifras', description: 'Dimensiones, tiempos o límites' },
+  { key: 'checklist', label: 'Checklists', description: 'Listas de verificación por requisito' },
+  { key: 'customTables', label: 'Tablas personalizadas', description: 'Cuadros técnicos editables' },
+  { key: 'nfrIso25010', label: 'Calidad ISO 25010', description: 'Categorías no funcionales (NFR)' },
+  { key: 'glossary', label: 'Glosario', description: 'Definiciones clave del proyecto' },
+  { key: 'assumptionsConstraints', label: 'Supuestos y restricciones', description: 'Límites y condiciones base' },
 ];
 
 export function ProjectTemplateFields({
@@ -50,6 +55,9 @@ export function ProjectTemplateFields({
 }) {
   const domainPreset = getDomainPreset(value.domain);
   const priorityMeta = getPrioritizationMeta(value.prioritizationMethod);
+  const methodologyProfile = getMethodologyProfile(value.methodology);
+  const methodologyOption = METHODOLOGY_OPTIONS.find((opt) => opt.id === value.methodology);
+  const standardOption = EXPORT_STANDARD_OPTIONS.find((opt) => opt.id === value.exportStandard);
 
   function selectDomain(nextDomain: ProjectDomain) {
     const preset = getDomainPreset(nextDomain);
@@ -95,6 +103,13 @@ export function ProjectTemplateFields({
               <option key={opt.id} value={opt.id}>{opt.label}</option>
             ))}
           </select>
+          <p className="field-hint">
+            {methodologyOption?.description}
+            {methodologyProfile.steps.length > 0 && (
+              <> <strong>Proceso:</strong> {methodologyProfile.steps.map((step) => step.label).join(' → ')}.</>
+            )}
+            {' '}Un requisito queda listo {readinessSummary({ methodology: value.methodology, prioritizationMethod: value.prioritizationMethod })}.
+          </p>
         </div>
 
         <div className="template-field-group">
@@ -108,6 +123,7 @@ export function ProjectTemplateFields({
               <option key={opt.id} value={opt.id}>{opt.label}</option>
             ))}
           </select>
+          <p className="field-hint"><strong>Estructura del documento:</strong> {standardOption?.structure}</p>
         </div>
       </div>
 
@@ -196,42 +212,108 @@ export function ProjectTemplateFields({
         </div>
       )}
 
-      <fieldset className="tools-fieldset">
-        <legend>Herramientas y bloques activos en el proyecto</legend>
-        <div className="tools-checkbox-grid">
-          {TOOL_TOGGLES.map((tool) => (
-            <label key={tool.key} className="tool-checkbox-item">
-              <input
-                type="checkbox"
-                checked={value.enabledTools[tool.key]}
-                onChange={(e) =>
-                  onChange({
-                    ...value,
-                    enabledTools: { ...value.enabledTools, [tool.key]: e.target.checked },
-                  })
-                }
-              />
-              <span>{tool.label}</span>
-            </label>
-          ))}
-        </div>
-      </fieldset>
+      {(() => {
+        const enabledCount = TOOL_TOGGLES.filter((tool) => value.enabledTools[tool.key]).length;
+        const anyToolEnabled = enabledCount > 0;
+
+        function toggleAllTools(enable: boolean) {
+          onChange({
+            ...value,
+            enabledTools: {
+              attachments: enable,
+              measurements: enable,
+              checklist: enable,
+              customTables: enable,
+              nfrIso25010: enable,
+              glossary: enable,
+              assumptionsConstraints: enable,
+            },
+          });
+        }
+
+        return (
+          <div className="settings-group-card">
+            <div className="settings-group-master">
+              <div className="settings-row-copy">
+                <strong>Herramientas técnicas del proyecto</strong>
+                <small>
+                  {anyToolEnabled
+                    ? `${enabledCount} de ${TOOL_TOGGLES.length} activas. Apaga esto si solo necesitas un proyecto simple.`
+                    : 'Modo simple: solo usarás contexto, preguntas y requisitos básicos.'}
+                </small>
+              </div>
+              <label className="ui-switch" aria-label="Activar o desactivar todas las herramientas técnicas">
+                <input
+                  type="checkbox"
+                  checked={anyToolEnabled}
+                  onChange={(e) => toggleAllTools(e.target.checked)}
+                />
+                <span className="ui-switch-track" aria-hidden="true" />
+              </label>
+            </div>
+
+            {anyToolEnabled && (
+              <details className="starter-preview-details">
+                <summary>Elegir herramientas ({enabledCount} de {TOOL_TOGGLES.length} activas)</summary>
+                <div className="settings-rows-list">
+                  {TOOL_TOGGLES.map((tool) => {
+                    const active = value.enabledTools[tool.key];
+                    return (
+                      <div key={tool.key} className="settings-row">
+                        <div className="settings-row-copy">
+                          <strong>{tool.label}</strong>
+                          <small>{tool.description}</small>
+                        </div>
+                        <label className="ui-switch" aria-label={tool.label}>
+                          <input
+                            type="checkbox"
+                            checked={active}
+                            onChange={(e) =>
+                              onChange({
+                                ...value,
+                                enabledTools: { ...value.enabledTools, [tool.key]: e.target.checked },
+                              })
+                            }
+                          />
+                          <span className="ui-switch-track" aria-hidden="true" />
+                        </label>
+                      </div>
+                    );
+                  })}
+                </div>
+              </details>
+            )}
+          </div>
+        );
+      })()}
 
       {showStarterQuestionsOption && onIncludeStarterQuestionsChange && (
-        <div className="starter-questions-box">
-          <label className="tool-checkbox-item">
-            <input
-              type="checkbox"
-              checked={includeStarterQuestions}
-              onChange={(e) => onIncludeStarterQuestionsChange(e.target.checked)}
-            />
-            <span>
-              <strong>Incluir {domainPreset.starterQuestions.length} preguntas guía iniciales</strong> para {domainPreset.label}
-            </span>
-          </label>
-          <p className="field-hint">
-            Se crean abiertas y sin respuestas inventadas para ayudarte a arrancar el análisis de inmediato (puedes editarlas o borrarlas).
-          </p>
+        <div className="settings-group-card">
+          <div className="settings-group-master">
+            <div className="settings-row-copy">
+              <strong>Agregar {domainPreset.starterQuestions.length} preguntas guía al crear el proyecto</strong>
+              <small>
+                Requisia las crea automáticamente en tu sección de Preguntas para ayudarte a arrancar (puedes editarlas o borrarlas).
+              </small>
+            </div>
+            <label className="ui-switch" aria-label="Agregar preguntas guía iniciales">
+              <input
+                type="checkbox"
+                checked={includeStarterQuestions}
+                onChange={(e) => onIncludeStarterQuestionsChange(e.target.checked)}
+              />
+              <span className="ui-switch-track" aria-hidden="true" />
+            </label>
+          </div>
+
+          <details className="starter-preview-details" open={includeStarterQuestions}>
+            <summary>Ver las {domainPreset.starterQuestions.length} preguntas sugeridas</summary>
+            <ol className="starter-preview-list">
+              {domainPreset.starterQuestions.map((question) => (
+                <li key={question}>{question}</li>
+              ))}
+            </ol>
+          </details>
         </div>
       )}
     </div>
@@ -294,6 +376,13 @@ export function ProjectTemplateSettingsDrawer({
       <SlideDrawer open={open} title="Plantilla, estándar y priorización" onClose={() => setOpen(false)}>
         <form className="drawer-editor-form" onSubmit={submit}>
           <ProjectTemplateFields value={config} onChange={setConfig} />
+          {config.prioritizationMethod !== initialConfig.prioritizationMethod && initialConfig.prioritizationMethod !== 'none' && (
+            <p className="field-hint priority-change-warning" role="note">
+              Las prioridades ya asignadas con {getPrioritizationMeta(initialConfig.prioritizationMethod).shortLabel} no se borran,
+              pero dejarán de contar: cada requisito mostrará su prioridad anterior hasta que lo vuelvas a priorizar con el nuevo método.
+              Si regresas a {getPrioritizationMeta(initialConfig.prioritizationMethod).shortLabel}, se recuperan.
+            </p>
+          )}
           <FormError error={error} errorRef={errorRef} id="template-settings-error" />
           <SubmitButton pending={pending} label="Guardar configuración" pendingLabel="Guardando…" />
         </form>

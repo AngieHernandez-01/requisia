@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server.js';
+import { denyProjectAccess } from '../../../../../../../features/auth/project-access.ts';
 import { saveRequirementBlocks } from '../../../../../../../features/discovery/repository.ts';
 import { parseRequirementBlocksInput, projectIdFromRoute, requirementIdFromRoute } from '../../../../../../../features/discovery/web.ts';
 
@@ -19,6 +20,8 @@ export async function PUT(request: Request, context: { params: Promise<{ id?: st
       { status: 400 },
     );
   }
+  const denied = await denyProjectAccess(projectId);
+  if (denied) return denied;
   try {
     const updated = await saveRequirementBlocks(projectId, requirementId, input);
     return updated

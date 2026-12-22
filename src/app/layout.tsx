@@ -88,6 +88,8 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
   return (
     <html lang="es" suppressHydrationWarning>
       <head>
+        {/* Inline on purpose: it must set the theme before the first paint. next/script's beforeInteractive
+            queues it until Next loads (light flash for dark-mode users); React's dev-only "script tag" warning is harmless. */}
         <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
         <script
           type="application/ld+json"

@@ -53,10 +53,39 @@ export function parseRegisterInput(value: unknown): RegisterInput {
   if (!email || email.length > 160 || !EMAIL_PATTERN.test(email)) {
     throw new Error('Ingresa un correo electrónico válido');
   }
-  if (password.length < 8 || password.length > 128) {
-    throw new Error('La contraseña debe tener al menos 8 caracteres');
-  }
+  const weakness = passwordWeakness(password);
+  if (weakness) throw new Error(`La contraseña ${weakness}`);
   return { name, email, password };
+}
+
+// shortcut: a local heuristic (common words, their l33t/number variants, repeats, short digit runs), not a breached-password service; switch to a k-anonymity breach check if accounts hold sensitive data.
+// Base words: a password is weak when it is one of these once l33t is undone and trailing digits/symbols are removed.
+const COMMON_BASES = new Set([
+  'password', 'passwd', 'pass', 'contraseña', 'contrasena', 'clave', 'secreto', 'usuario', 'user', 'login', 'admin',
+  'administrador', 'test', 'prueba', 'demo', 'requisia', 'welcome', 'bienvenido', 'hola', 'hello', 'letmein', 'iloveyou',
+  'teamo', 'tequiero', 'love', 'amor', 'amorcito', 'familia', 'family', 'amigos', 'friends', 'dios', 'jesus', 'cristo',
+  'angel', 'qwerty', 'qwertyui', 'qwertyuiop', 'qwer', 'asdf', 'asdfgh', 'asdfghjk', 'asdfghjkl', 'zxcvbnm', 'abc',
+  'abcd', 'abcdef', 'abcdefgh', '1q2w3e4r', '1q2w3e4r5t', '1qaz2wsx', 'zaq12wsx', 'q1w2e3r4', 'sunshine', 'princess',
+  'princesa', 'football', 'futbol', 'soccer', 'baseball', 'basketball', 'trustno', 'dragon', 'starwars', 'whatever',
+  'shadow', 'master', 'freedom', 'batman', 'superman', 'spiderman', 'pokemon', 'minecraft', 'charlie', 'michael',
+  'jordan', 'monkey', 'hunter', 'killer', 'ranger', 'buster', 'flower', 'lovely', 'mariposa', 'estrella', 'corazon',
+  'chocolate', 'computadora', 'computer', 'internet', 'america', 'colombia', 'mexico', 'argentina', 'españa', 'espana',
+  'peru', 'chile', 'venezuela', 'barcelona', 'realmadrid', 'madrid', 'perro', 'gato', 'tigre', 'samsung', 'iphone',
+  'google', 'facebook', 'instagram', 'linkedin',
+]);
+
+const LEET: Record<string, string> = { '@': 'a', '4': 'a', '3': 'e', '1': 'i', '!': 'i', '0': 'o', '$': 's', '5': 's', '7': 't' };
+
+/** Returns why a new password is too weak, or null when it is acceptable. */
+export function passwordWeakness(password: string): string | null {
+  if (password.length < 8 || password.length > 128) return 'debe tener entre 8 y 128 caracteres';
+  const lower = password.toLowerCase();
+  const base = lower.replace(/[\d\W_]+$/u, '');
+  const unleet = (value: string) => value.replace(/[@4310!$57]/g, (ch) => LEET[ch] ?? ch).replace(/[\d\W_]+$/u, '');
+  const isCommon = [lower, base, unleet(lower), unleet(base)].some((candidate) => COMMON_BASES.has(candidate));
+  const repeatsOneChunk = /^(.{1,4})\1+$/u.test(password); // aaaaaaaa, 12341234, 123123123
+  const shortDigitsOnly = /^\d{8,11}$/.test(password); // dates, phone numbers, 12345678
+  return isCommon || repeatsOneChunk || shortDigitsOnly ? 'es demasiado común; elige otra más difícil de adivinar' : null;
 }
 
 export function parseLoginInput(value: unknown): LoginInput {
@@ -111,8 +140,43 @@ export function parsePasswordChangeInput(
   if (requireCurrentPassword && !currentPassword) {
     throw new Error('Ingresa tu contraseña actual');
   }
-  if (newPassword.length < 8 || newPassword.length > 128) {
-    throw new Error('La nueva contraseña debe tener al menos 8 caracteres');
-  }
+  const weakness = passwordWeakness(newPassword);
+  if (weakness) throw new Error(`La nueva contraseña ${weakness}`);
   return { currentPassword, newPassword };
+}
+
+export interface ForgotPasswordInput {
+  readonly email: string;
+}
+
+export function parseForgotPasswordInput(value: unknown): ForgotPasswordInput {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) {
+    throw new Error('Datos de recuperación no válidos');
+  }
+  const input = value as Record<string, unknown>;
+  const email = typeof input.email === 'string' ? input.email.trim().toLowerCase() : '';
+  if (!email || email.length > 160 || !EMAIL_PATTERN.test(email)) {
+    throw new Error('Ingresa un correo electrónico válido');
+  }
+  return { email };
+}
+
+export interface ResetPasswordInput {
+  readonly token: string;
+  readonly newPassword: string;
+}
+
+export function parseResetPasswordInput(value: unknown): ResetPasswordInput {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) {
+    throw new Error('Datos de restablecimiento no válidos');
+  }
+  const input = value as Record<string, unknown>;
+  const token = typeof input.token === 'string' ? input.token.trim() : '';
+  const newPassword = typeof input.newPassword === 'string' ? input.newPassword : '';
+  if (!token || token.length < 20 || token.length > 200) {
+    throw new Error('El enlace de recuperación no es válido o ha expirado');
+  }
+  const weakness = passwordWeakness(newPassword);
+  if (weakness) throw new Error(`La nueva contraseña ${weakness}`);
+  return { token, newPassword };
 }

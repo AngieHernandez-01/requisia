@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server.js';
+import { denyProjectAccess } from '../../../../../../../features/auth/project-access.ts';
 import { reopenProjectQuestion, resolveProjectQuestion } from '../../../../../../../features/discovery/repository.ts';
 import { parseQuestionResolutionInput, projectIdFromRoute, questionIdFromRoute } from '../../../../../../../features/discovery/web.ts';
 
@@ -20,6 +21,8 @@ export async function POST(request: Request, context: { params: Promise<{ id?: s
     return NextResponse.json({ error: message }, { status: 400 });
   }
 
+  const denied = await denyProjectAccess(projectId);
+  if (denied) return denied;
   try {
     const result = await resolveProjectQuestion(projectId, questionId, input);
     if (result.result === 'missing') return NextResponse.json({ error: 'No se encontró la pregunta en este proyecto' }, { status: 404 });
@@ -40,6 +43,8 @@ export async function DELETE(_request: Request, context: { params: Promise<{ id?
   } catch (error) {
     return NextResponse.json({ error: error instanceof Error ? error.message : 'ID no válido' }, { status: 400 });
   }
+  const denied = await denyProjectAccess(projectId);
+  if (denied) return denied;
   try {
     const result = await reopenProjectQuestion(projectId, questionId);
     if (result.result === 'missing') return NextResponse.json({ error: 'No se encontró la pregunta en este proyecto' }, { status: 404 });
