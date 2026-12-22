@@ -12,6 +12,7 @@ import {
   verificationMethodLabel,
 } from '../../features/discovery/export.ts';
 import { getMethodologyProfile, requirementMissing } from '../../features/discovery/methodology.ts';
+import { analyzeRequirementQuality, qualityHintShortLabel } from '../../features/discovery/requirement-quality.ts';
 import {
   analyzeMoscowBalance,
   matchesRequirementFilters,
@@ -127,14 +128,23 @@ export function RequirementsWorkspace({
   const [lifecycleFilter, setLifecycleFilter] = useState('all');
   const [objectiveFilter, setObjectiveFilter] = useState('all');
   const [query, setQuery] = useState('');
+  const [sortBy, setSortBy] = useState<'method' | 'priority' | 'code' | 'state'>('method');
   const [filtersOpen, setFiltersOpen] = useState(false);
 
   const balance = analyzeMoscowBalance(
     requirements.map((r) => ({ priority: currentPriorityData(r, prioritizationMethod)?.value ?? null })),
   );
 
-  // Scrum and Kanban work from an ordered backlog; other methodologies keep creation order.
-  const ordered = profile.orderByPriority && !noPriority ? sortByPriority(requirements, prioritizationMethod) : requirements;
+  // 'method': Scrum and Kanban work from an ordered backlog; other methodologies keep creation order.
+  const byCode = [...requirements].sort((a, b) => a.codeNumber - b.codeNumber);
+  const lifecycleRank = (state: string | null | undefined) => LIFECYCLE_STATE_OPTIONS.findIndex((opt) => opt.id === (state || 'draft'));
+  const ordered =
+    sortBy === 'code' ? byCode
+      : sortBy === 'state' ? [...byCode].sort((a, b) => lifecycleRank(a.lifecycleState) - lifecycleRank(b.lifecycleState))
+        : !noPriority && (sortBy === 'priority' || profile.orderByPriority) ? sortByPriority(requirements, prioritizationMethod)
+          : requirements;
+  const qualityOf = (requirement: WorkspaceRequirement) =>
+    analyzeRequirementQuality(requirement.statement, requirement.acceptanceCriterion ?? '').map(qualityHintShortLabel);
   const filtered = ordered.filter((requirement) =>
     matchesRequirementFilters({
       ...requirement,
@@ -263,6 +273,15 @@ export function RequirementsWorkspace({
 
           {filtersOpen && (
             <div className="project-filters-tray" role="group" aria-label="Filtros de requisitos">
+              <label className="filter-field">
+                <span>Ordenar por</span>
+                <select aria-label="Ordenar requisitos" value={sortBy} onChange={(event) => setSortBy(event.target.value as typeof sortBy)}>
+                  <option value="method">{profile.orderByPriority && !noPriority ? `Orden de ${profile.name} (prioridad)` : 'Orden de creación'}</option>
+                  {!noPriority && !profile.orderByPriority && <option value="priority">Prioridad</option>}
+                  <option value="code">Código (REQ)</option>
+                  <option value="state">Estado del ciclo de vida</option>
+                </select>
+              </label>
               <label className="filter-field">
                 <span>Estado</span>
                 <select
@@ -432,6 +451,7 @@ export function RequirementsWorkspace({
                 const pending = [
                   ...missing,
                   ...(requirement.criterionReviewState === 'pending' ? ['revisar criterio'] : []),
+                  ...qualityOf(requirement).map((label) => label.toLowerCase()),
                 ];
                 return (
                   <tr key={requirement.id}>
@@ -526,6 +546,11 @@ export function RequirementsWorkspace({
                   ) : null}
                 </div>
                 <p className="requirement-statement">{requirement.statement}</p>
+                {qualityOf(requirement).length > 0 && (
+                  <p className="requirement-quality-inline">
+                    <span aria-hidden="true">⚠</span> Revisa la redacción: {qualityOf(requirement).join(' · ')}
+                  </p>
+                )}
                 {!noPriority && (
                   <p className="requirement-priority" data-priority={flexPriority?.tone ?? 'none'}>
                     <strong>Prioridad:</strong>{' '}

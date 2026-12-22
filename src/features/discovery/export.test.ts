@@ -71,6 +71,9 @@ test('exports project slug, Markdown report, and RFC 4180 CSV with UTF-8 BOM', (
   const csv = buildTraceabilityCsv(sample);
   assert.equal(csv.startsWith('\uFEFF'), true);
   assert.match(csv, /REQ-001,No funcional \(NFR\),"Reservar cámara, ""sin conflictos""\."/);
+  const [header] = csv.slice(1).split('\r\n');
+  assert.match(header, /Categoría ISO 25010/);
+  assert.match(header, /Método de verificación/);
 });
 
 test('CSV export neutralizes spreadsheet formula injection', () => {

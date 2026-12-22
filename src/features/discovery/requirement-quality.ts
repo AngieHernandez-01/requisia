@@ -32,6 +32,13 @@ const IMPLEMENTATION_TERMS: readonly { pattern: RegExp; label: string }[] = [
   { pattern: word('(tabla\\s+sql|microservicio|api\\s+rest|graphql|docker)'), label: 'detalle técnico' },
 ];
 
+/** One short label per hint, for cards and the RTM where the full message would be noise. */
+export function qualityHintShortLabel(hint: QualityHint): string {
+  if (hint.kind === 'ambiguity') return `Ambiguo: ${hint.matchedTerms?.join(', ')}`;
+  if (hint.kind === 'implementation') return 'Menciona tecnología';
+  return 'Varias capacidades en una frase';
+}
+
 export function analyzeRequirementQuality(statement: string, acceptanceCriterion = ''): QualityHint[] {
   const hints: QualityHint[] = [];
   const trimmedStatement = statement.trim();

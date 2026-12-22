@@ -2,7 +2,11 @@ import type { NextConfig } from 'next';
 
 const nextConfig: NextConfig = {
   output: 'standalone',
-  experimental: { useTypeScriptCli: false },
+  experimental: {
+    useTypeScriptCli: false,
+    // The persisted dev cache got out of sync with the sources here (endless "HMR hash mismatch" reloads); dev restarts are a bit slower without it.
+    turbopackFileSystemCacheForDev: false,
+  },
   poweredByHeader: false,
   headers() {
     return [
