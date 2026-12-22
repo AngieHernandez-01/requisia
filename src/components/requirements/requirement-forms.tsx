@@ -50,7 +50,7 @@ export function RequirementForm({
   const [selectedKind, setSelectedKind] = useState(requirement?.kind ?? 'functional');
   const { pending, error, errorRef, mutate } = useFormMutation();
 
-  const qualityHints = analyzeRequirementQuality(statementPreview, criterionPreview);
+  const qualityHints = analyzeRequirementQuality(statementPreview, criterionPreview, writingSyntax);
 
   function insertTemplate(template: string, marker: string) {
     const field = criterionRef.current;

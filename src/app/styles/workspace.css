@@ -4475,3 +4475,21 @@ select:hover {
   font-size: 12.5px;
   font-weight: 600;
 }
+
+.reprioritize-notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 14px;
+  padding: 10px 14px;
+  border: 1px solid var(--warning-border);
+  border-radius: var(--radius-md);
+  background: var(--warning-soft);
+}
+
+.reprioritize-notice p {
+  margin: 0;
+  font-size: 13.5px;
+}

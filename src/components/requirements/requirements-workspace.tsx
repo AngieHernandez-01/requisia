@@ -144,7 +144,7 @@ export function RequirementsWorkspace({
         : !noPriority && (sortBy === 'priority' || profile.orderByPriority) ? sortByPriority(requirements, prioritizationMethod)
           : requirements;
   const qualityOf = (requirement: WorkspaceRequirement) =>
-    analyzeRequirementQuality(requirement.statement, requirement.acceptanceCriterion ?? '').map(qualityHintShortLabel);
+    analyzeRequirementQuality(requirement.statement, requirement.acceptanceCriterion ?? '', writingSyntax).map(qualityHintShortLabel);
   const filtered = ordered.filter((requirement) =>
     matchesRequirementFilters({
       ...requirement,
@@ -169,6 +169,18 @@ export function RequirementsWorkspace({
 
   const hasActiveFilters = activeFilterCount > 0 || query.trim().length > 0;
 
+  // Priorities saved with a previous method are kept but no longer count; list them so they can be redone.
+  const staleMethods = [...new Set(
+    requirements.map((r) => stalePriorityLabel(r, prioritizationMethod)?.split(':')[0]).filter((m): m is string => Boolean(m)),
+  )];
+  const staleCount = noPriority ? 0 : requirements.filter((r) => stalePriorityLabel(r, prioritizationMethod)).length;
+
+  function showUnprioritized() {
+    resetFilters();
+    setPriorityFilter('none');
+    setView('cards');
+  }
+
   function resetFilters() {
     setStatusFilter('all');
     setPriorityFilter('all');
@@ -186,6 +198,18 @@ export function RequirementsWorkspace({
           {hasActiveFilters ? `${filtered.length} de ${requirements.length}` : `${requirements.length} ${requirements.length === 1 ? 'requisito' : 'requisitos'}`}
         </span>
       </div>
+
+      {staleCount > 0 && (
+        <div className="reprioritize-notice" role="status">
+          <p>
+            <strong>{staleCount} {staleCount === 1 ? 'requisito tiene' : 'requisitos tienen'} prioridad con {staleMethods.join(' y ')}</strong>, el método anterior.
+            Esa prioridad ya no cuenta: vuelve a priorizar con {getPrioritizationMeta(prioritizationMethod).shortLabel}.
+          </p>
+          {priorityFilter === 'none'
+            ? <span className="muted">Mostrando solo los requisitos sin priorizar.</span>
+            : <button type="button" className="secondary-button compact-button" onClick={showUnprioritized}>Ver los que faltan por priorizar</button>}
+        </div>
+      )}
 
       {prioritizationMethod === 'moscow' && balance.prioritizedTotal > 0 && (
         <div className="moscow-balance-card" aria-label="Equilibrio de prioridades MoSCoW">

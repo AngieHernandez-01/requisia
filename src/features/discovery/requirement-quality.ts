@@ -1,4 +1,6 @@
-export type QualityHintKind = 'ambiguity' | 'compound' | 'implementation';
+import type { WritingSyntax } from './templates.ts';
+
+export type QualityHintKind = 'ambiguity' | 'compound' | 'implementation' | 'placeholder' | 'syntax';
 
 export interface QualityHint {
   readonly kind: QualityHintKind;
@@ -10,6 +12,10 @@ export interface QualityHint {
 function word(body: string): RegExp {
   return new RegExp(`(?<![\\p{L}\\p{N}_])(?:${body})(?![\\p{L}\\p{N}_])`, 'iu');
 }
+
+// EARS always has a "shall" clause; the optional Cuando / Mientras / Si prefixes are not required (ubiquitous form).
+const EARS_SHALL = word('deb(?:e|en|erá|erán)');
+const USER_STORY = /^\s*como\s.+\squiero\s.+\spara\s/isu;
 
 const AMBIGUOUS_TERMS: readonly { pattern: RegExp; label: string }[] = [
   { pattern: word('r[aá]pid[oa]s?'), label: 'rápido/a' },
@@ -36,10 +42,12 @@ const IMPLEMENTATION_TERMS: readonly { pattern: RegExp; label: string }[] = [
 export function qualityHintShortLabel(hint: QualityHint): string {
   if (hint.kind === 'ambiguity') return `Ambiguo: ${hint.matchedTerms?.join(', ')}`;
   if (hint.kind === 'implementation') return 'Menciona tecnología';
+  if (hint.kind === 'placeholder') return 'Plantilla sin completar';
+  if (hint.kind === 'syntax') return hint.message.startsWith('EARS') ? 'No sigue EARS' : 'No sigue Como / quiero / para';
   return 'Varias capacidades en una frase';
 }
 
-export function analyzeRequirementQuality(statement: string, acceptanceCriterion = ''): QualityHint[] {
+export function analyzeRequirementQuality(statement: string, acceptanceCriterion = '', syntax: WritingSyntax = 'free'): QualityHint[] {
   const hints: QualityHint[] = [];
   const trimmedStatement = statement.trim();
   const combined = `${trimmedStatement} ${acceptanceCriterion.trim()}`.trim();
@@ -78,5 +86,14 @@ export function analyzeRequirementQuality(statement: string, acceptanceCriterion
     });
   }
 
+  if (/\[[^\]]+\]/.test(combined)) {
+    hints.push({ kind: 'placeholder', message: 'Quedan textos entre corchetes de la plantilla; reemplázalos por los datos reales.' });
+  }
+  if (syntax === 'ears' && trimmedStatement && !EARS_SHALL.test(trimmedStatement)) {
+    hints.push({ kind: 'syntax', message: 'EARS: el enunciado debería decir qué «debe» hacer el sistema, por ejemplo «Cuando [evento], el sistema debe [respuesta]».' });
+  }
+  if (syntax === 'user_story' && trimmedStatement && !USER_STORY.test(trimmedStatement)) {
+    hints.push({ kind: 'syntax', message: 'Historia de Usuario: usa la forma «Como [rol], quiero [acción], para [beneficio]».' });
+  }
   return hints;
 }
