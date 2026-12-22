@@ -119,7 +119,7 @@ export const DOMAIN_PRESETS: readonly DomainPreset[] = [
     label: 'Software / App / Plataforma digital',
     summary: 'Sistemas web, móviles, APIs o automatización bajo ISO 29148, Scrum o IEEE 830.',
     defaultMethodology: 'scrum',
-    defaultExportStandard: 'iso29148',
+    defaultExportStandard: 'agile',
     defaultPrioritization: 'moscow',
     defaultSyntax: 'user_story',
     defaultTools: {

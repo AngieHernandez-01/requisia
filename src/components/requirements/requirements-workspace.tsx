@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   displayRequirementId,
   missingLabel,
@@ -121,7 +121,18 @@ export function RequirementsWorkspace({
   const profile = getMethodologyProfile(methodology);
   const readiness = { methodology, prioritizationMethod, enabledTools: enabledTools ?? null };
   const missingOf = (requirement: WorkspaceRequirement) => requirementMissing(requirement, readiness);
-  const [view, setView] = useState<'cards' | 'matrix' | 'board'>(profile.boardView ? 'board' : 'cards');
+  type WorkspaceView = 'cards' | 'matrix' | 'board';
+  const [view, setViewState] = useState<WorkspaceView>(profile.boardView ? 'board' : 'cards');
+  const viewKey = `requisia-view-${projectId}`;
+  // Restore the last view after mount (localStorage is not available during server rendering).
+  useEffect(() => {
+    const saved = window.localStorage.getItem(viewKey);
+    if (saved === 'cards' || saved === 'matrix' || (saved === 'board' && profile.boardView)) setViewState(saved);
+  }, [viewKey, profile.boardView]);
+  function setView(next: WorkspaceView) {
+    setViewState(next);
+    try { window.localStorage.setItem(viewKey, next); } catch { /* private mode: the view just is not remembered */ }
+  }
   const [statusFilter, setStatusFilter] = useState<RequirementStatusFilter>('all');
   const [priorityFilter, setPriorityFilter] = useState<RequirementPriorityFilter>('all');
   const [kindFilter, setKindFilter] = useState<RequirementKindFilter>('all');
