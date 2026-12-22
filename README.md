@@ -1,6 +1,6 @@
 # Requisia
 
-**Requisia** es una aplicación web para estructurar el análisis y la especificación de requisitos de cualquier tipo de proyecto —software, arquitectura, ingeniería, salud, negocios o investigación académica— desde las preguntas iniciales hasta un entregable listo para presentar.
+**Requisia** es una aplicación web para estructurar el análisis y la especificación de requisitos de cualquier tipo de proyecto —software, diseño 3D, videojuegos, arquitectura, ingeniería, marketing, eventos, educación, salud, negocios, investigación académica o personal— desde las preguntas iniciales hasta un entregable listo para presentar.
 
 Combina el rigor de estándares internacionales vigentes (**ISO/IEC/IEEE 29148:2018**, **ISO/IEC 25010:2023**, **IEEE 830**, **IREB CPRE**, **PMI / BABOK**, **Scrum** y **Volere**) con herramientas prácticas y personalizables para distintos rubros.
 
@@ -8,12 +8,12 @@ Combina el rigor de estándares internacionales vigentes (**ISO/IEC/IEEE 29148:2
 
 ## Qué incluye
 
-- **Plantillas adaptativas al crear un proyecto:** elige el ámbito, la metodología, el estándar de entrega y el método de priorización con vista previa en vivo y preguntas guía iniciales opcionales.
-- **Levantamiento y análisis formal:** contexto del proyecto, preguntas abiertas/resueltas, fuentes verificables, notas, **glosario (IREB)**, **objetivos y alcance**, **matriz de riesgos** (Probabilidad × Impacto), **stakeholders**, y **control de versiones con tabla de firmas**.
+- **Plantillas adaptativas y plantilla IA (.json):** elige entre 13 ámbitos, metodologías, estándares de entrega y métodos de priorización (o desactívalos con *Ninguno*), o descarga la plantilla `.json` para llenarla con IA e importar un proyecto completo.
+- **Levantamiento y análisis formal:** contexto del proyecto, etiquetas (`tags`), archivo/restauración, preguntas abiertas/resueltas (con conversión en 1 clic a requisito), fuentes verificables, notas (también convertibles a requisito), **glosario (IREB)**, **objetivos y alcance**, **matriz de riesgos** (Probabilidad × Impacto), **stakeholders** y **control de versiones con tabla de firmas**.
 - **Requisitos trazables y bloques técnicos:** requisitos funcionales y no funcionales (**ISO/IEC 25010:2023**), ciclo de vida, dependencias/conflictos, redacción asistida (**EARS**, **Historia de Usuario**, **BDD/Gherkin**) y bloques por requisito para **planos/imágenes**, **medidas**, **checklists interactivos** y **tablas personalizadas**.
 - **Priorización multidisciplinaria:** soporte para **MoSCoW**, **Semáforo (RAG)**, **Eisenhower**, **Impacto vs. Esfuerzo**, **Kano**, **RICE**, **WSJF**, **Juicio de Expertos / Likert**, **Matriz Ponderada**, **Escala simple** o **método personalizado**.
 - **Búsqueda y filtros avanzados:** filtrado combinado en proyectos (ámbito, metodología, priorización y avance) y en requisitos (estado, prioridad, tipo, ciclo de vida y objetivo), con vista de tarjetas o **Matriz de Trazabilidad (RTM)**.
-- **Exportación lista para entregar:** vista **PDF A4 imprimible** (con planos e imágenes incrustados, resumen ejecutivo, RTM, riesgos, glosario y firmas), descarga en **Markdown (`.md`)** y **Matriz CSV (`.csv`)**.
+- **Exportación y respaldo:** vista **PDF A4 imprimible** (con planos e imágenes incrustados, resumen ejecutivo, RTM, riesgos, glosario y firmas), descarga en **Markdown (`.md`)**, **Matriz CSV (`.csv`)** y respaldo portable **JSON (`.json`)**.
 - **Experiencia responsive:** modo claro y oscuro, diseño adaptable desde móvil (`320px+`) hasta escritorio y manifiesto **PWA**.
 
 ---
@@ -21,7 +21,7 @@ Combina el rigor de estándares internacionales vigentes (**ISO/IEC/IEEE 29148:2
 ## Stack tecnológico
 
 - **Frontend y Backend:** Next.js 16 (App Router, salida `standalone`), React 19, TypeScript
-- **Base de datos:** PostgreSQL 18 + Drizzle ORM (17 migraciones SQL)
+- **Base de datos y archivos:** PostgreSQL 18 + Drizzle ORM (migraciones SQL aditivas en `drizzle/`) + soporte opcional de **Cloudflare R2** para adjuntos (con respaldo automático en PostgreSQL)
 - **Contenedores y CI/CD:** Docker multi-stage (`Dockerfile`), endpoint `/api/health` y GitHub Actions
 - **Calidad y pruebas:** Biome, Node Test Runner (pruebas unitarias y de rutas API) y Playwright (E2E)
 

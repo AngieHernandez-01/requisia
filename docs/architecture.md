@@ -1,41 +1,34 @@
-# Implemented architecture
+# Arquitectura de Requisia
 
-Requisia is a local, unauthenticated Next.js App Router workspace backed by PostgreSQL 18 and Drizzle ORM. It implements the discovery-to-specification workflow: project context, one-click example seeding, sources, notes, open/resolved/reopenable questions, FR/NFR traceable requirement drafts with BDD criterion template, MoSCoW prioritization with rationale, explicit criterion review after declared meaning changes, filterable Cards and RTM table views, safe CRUD with referential protection, and printable A4 PDF, Markdown (`.md`), and CSV (`.csv`) exports.
+Requisia es una aplicación web Next.js App Router (`output: 'standalone'`) respaldada por PostgreSQL 18 y Drizzle ORM para estructurar el ciclo completo de descubrimiento y especificación de requisitos en proyectos multidisciplinarios (software, arquitectura, ingeniería, diseño 3D, videojuegos/media, marketing, eventos, educación, salud, negocios, académico y personal).
 
-Authentication, multi-user isolation, public hosting, AI generation, and external integrations remain out of scope for V1.
-
-## Request and data flow
+## Flujo de datos y capas
 
 ```text
-Next.js App Router pages & client forms (src/app/, src/components/)
-                          ↓
-            Next.js Route Handlers (src/app/api/)
-                          ↓
-     Input validation & domain rules (web.ts, domain.ts, export.ts)
-                          ↓
-        Transactional repository (repository.ts, database.ts)
-                          ↓
-          Drizzle ORM + PostgreSQL 18 (schema.ts, drizzle/)
+Next.js App Router pages & client components (src/app/, src/components/)
+                              ↓
+           Next.js Route Handlers & Auth (src/app/api/, src/features/auth/)
+                              ↓
+   Validación estricta y dominio puro (src/features/discovery/domain.ts, web.ts,
+        templates.ts, methodology.ts, governance.ts, export.ts, project-transfer.ts)
+                              ↓
+      Repositorio transaccional y storage (repository.ts, database.ts, r2-storage.ts)
+                              ↓
+     Drizzle ORM + PostgreSQL 18 (schema.ts, drizzle/) + Cloudflare R2 (opcional)
 ```
 
-### Layers
+### Fronteras verificadas automáticamente
 
-- **Domain & validation (`src/features/discovery/`):**
-  - `domain.ts`: framework- and database-independent project and question constructors.
-  - `web.ts`: strict input parsers and route ID validators (UUIDs, positive 32-bit requirement IDs, safe HTTP(S) URLs without embedded credentials, MoSCoW categories, criterion review transitions).
-  - `export.ts`: pure presentation helpers shared by the requirements workspace and the printable report (`displayRequirementId`, `requirementCompletenessLabel`, `priorityLabel`, `reviewStateLabel`).
-  - `project-search.ts`: case- and diacritic-insensitive project name filtering.
-- **Persistence (`database.ts`, `schema.ts`, `repository.ts`, `drizzle/`):**
-  - `database.ts` caches the `pg` connection pool on `globalThis` in development to prevent connection leaks across Hot Reload.
-  - `schema.ts` enforces project isolation at the database level via composite foreign keys (`(project_id, source_id)`, `(project_id, question_id)`, `(project_id, requirement_id)`) and `CHECK` constraints for question resolution states, MoSCoW priority/rationale pairs, and criterion review invariants.
-  - `repository.ts` uses transactions (`FOR UPDATE` row locks on requirement edits and question-link replacements, and `REPEATABLE READ` + `READ ONLY` for consistent PDF report snapshots).
-- **UI & styling (`src/components/`, `src/app/styles/`):**
-  - Reusable client primitives in `src/components/ui/`: `useFormMutation` (standardized `fetch`, pending state, accessible focus-on-error, and `router.refresh()`), `FormError`, `FormSuccess`, `SubmitButton`, `DisclosureSection`, and `EmptyState`.
-  - Domain-scoped form modules under `src/components/projects/`, `src/components/questions/`, `src/components/evidence/`, and `src/components/requirements/`.
-  - Modular CSS under `src/app/styles/` (`tokens.css`, `workspace.css`, `export.css`, `print.css`) imported in deterministic cascade order by `src/app/styles.css`.
+Las reglas de separación de capas están protegidas por pruebas guardia en `src/features/discovery/architecture.test.ts`:
 
-## Local environment and CI
+- **Dominio puro (`src/features/discovery/`):** `domain.ts`, `templates.ts`, `export.ts`, `methodology.ts`, `governance.ts`, `project-search.ts`, `project-transfer.ts`, `requirement-filters.ts` y `requirement-quality.ts` permanecen independientes de Next.js, React, `drizzle-orm` y `pg`.
+- **UI (`src/components/`):** interactúa con los datos únicamente mediante rutas HTTP (`src/app/api/`) y nunca importa `database.ts`, `repository.ts`, `drizzle-orm` ni `pg`.
+- **Autenticación y aislamiento (`src/features/auth/`):** contraseñas con `scrypt`, sesiones `HttpOnly` en PostgreSQL, Google OAuth 2.0, recuperación de contraseña vía Resend y aislamiento de proyectos por `user_id` (`REQUIRE_AUTH=true` en producción; `REQUIRE_AUTH=false` opcional en desarrollo local).
+- **Persistencia (`schema.ts`, `repository.ts`, `drizzle/`):** migraciones aditivas, llaves foráneas compuestas para integridad por proyecto, restricciones `CHECK`, transacciones atómicas (`FOR UPDATE`, `REPEATABLE READ`) e índice compuesto `(user_id, created_at, id)`.
+- **Adjuntos (`r2-storage.ts`):** cliente AWS SigV4 sin dependencias para Cloudflare R2 con respaldo automático en PostgreSQL cuando las variables `R2_*` no están configuradas.
 
-- Docker Compose runs **only PostgreSQL 18**, bound to `127.0.0.1`, with a named volume at `/var/lib/postgresql`. Credentials live in an ignored `.env` file copied from `.env.example`.
-- No external fonts, image assets, telemetry, or remote services are used by the application.
-- `.github/workflows/ci.yml` runs `npm test` (unit + API route tests), `npm run typecheck`, and `npm run build` on pushes and pull requests targeting `test` and `main`.
+## Entorno local, hooks y CI
+
+- **Local:** Docker Compose levanta solo PostgreSQL 18 en `127.0.0.1` (`compose.yaml`); las credenciales viven en `.env` (ignorado por Git).
+- **Git hooks versionados (`.githooks/`):** activados automáticamente con `npm ci` (`prepare`) o `npm run hooks:install`. `pre-commit` bloquea commits directos a `main`, bloquea `.env`/claves privadas y corre Biome sobre archivos staged; `pre-push` corre `typecheck` y `npm test`.
+- **CI (`.github/workflows/ci.yml`):** se ejecuta en Pull Requests hacia `main` y pushes a `main` (ignorando cambios exclusivos de `.md` / `docs/**`), con `cancel-in-progress: true`, validando `lint`, `test`, `typecheck`, `build` y `docker build`.
