@@ -113,9 +113,6 @@ export function LandingPage() {
             <Link href="/register" className="landing-btn-primary">
               Empezar gratis
             </Link>
-            <a href="#como-funciona" className="landing-btn-ghost">
-              Ver cómo funciona
-            </a>
           </div>
           <p className="landing-meta">
             Gratis · Acceso con correo o Google · Tus proyectos son privados
@@ -205,6 +202,12 @@ export function LandingPage() {
           <span className="landing-footer-sep" aria-hidden="true">·</span>
           <span className="landing-footer-note">Organiza, prioriza y entrega los requisitos de tu proyecto</span>
         </div>
+        <p className="landing-footer-credit">
+          Creado por{' '}
+          <a href="https://hernandez.dev" target="_blank" rel="noopener noreferrer">
+            hernandez.dev
+          </a>
+        </p>
       </footer>
     </main>
   );
