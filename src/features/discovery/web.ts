@@ -55,6 +55,8 @@ export interface ProjectContextUpdateInput {
   readonly affectedPeople?: readonly string[] | null;
   readonly assumptions?: readonly string[] | null;
   readonly constraints?: readonly string[] | null;
+  readonly tags?: readonly string[] | null;
+  readonly archived?: boolean;
 }
 
 export interface ProjectSourceInput {
@@ -501,7 +503,9 @@ export function parseProjectContextUpdateInput(value: unknown): ProjectContextUp
   const hasAffectedPeople = Object.hasOwn(input, 'affectedPeople');
   const hasAssumptions = Object.hasOwn(input, 'assumptions');
   const hasConstraints = Object.hasOwn(input, 'constraints');
-  if (!hasProblem && !hasAffectedPeople && !hasAssumptions && !hasConstraints) {
+  const hasTags = Object.hasOwn(input, 'tags');
+  const hasArchived = Object.hasOwn(input, 'archived');
+  if (!hasProblem && !hasAffectedPeople && !hasAssumptions && !hasConstraints && !hasTags && !hasArchived) {
     throw new Error('Incluye al menos un campo de contexto para actualizar');
   }
 
@@ -529,11 +533,43 @@ export function parseProjectContextUpdateInput(value: unknown): ProjectContextUp
   const assumptions = hasAssumptions ? parseNullableStringList(input.assumptions, 'Los supuestos', 240) : undefined;
   const constraints = hasConstraints ? parseNullableStringList(input.constraints, 'Las restricciones', 240) : undefined;
 
+  let tags: string[] | null | undefined;
+  if (hasTags) {
+    if (input.tags === null) tags = null;
+    else if (!Array.isArray(input.tags)) {
+      throw new Error('Las etiquetas deben ser una lista de texto');
+    } else {
+      const seen = new Set<string>();
+      const cleaned: string[] = [];
+      for (const raw of input.tags) {
+        if (typeof raw !== 'string') throw new Error('Cada etiqueta debe ser texto');
+        const trimmed = raw.trim();
+        if (!trimmed) continue;
+        if (trimmed.length > 40) throw new Error('Cada etiqueta debe tener 40 caracteres o menos');
+        const key = trimmed.toLowerCase();
+        if (!seen.has(key)) {
+          seen.add(key);
+          cleaned.push(trimmed);
+        }
+      }
+      if (cleaned.length > 15) throw new Error('Se permiten hasta 15 etiquetas por proyecto');
+      tags = cleaned.length ? cleaned : null;
+    }
+  }
+
+  let archived: boolean | undefined;
+  if (hasArchived) {
+    if (typeof input.archived !== 'boolean') throw new Error('El estado de archivo debe ser verdadero o falso');
+    archived = input.archived;
+  }
+
   return {
     ...(hasProblem ? { problem: problem ?? null } : {}),
     ...(hasAffectedPeople ? { affectedPeople: affectedPeople ?? null } : {}),
     ...(hasAssumptions ? { assumptions: assumptions ?? null } : {}),
     ...(hasConstraints ? { constraints: constraints ?? null } : {}),
+    ...(hasTags ? { tags: tags ?? null } : {}),
+    ...(hasArchived ? { archived } : {}),
   };
 }
 

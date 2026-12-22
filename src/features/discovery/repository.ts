@@ -50,6 +50,8 @@ export async function listProjectSummaries(userId?: string | null) {
     exportStandard: projects.exportStandard,
     prioritizationMethod: projects.prioritizationMethod,
     enabledTools: projects.enabledTools,
+    tags: projects.tags,
+    archivedAt: projects.archivedAt,
     createdAt: projects.createdAt,
     openQuestionCount: sql<number>`count(DISTINCT ${projectQuestions.id}) FILTER (WHERE ${projectQuestions.status} = 'open')`.mapWith(Number),
   })
@@ -85,6 +87,8 @@ export async function listProjectSummaries(userId?: string | null) {
     const own = requirementRows.filter((req) => req.projectId === row.id);
     return {
       ...row,
+      tags: row.tags ?? [],
+      archivedAt: row.archivedAt ?? null,
       requirementCount: own.length,
       readyRequirementCount: own.filter((req) => requirementMissing(req, context).length === 0).length,
     };
@@ -150,6 +154,8 @@ export async function readProject(id: string, userId?: string | null): Promise<(
   enabledTools: ProjectEnabledTools;
   glossary: readonly ProjectGlossaryTerm[];
   governance: ProjectGovernanceData;
+  tags: readonly string[];
+  archivedAt: Date | null;
 }) | undefined> {
   const db = getDatabase();
   const ownerWhere = projectOwnerCondition(userId);
@@ -174,6 +180,8 @@ export async function readProject(id: string, userId?: string | null): Promise<(
     enabledTools: normalizeEnabledTools(row.enabledTools),
     glossary: row.glossary ?? [],
     governance: { ...(row.governance ?? {}), stakeholders: mergeLegacyStakeholders(row.governance?.stakeholders, row.affectedPeople) },
+    tags: row.tags ?? [],
+    archivedAt: row.archivedAt ?? null,
     questions: rows.map((question) => question.status === 'resolved' && question.answer && question.resolvedAt
       ? { id: question.id, prompt: question.prompt, status: 'resolved' as const, answer: question.answer, resolvedAt: question.resolvedAt.toISOString() }
       : { id: question.id, prompt: question.prompt, status: 'open' as const }),
@@ -295,6 +303,8 @@ export async function updateProjectContext(id: string, input: ProjectContextUpda
     ...(Object.hasOwn(input, 'affectedPeople') ? { affectedPeople: input.affectedPeople ? [...input.affectedPeople] : null } : {}),
     ...(Object.hasOwn(input, 'assumptions') ? { assumptions: input.assumptions ? [...input.assumptions] : null } : {}),
     ...(Object.hasOwn(input, 'constraints') ? { constraints: input.constraints ? [...input.constraints] : null } : {}),
+    ...(Object.hasOwn(input, 'tags') ? { tags: input.tags ? [...input.tags] : null } : {}),
+    ...(Object.hasOwn(input, 'archived') ? { archivedAt: input.archived ? new Date() : null } : {}),
   };
   const [updated] = await getDatabase().update(projects).set(values).where(eq(projects.id, id)).returning({ id: projects.id });
   return updated;

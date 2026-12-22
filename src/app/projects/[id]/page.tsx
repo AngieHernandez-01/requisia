@@ -4,11 +4,12 @@ import { notFound, redirect } from 'next/navigation';
 import { PRIVATE_PAGE_ROBOTS } from '../../../lib/seo.ts';
 import { ProjectNoteEditForm, ProjectNoteForm, ProjectSourceEditForm, ProjectSourceForm } from '../../../components/evidence/evidence-forms.tsx';
 import { ProjectAttachmentsPanel } from '../../../components/projects/project-attachments-panel.tsx';
-import { ProjectContextForm, ProjectRenameForm } from '../../../components/projects/project-forms.tsx';
+import { ProjectArchiveButton, ProjectContextForm, ProjectRenameForm } from '../../../components/projects/project-forms.tsx';
 import { ProjectGlossarySection } from '../../../components/projects/project-glossary-section.tsx';
 import { ProjectGovernancePanel } from '../../../components/projects/project-governance-panel.tsx';
 import { ProjectTemplateSettingsDrawer } from '../../../components/projects/project-template-fields.tsx';
 import { QuestionEditForm, QuestionForm, QuestionResolutionForm, ReopenQuestionButton } from '../../../components/questions/question-forms.tsx';
+import { ConvertToRequirementButton } from '../../../components/requirements/convert-to-requirement-button.tsx';
 import { ConfirmDeleteButton } from '../../../components/ui/confirm-delete-button.tsx';
 import { Breadcrumbs } from '../../../components/ui/breadcrumbs.tsx';
 import { DisclosureSection } from '../../../components/ui/disclosure-section.tsx';
@@ -71,8 +72,12 @@ export default async function ProjectPage({ params }: { params: Promise<{ id?: s
             <p className="eyebrow">ETAPA 1 · LEVANTAMIENTO · {domainPreset.label.toUpperCase()}</p>
             <h1 id="page-title" className="detail-title">{project.name}</h1>
             <div className="project-template-badges">
+              {project.archivedAt && <span className="badge badge-warning">ARCHIVADO</span>}
               <span className="meta-pill">Metodología: {profile.name}</span>
               <span className="meta-pill">{project.prioritizationMethod === 'none' ? 'Sin priorización' : `Priorización: ${project.customPrioritization?.name || priorityMeta.shortLabel}`}</span>
+              {project.tags.map((tag) => (
+                <span key={tag} className="project-tag-pill">#{tag}</span>
+              ))}
               <ProjectTemplateSettingsDrawer
                 projectId={project.id}
                 initialConfig={{
@@ -188,6 +193,12 @@ export default async function ProjectPage({ params }: { params: Promise<{ id?: s
                       <small className="badge badge-success">RESUELTA</small>
                       <p className="question-answer">{question.answer}</p>
                       <div className="item-actions-row">
+                        <ConvertToRequirementButton
+                          projectId={project.id}
+                          statement={question.answer}
+                          questionId={question.id}
+                          originLabel="la pregunta resuelta"
+                        />
                         <ReopenQuestionButton projectId={project.id} questionId={question.id} />
                         <ConfirmDeleteButton
                           url={`/api/projects/${project.id}/questions/${question.id}`}
@@ -214,6 +225,7 @@ export default async function ProjectPage({ params }: { params: Promise<{ id?: s
             showAssumptionsConstraints={project.enabledTools.assumptionsConstraints}
             assumptions={project.assumptions ?? null}
             constraints={project.constraints ?? null}
+            tags={project.tags}
           />
           <details className="saved-context">
             <summary>Ver contexto del proyecto</summary>
@@ -281,15 +293,18 @@ export default async function ProjectPage({ params }: { params: Promise<{ id?: s
             ) : <p className="empty-sources">Aún no hay fuentes guardadas.</p>}
             <ProjectSourceForm projectId={project.id} />
           </section>
-          <section className="danger-zone" aria-label="Eliminar proyecto">
-            <ConfirmDeleteButton
-              url={`/api/projects/${project.id}`}
-              label="Eliminar este proyecto"
-              confirmLabel="Sí, eliminar proyecto"
-              toastMessage="Proyecto eliminado."
-              fallbackError="No se pudo eliminar el proyecto."
-              redirectTo="/"
-            />
+          <section className="danger-zone" aria-label="Archivar o eliminar proyecto">
+            <div className="item-actions-row">
+              <ProjectArchiveButton projectId={project.id} archived={project.archivedAt !== null} />
+              <ConfirmDeleteButton
+                url={`/api/projects/${project.id}`}
+                label="Eliminar este proyecto"
+                confirmLabel="Sí, eliminar proyecto"
+                toastMessage="Proyecto eliminado."
+                fallbackError="No se pudo eliminar el proyecto."
+                redirectTo="/"
+              />
+            </div>
           </section>
         </section>
       </div>
@@ -308,6 +323,13 @@ export default async function ProjectPage({ params }: { params: Promise<{ id?: s
                   {note.questionId && <Link href={`/projects/${project.id}#question-${note.questionId}`}>Ir a la pregunta vinculada</Link>}
                 </div>
                 <div className="item-actions-row">
+                  <ConvertToRequirementButton
+                    projectId={project.id}
+                    statement={note.body}
+                    sourceId={note.sourceId}
+                    questionId={note.questionId}
+                    originLabel="la nota"
+                  />
                   <ProjectNoteEditForm projectId={project.id} note={note} sources={sources} questions={project.questions} />
                   <ConfirmDeleteButton
                     url={`/api/projects/${project.id}/notes/${note.id}`}
