@@ -1,8 +1,8 @@
-import { and, eq, gt } from 'drizzle-orm';
+import { and, eq, gt, isNull } from 'drizzle-orm';
 import { cookies } from 'next/headers.js';
 import type { NextResponse } from 'next/server.js';
 import { getDatabase } from '../discovery/database.ts';
-import { sessions, users } from '../discovery/schema.ts';
+import { passwordResetTokens, sessions, users } from '../discovery/schema.ts';
 import {
   generateSessionToken,
   hashPassword,
@@ -298,4 +298,69 @@ export async function updateUserPassword(
 export async function revokeAllUserSessions(userId: string): Promise<void> {
   const db = getDatabase();
   await db.delete(sessions).where(eq(sessions.userId, userId));
+}
+
+const PASSWORD_RESET_TTL_MS = 30 * 60 * 1000; // 30 minutes
+
+export async function createPasswordResetToken(
+  email: string,
+): Promise<{ user: { id: string; email: string; name: string }; token: string } | null> {
+  const db = getDatabase();
+  const normalized = email.trim().toLowerCase();
+  const [user] = await db
+    .select({ id: users.id, email: users.email, name: users.name })
+    .from(users)
+    .where(eq(users.email, normalized))
+    .limit(1);
+
+  if (!user) return null;
+
+  const token = generateSessionToken();
+  const tokenHash = hashSessionToken(token);
+  const expiresAt = new Date(Date.now() + PASSWORD_RESET_TTL_MS);
+
+  await db.transaction(async (tx) => {
+    await tx.delete(passwordResetTokens).where(eq(passwordResetTokens.userId, user.id));
+    await tx.insert(passwordResetTokens).values({
+      tokenHash,
+      userId: user.id,
+      expiresAt,
+    });
+  });
+
+  return { user, token };
+}
+
+export async function consumePasswordResetToken(
+  token: string,
+  newPassword: string,
+): Promise<{ result: 'updated' } | { result: 'invalid_or_expired' }> {
+  const db = getDatabase();
+  const tokenHash = hashSessionToken(token);
+
+  return db.transaction(async (tx) => {
+    const [consumed] = await tx
+      .update(passwordResetTokens)
+      .set({ usedAt: new Date() })
+      .where(
+        and(
+          eq(passwordResetTokens.tokenHash, tokenHash),
+          isNull(passwordResetTokens.usedAt),
+          gt(passwordResetTokens.expiresAt, new Date()),
+        ),
+      )
+      .returning({ userId: passwordResetTokens.userId });
+
+    if (!consumed) return { result: 'invalid_or_expired' };
+
+    await tx
+      .update(users)
+      .set({ passwordHash: hashPassword(newPassword), updatedAt: new Date() })
+      .where(eq(users.id, consumed.userId));
+
+    // Invalidate all existing sessions after password reset
+    await tx.delete(sessions).where(eq(sessions.userId, consumed.userId));
+
+    return { result: 'updated' };
+  });
 }

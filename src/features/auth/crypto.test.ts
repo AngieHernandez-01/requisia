@@ -4,10 +4,12 @@ import {
   generateSessionToken,
   hashPassword,
   hashSessionToken,
+  parseForgotPasswordInput,
   parseLoginInput,
   parsePasswordChangeInput,
   parseProfileNameInput,
   parseRegisterInput,
+  parseResetPasswordInput,
   passwordWeakness,
   verifyPassword,
 } from './crypto.ts';
@@ -79,4 +81,17 @@ test('rejects common and single-character passwords at registration and change',
   }
   assert.throws(() => parseRegisterInput({ name: 'Ana', email: 'a@b.co', password: 'password' }), /demasiado común/);
   assert.throws(() => parsePasswordChangeInput({ currentPassword: 'x', newPassword: 'qwerty123' }, true), /demasiado común/);
+});
+
+test('validates forgot-password and reset-password inputs', () => {
+  assert.deepEqual(parseForgotPasswordInput({ email: ' USER@Example.COM ' }), { email: 'user@example.com' });
+  assert.throws(() => parseForgotPasswordInput({ email: 'not-an-email' }), /correo/i);
+
+  const validToken = 'a'.repeat(43);
+  assert.deepEqual(
+    parseResetPasswordInput({ token: ` ${validToken} `, newPassword: 'cielo-verde-2026' }),
+    { token: validToken, newPassword: 'cielo-verde-2026' },
+  );
+  assert.throws(() => parseResetPasswordInput({ token: 'short', newPassword: 'cielo-verde-2026' }), /enlace/i);
+  assert.throws(() => parseResetPasswordInput({ token: validToken, newPassword: 'password123' }), /demasiado común/i);
 });

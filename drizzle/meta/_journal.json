@@ -134,6 +134,13 @@
       "when": 1797736986661,
       "tag": "0018_allow_none_template_options",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1797902190412,
+      "tag": "0019_password_reset_tokens",
+      "breakpoints": true
     }
   ]
 }

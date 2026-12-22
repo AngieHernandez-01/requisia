@@ -19,6 +19,8 @@ export const RATE_LIMITS = {
   loginFailuresPerIp: { limit: 100, windowMs: FIFTEEN_MINUTES },
   registerPerIp: { limit: 5, windowMs: ONE_HOUR },
   passwordChangePerUser: { limit: 5, windowMs: FIFTEEN_MINUTES },
+  passwordResetPerEmail: { limit: 3, windowMs: FIFTEEN_MINUTES },
+  passwordResetPerIp: { limit: 10, windowMs: ONE_HOUR },
 } as const satisfies Record<string, RateLimitRule>;
 
 /**
@@ -76,8 +78,26 @@ export async function rateLimitExceeded(
   return null;
 }
 
-// shortcut: trusts the first X-Forwarded-For hop, which a client can spoof; per-email/per-user limits still hold. Use the proxy's trusted hop if IP limits must be strict.
+/**
+ * Resolves the client IP behind trusted edge proxies (Cloudflare, Google Cloud Run / GFE).
+ * - Prefers `cf-connecting-ip` when traffic is proxied through Cloudflare.
+ * - Otherwise uses the rightmost hop of `x-forwarded-for`, which is appended by the
+ *   platform's trusted reverse proxy (e.g., Google Frontend on Cloud Run) and cannot
+ *   be spoofed by prepending fake client-supplied entries.
+ */
 export function clientIp(request: Request): string {
-  const forwarded = request.headers.get('x-forwarded-for')?.split(',')[0]?.trim();
-  return forwarded || request.headers.get('x-real-ip')?.trim() || 'unknown';
+  const cfIp = request.headers.get('cf-connecting-ip')?.trim();
+  if (cfIp) return cfIp;
+
+  const forwarded = request.headers.get('x-forwarded-for');
+  if (forwarded) {
+    const hops = forwarded
+      .split(',')
+      .map((part) => part.trim())
+      .filter(Boolean);
+    const trustedHop = hops.at(-1);
+    if (trustedHop) return trustedHop;
+  }
+
+  return request.headers.get('x-real-ip')?.trim() || 'unknown';
 }

@@ -45,7 +45,12 @@ export function UserMenu({ user }: { readonly user: AuthUser | null }) {
   }, [open]);
 
   if (!user) {
-    if (pathname === '/login' || pathname === '/register') {
+    if (
+      pathname === '/login' ||
+      pathname === '/register' ||
+      pathname === '/forgot-password' ||
+      pathname === '/reset-password'
+    ) {
       return null;
     }
     return (

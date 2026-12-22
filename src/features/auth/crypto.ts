@@ -144,3 +144,39 @@ export function parsePasswordChangeInput(
   if (weakness) throw new Error(`La nueva contraseña ${weakness}`);
   return { currentPassword, newPassword };
 }
+
+export interface ForgotPasswordInput {
+  readonly email: string;
+}
+
+export function parseForgotPasswordInput(value: unknown): ForgotPasswordInput {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) {
+    throw new Error('Datos de recuperación no válidos');
+  }
+  const input = value as Record<string, unknown>;
+  const email = typeof input.email === 'string' ? input.email.trim().toLowerCase() : '';
+  if (!email || email.length > 160 || !EMAIL_PATTERN.test(email)) {
+    throw new Error('Ingresa un correo electrónico válido');
+  }
+  return { email };
+}
+
+export interface ResetPasswordInput {
+  readonly token: string;
+  readonly newPassword: string;
+}
+
+export function parseResetPasswordInput(value: unknown): ResetPasswordInput {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) {
+    throw new Error('Datos de restablecimiento no válidos');
+  }
+  const input = value as Record<string, unknown>;
+  const token = typeof input.token === 'string' ? input.token.trim() : '';
+  const newPassword = typeof input.newPassword === 'string' ? input.newPassword : '';
+  if (!token || token.length < 20 || token.length > 200) {
+    throw new Error('El enlace de recuperación no es válido o ha expirado');
+  }
+  const weakness = passwordWeakness(newPassword);
+  if (weakness) throw new Error(`La nueva contraseña ${weakness}`);
+  return { token, newPassword };
+}
