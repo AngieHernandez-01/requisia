@@ -1,0 +1,41 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+branch="$(git symbolic-ref --short HEAD 2>/dev/null || echo "")"
+if [[ "$branch" == "main" ]]; then
+  echo "❌ Bloqueado: no hagas commits directos en 'main'. Trabaja en 'test' y usa un Pull Request." >&2
+  exit 1
+fi
+
+staged_files="$(git diff --cached --name-only --diff-filter=ACMR)"
+if [[ -z "$staged_files" ]]; then
+  exit 0
+fi
+
+# Bloquear archivos .env (excepto .env.example) y llaves privadas
+while IFS= read -r file; do
+  base="$(basename "$file")"
+  if [[ "$base" == .env || ("$base" == .env.* && "$base" != ".env.example") ]]; then
+    echo "❌ Bloqueado: intento de commitear archivo de secretos '$file'." >&2
+    exit 1
+  fi
+  if [[ "$file" =~ \.(pem|key|p12|pfx)$ ]]; then
+    echo "❌ Bloqueado: intento de commitear clave privada '$file'." >&2
+    exit 1
+  fi
+done <<< "$staged_files"
+
+# Verificar marcadores de conflicto y errores de espacios en blanco
+git diff --cached --check
+
+# Correr Biome solo sobre archivos modificados en src/ y scripts/
+lint_targets=()
+while IFS= read -r file; do
+  if [[ "$file" =~ ^(src|scripts)/.*\.(ts|tsx|js|mjs|css|json)$ ]] && [[ -f "$file" ]]; then
+    lint_targets+=("$file")
+  fi
+done <<< "$staged_files"
+
+if [[ ${#lint_targets[@]} -gt 0 ]] && [[ -x ./node_modules/.bin/biome ]]; then
+  ./node_modules/.bin/biome lint "${lint_targets[@]}"
+fi
