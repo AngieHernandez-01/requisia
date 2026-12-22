@@ -196,18 +196,24 @@ export function LandingPage() {
       </section>
 
       <footer className="landing-footer">
-        <div className="landing-footer-brand">
-          <BrandLogo size={22} />
-          <span>Requisia</span>
-          <span className="landing-footer-sep" aria-hidden="true">·</span>
-          <span className="landing-footer-note">Organiza, prioriza y entrega los requisitos de tu proyecto</span>
+        <div className="landing-footer-main">
+          <div className="landing-footer-brand">
+            <BrandLogo size={22} />
+            <span>Requisia</span>
+          </div>
+          <p className="landing-footer-note">
+            Organiza, prioriza y entrega los requisitos de tu proyecto.
+          </p>
         </div>
-        <p className="landing-footer-credit">
-          Creado por{' '}
-          <a href="https://hernandez.dev" target="_blank" rel="noopener noreferrer">
-            hernandez.dev
-          </a>
-        </p>
+        <div className="landing-footer-meta">
+          <p className="landing-footer-credit">
+            <span>Desarrollado por</span>{' '}
+            <a href="https://angiehernandez.dev" target="_blank" rel="noopener noreferrer">
+              angiehernandez.dev
+            </a>
+          </p>
+          <p className="landing-footer-copy">© 2026 Requisia</p>
+        </div>
       </footer>
     </main>
   );
