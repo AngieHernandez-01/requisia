@@ -334,3 +334,14 @@ test('projects can opt out of methodology, standard and prioritization, but requ
   assert.equal(parsed.prioritizationMethod, 'none');
   assert.throws(() => parseRequirementPriorityInput({ method: 'none', value: 'x', rationale: 'Motivo' }), /método de priorización/i);
 });
+
+test('validates project tags and archive state in context updates', () => {
+  assert.deepEqual(
+    parseProjectContextUpdateInput({ tags: [' Blender ', 'blender', 'Cliente', '  '], archived: true }),
+    { tags: ['Blender', 'Cliente'], archived: true },
+  );
+  assert.deepEqual(parseProjectContextUpdateInput({ tags: [] }), { tags: null });
+  assert.deepEqual(parseProjectContextUpdateInput({ archived: false }), { archived: false });
+  assert.throws(() => parseProjectContextUpdateInput({ archived: 'yes' }), /archivo/i);
+  assert.throws(() => parseProjectContextUpdateInput({ tags: ['a'.repeat(41)] }), /40 caracteres/i);
+});

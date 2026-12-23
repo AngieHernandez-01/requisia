@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useRef, useState } from 'react';
 import { matchesProjectName } from '../features/discovery/project-search.ts';
 import {
@@ -14,6 +15,7 @@ import { ExampleProjectButton } from './projects/example-project-button.tsx';
 import { ConfirmDeleteButton } from './ui/confirm-delete-button.tsx';
 import { EmptyState } from './ui/empty-state.tsx';
 import { FileTextIcon, ListChecksIcon, SearchIcon, SlidersIcon } from './ui/icons.tsx';
+import { useFormMutation } from './ui/use-form-mutation.ts';
 
 interface ProjectListItem {
   readonly id: string;
@@ -22,6 +24,8 @@ interface ProjectListItem {
   readonly methodology?: string;
   readonly exportStandard?: string;
   readonly prioritizationMethod?: string;
+  readonly tags?: readonly string[];
+  readonly archived?: boolean;
   readonly createdAtLabel: string;
   readonly openQuestionCount: number;
   readonly requirementCount: number;
@@ -29,17 +33,56 @@ interface ProjectListItem {
 }
 
 type ProjectProgressFilter = 'all' | 'with_open_questions' | 'no_requirements' | 'has_ready';
+type ArchiveView = 'active' | 'archived';
+
+function ArchiveToggleButton({ projectId, archived }: { readonly projectId: string; readonly archived: boolean }) {
+  const router = useRouter();
+  const { pending, mutate } = useFormMutation();
+
+  async function toggle() {
+    await mutate({
+      url: `/api/projects/${projectId}`,
+      method: 'PATCH',
+      body: { archived: !archived },
+      fallbackError: archived ? 'No se pudo restaurar el proyecto.' : 'No se pudo archivar el proyecto.',
+      toastMessage: archived ? 'Proyecto restaurado.' : 'Proyecto archivado.',
+      onSuccess: () => router.refresh(),
+    });
+  }
+
+  return (
+    <button
+      type="button"
+      className="quick-action-link"
+      onClick={toggle}
+      disabled={pending}
+      title={archived ? 'Restaurar a proyectos activos' : 'Archivar proyecto'}
+    >
+      <span>{pending ? '…' : archived ? 'Restaurar' : 'Archivar'}</span>
+    </button>
+  );
+}
 
 export function ProjectList({ projects }: { readonly projects: readonly ProjectListItem[] }) {
+  const [archiveView, setArchiveView] = useState<ArchiveView>('active');
   const [query, setQuery] = useState('');
   const [domainFilter, setDomainFilter] = useState('all');
   const [methodologyFilter, setMethodologyFilter] = useState('all');
   const [priorityFilter, setPriorityFilter] = useState('all');
   const [progressFilter, setProgressFilter] = useState<ProjectProgressFilter>('all');
+  const [tagFilter, setTagFilter] = useState('all');
   const [filtersOpen, setFiltersOpen] = useState(false);
   const searchInput = useRef<HTMLInputElement>(null);
 
-  const indexedProjects = projects.map((project, index) => ({ project, index }));
+  const activeCount = projects.filter((p) => !p.archived).length;
+  const archivedCount = projects.length - activeCount;
+  const effectiveArchiveView: ArchiveView = archivedCount === 0 ? 'active' : archiveView;
+
+  const allTags = [...new Set(projects.flatMap((p) => p.tags ?? []))].sort((a, b) => a.localeCompare(b, 'es'));
+
+  const indexedProjects = projects
+    .filter((project) => (effectiveArchiveView === 'archived' ? Boolean(project.archived) : !project.archived))
+    .map((project, index) => ({ project, index }));
   const filteredProjects = indexedProjects.filter(({ project }) => {
     if (!matchesProjectName(project.name, query)) return false;
     if (domainFilter !== 'all' && (project.domain || 'software') !== domainFilter) return false;
@@ -48,6 +91,7 @@ export function ProjectList({ projects }: { readonly projects: readonly ProjectL
     if (progressFilter === 'with_open_questions' && project.openQuestionCount === 0) return false;
     if (progressFilter === 'no_requirements' && project.requirementCount > 0) return false;
     if (progressFilter === 'has_ready' && project.readyRequirementCount === 0) return false;
+    if (tagFilter !== 'all' && !(project.tags ?? []).some((t) => t.toLowerCase() === tagFilter.toLowerCase())) return false;
     return true;
   });
 
@@ -76,6 +120,9 @@ export function ProjectList({ projects }: { readonly projects: readonly ProjectL
           clear: () => setProgressFilter('all'),
         }]
       : []),
+    ...(tagFilter !== 'all'
+      ? [{ key: 'tag', label: `Etiqueta: #${tagFilter}`, clear: () => setTagFilter('all') }]
+      : []),
   ];
 
   const hasFilters = activeFilterChips.length > 0;
@@ -88,6 +135,7 @@ export function ProjectList({ projects }: { readonly projects: readonly ProjectL
     setMethodologyFilter('all');
     setPriorityFilter('all');
     setProgressFilter('all');
+    setTagFilter('all');
     searchInput.current?.focus();
   }
 
@@ -134,6 +182,29 @@ export function ProjectList({ projects }: { readonly projects: readonly ProjectL
             </div>
             {!hasExampleProject && <ExampleProjectButton />}
           </div>
+
+          {archivedCount > 0 && (
+            <div className="archive-tabs" role="tablist" aria-label="Estado de proyectos">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={effectiveArchiveView === 'active'}
+                className={`archive-tab${effectiveArchiveView === 'active' ? ' is-active' : ''}`}
+                onClick={() => setArchiveView('active')}
+              >
+                Activos <span className="archive-tab-count">{activeCount}</span>
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={effectiveArchiveView === 'archived'}
+                className={`archive-tab${effectiveArchiveView === 'archived' ? ' is-active' : ''}`}
+                onClick={() => setArchiveView('archived')}
+              >
+                Archivados <span className="archive-tab-count">{archivedCount}</span>
+              </button>
+            </div>
+          )}
 
           {filtersOpen && (
             <div className="project-filters-tray" role="group" aria-label="Filtrar proyectos">
@@ -193,6 +264,22 @@ export function ProjectList({ projects }: { readonly projects: readonly ProjectL
                   <option value="no_requirements">Sin requisitos aún</option>
                 </select>
               </label>
+              {allTags.length > 0 && (
+                <label className="filter-field">
+                  <span>Etiqueta</span>
+                  <select
+                    aria-label="Filtrar por etiqueta"
+                    className={tagFilter !== 'all' ? 'is-filtered' : ''}
+                    value={tagFilter}
+                    onChange={(e) => setTagFilter(e.target.value)}
+                  >
+                    <option value="all">Todas</option>
+                    {allTags.map((tag) => (
+                      <option key={tag} value={tag}>#{tag}</option>
+                    ))}
+                  </select>
+                </label>
+              )}
             </div>
           )}
 
@@ -264,6 +351,13 @@ export function ProjectList({ projects }: { readonly projects: readonly ProjectL
                           {domainShort} · {priorityShort} · {project.createdAtLabel} · {project.requirementCount} {project.requirementCount === 1 ? 'requisito' : 'requisitos'}
                           {project.requirementCount > 0 ? ` · ${maturity}% listos` : ''}
                         </small>
+                        {project.tags && project.tags.length > 0 && (
+                          <span className="project-tag-list" aria-label="Etiquetas del proyecto">
+                            {project.tags.map((tag) => (
+                              <span key={tag} className="project-tag-pill">#{tag}</span>
+                            ))}
+                          </span>
+                        )}
                         {project.requirementCount > 0 && (
                           <span className="mini-progress-track" aria-hidden="true">
                             <span className="mini-progress-fill" style={{ width: `${maturity}%` }} />
@@ -294,6 +388,7 @@ export function ProjectList({ projects }: { readonly projects: readonly ProjectL
                         <FileTextIcon size={14} />
                         <span>Exportar</span>
                       </Link>
+                      <ArchiveToggleButton projectId={project.id} archived={Boolean(project.archived)} />
                       <ConfirmDeleteButton
                         url={`/api/projects/${project.id}`}
                         label="Eliminar"

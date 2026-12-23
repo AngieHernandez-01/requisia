@@ -312,6 +312,7 @@ export function ProjectContextForm({
   problem,
   assumptions,
   constraints,
+  tags,
   showAssumptionsConstraints = true,
 }: {
   readonly projectId: string;
@@ -319,6 +320,7 @@ export function ProjectContextForm({
   readonly problem: string | null;
   readonly assumptions?: readonly string[] | null;
   readonly constraints?: readonly string[] | null;
+  readonly tags?: readonly string[] | null;
 }) {
   const router = useRouter();
   const { pending, error, success, errorRef, mutate } = useFormMutation();
@@ -329,12 +331,17 @@ export function ProjectContextForm({
     const nextProblem = String(data.get('problem') ?? '').trim();
     const nextAssumptions = parseAffectedPeople(data.get('assumptions'));
     const nextConstraints = parseAffectedPeople(data.get('constraints'));
+    const nextTags = String(data.get('tags') ?? '')
+      .split(',')
+      .map((t) => t.trim())
+      .filter(Boolean);
 
     await mutate({
       url: `/api/projects/${projectId}`,
       method: 'PATCH',
       body: {
         problem: nextProblem || null,
+        tags: nextTags.length ? nextTags : null,
         // Hidden fields are omitted (not nulled) so a disabled tool never erases saved data.
         ...(showAssumptionsConstraints
           ? {
@@ -350,7 +357,7 @@ export function ProjectContextForm({
   }
 
   return (
-    <DisclosureSection className="context-edit-disclosure" summary="Editar contexto">
+    <DisclosureSection className="context-edit-disclosure" summary="Editar contexto y etiquetas">
       <form className="context-edit-form" onSubmit={submit}>
         <label htmlFor={`context-problem-${projectId}`}>¿Qué problema quieres comprender?</label>
         <textarea
@@ -359,6 +366,14 @@ export function ProjectContextForm({
           rows={3}
           maxLength={2000}
           defaultValue={problem ?? ''}
+        />
+        <label htmlFor={`context-tags-${projectId}`}>Etiquetas <span>Opcional · separadas por comas</span></label>
+        <input
+          id={`context-tags-${projectId}`}
+          name="tags"
+          maxLength={400}
+          defaultValue={tags?.join(', ') ?? ''}
+          placeholder="Ej. Blender, Cliente, 2026"
         />
         {showAssumptionsConstraints && (
           <>
@@ -390,6 +405,37 @@ export function ProjectContextForm({
         <SubmitButton pending={pending} label="Guardar contexto" />
       </form>
     </DisclosureSection>
+  );
+}
+
+export function ProjectArchiveButton({
+  projectId,
+  archived,
+}: {
+  readonly projectId: string;
+  readonly archived: boolean;
+}) {
+  const router = useRouter();
+  const { pending, error, errorRef, mutate } = useFormMutation();
+
+  async function toggle() {
+    await mutate({
+      url: `/api/projects/${projectId}`,
+      method: 'PATCH',
+      body: { archived: !archived },
+      fallbackError: archived ? 'No se pudo restaurar el proyecto.' : 'No se pudo archivar el proyecto.',
+      toastMessage: archived ? 'Proyecto restaurado a activos.' : 'Proyecto archivado.',
+      onSuccess: () => router.refresh(),
+    });
+  }
+
+  return (
+    <div className="inline-item-action">
+      <button type="button" className="secondary-button compact-button" onClick={toggle} disabled={pending}>
+        {pending ? 'Guardando…' : archived ? 'Restaurar proyecto' : 'Archivar proyecto'}
+      </button>
+      <FormError error={error} errorRef={errorRef} />
+    </div>
   );
 }
 

@@ -24,11 +24,12 @@ export function ProjectTabs({
       <Link
         href={`/projects/${projectId}/requirements`}
         className={`project-tab${active === 'requirements' ? ' is-active' : active === 'export' ? ' is-done' : ''}`}
+        aria-label="Ver requisitos del proyecto"
         aria-current={active === 'requirements' ? 'page' : undefined}
       >
         <span className="step-num" aria-hidden="true">2</span>
         <ListChecksIcon size={15} />
-        <span>Ver requisitos del proyecto</span>
+        <span>Requisitos</span>
       </Link>
       <Link
         href={`/projects/${projectId}/requirements/export`}

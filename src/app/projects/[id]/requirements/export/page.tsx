@@ -530,6 +530,10 @@ export default async function RequirementsExportPage({
               <DownloadIcon size={14} />
               <span>Descargar Matriz (.csv)</span>
             </a>
+            <a href={`/api/projects/${id}/export?format=json`} download className="secondary-button compact-button">
+              <DownloadIcon size={14} />
+              <span>Respaldo (.json)</span>
+            </a>
           </nav>
         </div>
 

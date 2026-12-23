@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from 'next';
 import Link from 'next/link';
 import { UserMenu } from '../components/auth/user-menu.tsx';
 import { BrandLogo } from '../components/ui/brand-logo.tsx';
+import { AppLaunchSplash } from '../components/ui/brand-splash.tsx';
 import { ThemeToggle } from '../components/ui/theme-toggle.tsx';
 import { ToastViewport } from '../components/ui/toast.tsx';
 import { getCurrentUser } from '../features/auth/session.ts';
@@ -97,6 +98,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
         />
       </head>
       <body>
+        <AppLaunchSplash />
         <header className="topbar">
           <Link href="/" className="brand" aria-label="Requisia, inicio">
             <BrandLogo size={30} />

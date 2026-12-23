@@ -22,6 +22,7 @@ export default async function HomePage({
   const projects = await listProjectSummaries(actor.userId);
   const projectItems = projects.map((project) => ({
     ...project,
+    archived: project.archivedAt !== null,
     createdAtLabel: project.createdAt.toLocaleDateString('es', { month: 'short', day: 'numeric', year: 'numeric' }),
   }));
 

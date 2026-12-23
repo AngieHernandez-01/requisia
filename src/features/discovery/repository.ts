@@ -2,6 +2,8 @@ import { and, asc, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
 import { addQuestion, createProject, type DiscoveryProject } from './domain.ts';
 import { getDatabase } from './database.ts';
+import type { ParsedProjectImport } from './project-transfer.ts';
+import { deleteObjectFromR2 } from './r2-storage.ts';
 import { projectAttachments, projectNotes, projectQuestions, projectRequirementQuestions, projectRequirements, projectSources, projects } from './schema.ts';
 import { mergeLegacyStakeholders, type ProjectGovernanceData } from './governance.ts';
 import { requirementMissing } from './methodology.ts';
@@ -48,6 +50,8 @@ export async function listProjectSummaries(userId?: string | null) {
     exportStandard: projects.exportStandard,
     prioritizationMethod: projects.prioritizationMethod,
     enabledTools: projects.enabledTools,
+    tags: projects.tags,
+    archivedAt: projects.archivedAt,
     createdAt: projects.createdAt,
     openQuestionCount: sql<number>`count(DISTINCT ${projectQuestions.id}) FILTER (WHERE ${projectQuestions.status} = 'open')`.mapWith(Number),
   })
@@ -83,6 +87,8 @@ export async function listProjectSummaries(userId?: string | null) {
     const own = requirementRows.filter((req) => req.projectId === row.id);
     return {
       ...row,
+      tags: row.tags ?? [],
+      archivedAt: row.archivedAt ?? null,
       requirementCount: own.length,
       readyRequirementCount: own.filter((req) => requirementMissing(req, context).length === 0).length,
     };
@@ -148,6 +154,8 @@ export async function readProject(id: string, userId?: string | null): Promise<(
   enabledTools: ProjectEnabledTools;
   glossary: readonly ProjectGlossaryTerm[];
   governance: ProjectGovernanceData;
+  tags: readonly string[];
+  archivedAt: Date | null;
 }) | undefined> {
   const db = getDatabase();
   const ownerWhere = projectOwnerCondition(userId);
@@ -172,6 +180,8 @@ export async function readProject(id: string, userId?: string | null): Promise<(
     enabledTools: normalizeEnabledTools(row.enabledTools),
     glossary: row.glossary ?? [],
     governance: { ...(row.governance ?? {}), stakeholders: mergeLegacyStakeholders(row.governance?.stakeholders, row.affectedPeople) },
+    tags: row.tags ?? [],
+    archivedAt: row.archivedAt ?? null,
     questions: rows.map((question) => question.status === 'resolved' && question.answer && question.resolvedAt
       ? { id: question.id, prompt: question.prompt, status: 'resolved' as const, answer: question.answer, resolvedAt: question.resolvedAt.toISOString() }
       : { id: question.id, prompt: question.prompt, status: 'open' as const }),
@@ -293,6 +303,8 @@ export async function updateProjectContext(id: string, input: ProjectContextUpda
     ...(Object.hasOwn(input, 'affectedPeople') ? { affectedPeople: input.affectedPeople ? [...input.affectedPeople] : null } : {}),
     ...(Object.hasOwn(input, 'assumptions') ? { assumptions: input.assumptions ? [...input.assumptions] : null } : {}),
     ...(Object.hasOwn(input, 'constraints') ? { constraints: input.constraints ? [...input.constraints] : null } : {}),
+    ...(Object.hasOwn(input, 'tags') ? { tags: input.tags ? [...input.tags] : null } : {}),
+    ...(Object.hasOwn(input, 'archived') ? { archivedAt: input.archived ? new Date() : null } : {}),
   };
   const [updated] = await getDatabase().update(projects).set(values).where(eq(projects.id, id)).returning({ id: projects.id });
   return updated;
@@ -455,6 +467,7 @@ export async function readProjectExportReport(projectId: string, userId?: string
       enabledTools: projects.enabledTools,
       glossary: projects.glossary,
       governance: projects.governance,
+      tags: projects.tags,
       createdAt: projects.createdAt,
     }).from(projects)
       .where(ownerWhere ? and(eq(projects.id, projectId), ownerWhere) : eq(projects.id, projectId))
@@ -703,11 +716,14 @@ async function assertProjectSource(projectId: string, sourceId: string, db = get
 
 export async function deleteProject(projectId: string) {
   const db = getDatabase();
-  return db.transaction(async (tx) => {
+  const outcome = await db.transaction(async (tx) => {
     const [existing] = await tx.select({ id: projects.id }).from(projects).where(eq(projects.id, projectId)).limit(1);
     if (!existing) return undefined;
     // Delete child tables in dependency order so composite FKs without ON DELETE CASCADE never block deletion
-    await tx.delete(projectAttachments).where(eq(projectAttachments.projectId, projectId));
+    const removedAttachments = await tx
+      .delete(projectAttachments)
+      .where(eq(projectAttachments.projectId, projectId))
+      .returning({ storageKey: projectAttachments.storageKey });
     await tx.delete(projectRequirementQuestions).where(eq(projectRequirementQuestions.projectId, projectId));
     await tx.delete(projectNotes).where(eq(projectNotes.projectId, projectId));
     await tx.delete(projectRequirements).where(eq(projectRequirements.projectId, projectId));
@@ -716,8 +732,18 @@ export async function deleteProject(projectId: string) {
     const [deleted] = await tx.delete(projects)
       .where(eq(projects.id, projectId))
       .returning({ id: projects.id });
-    return deleted;
+    return {
+      deleted,
+      storageKeys: removedAttachments
+        .map((a) => a.storageKey)
+        .filter((k): k is string => Boolean(k)),
+    };
   });
+  if (!outcome) return undefined;
+  if (outcome.storageKeys.length > 0) {
+    await Promise.all(outcome.storageKeys.map((key) => deleteObjectFromR2(key)));
+  }
+  return outcome.deleted;
 }
 
 export async function reopenProjectQuestion(projectId: string, questionId: string) {
@@ -889,6 +915,7 @@ export async function saveProjectAttachment(
     readonly mimeType: string;
     readonly sizeBytes: number;
     readonly dataBase64: string;
+    readonly storageKey?: string | null;
   },
 ) {
   const db = getDatabase();
@@ -909,6 +936,7 @@ export async function saveProjectAttachment(
       mimeType: input.mimeType,
       sizeBytes: input.sizeBytes,
       dataBase64: input.dataBase64,
+      storageKey: input.storageKey ?? null,
     }).returning({
       id: projectAttachments.id,
       requirementId: projectAttachments.requirementId,
@@ -930,6 +958,7 @@ export async function readProjectAttachmentBinary(projectId: string, attachmentI
     mimeType: projectAttachments.mimeType,
     sizeBytes: projectAttachments.sizeBytes,
     dataBase64: projectAttachments.dataBase64,
+    storageKey: projectAttachments.storageKey,
   }).from(projectAttachments)
     .where(and(eq(projectAttachments.projectId, projectId), eq(projectAttachments.id, attachmentId)))
     .limit(1);
@@ -939,7 +968,10 @@ export async function readProjectAttachmentBinary(projectId: string, attachmentI
 export async function deleteProjectAttachment(projectId: string, attachmentId: string) {
   const [deleted] = await getDatabase().delete(projectAttachments)
     .where(and(eq(projectAttachments.projectId, projectId), eq(projectAttachments.id, attachmentId)))
-    .returning({ id: projectAttachments.id });
+    .returning({ id: projectAttachments.id, storageKey: projectAttachments.storageKey });
+  if (deleted?.storageKey) {
+    await deleteObjectFromR2(deleted.storageKey);
+  }
   return deleted;
 }
 
@@ -1082,5 +1114,118 @@ export async function seedExampleProject(userId: string | null = null) {
     ]);
 
     return savedProject!;
+  });
+}
+
+export async function importProjectFromPayload(
+  parsed: ParsedProjectImport,
+  userId: string | null = null,
+) {
+  const db = getDatabase();
+  return db.transaction(async (tx) => {
+    const [savedProject] = await tx
+      .insert(projects)
+      .values({
+        userId,
+        name: parsed.project.name,
+        problem: parsed.project.problem ?? null,
+        affectedPeople: parsed.project.affectedPeople ? [...parsed.project.affectedPeople] : null,
+        assumptions: parsed.project.assumptions ? [...parsed.project.assumptions] : null,
+        constraints: parsed.project.constraints ? [...parsed.project.constraints] : null,
+        domain: parsed.project.domain,
+        methodology: parsed.project.methodology,
+        exportStandard: parsed.project.exportStandard,
+        prioritizationMethod: parsed.project.prioritizationMethod,
+        customPrioritization: parsed.project.customPrioritization ?? null,
+        writingSyntax: parsed.project.writingSyntax,
+        enabledTools: parsed.project.enabledTools,
+        tags: parsed.project.tags ? [...parsed.project.tags] : null,
+        glossary: parsed.project.glossary ? [...parsed.project.glossary] : null,
+        governance: parsed.project.governance ?? null,
+        nextRequirementNumber: parsed.requirements.length + 1,
+      })
+      .returning({ id: projects.id, name: projects.name, createdAt: projects.createdAt });
+
+    const projectId = savedProject!.id;
+
+    const insertedSourceIds: string[] = [];
+    for (const src of parsed.sources) {
+      const [row] = await tx
+        .insert(projectSources)
+        .values({ projectId, title: src.title, url: src.url })
+        .returning({ id: projectSources.id });
+      insertedSourceIds.push(row!.id);
+    }
+
+    const insertedQuestionIds: string[] = [];
+    for (const q of parsed.questions) {
+      const [row] = await tx
+        .insert(projectQuestions)
+        .values({
+          projectId,
+          prompt: q.prompt,
+          status: q.answer ? 'resolved' : 'open',
+          answer: q.answer ?? null,
+          resolvedAt: q.answer ? new Date() : null,
+        })
+        .returning({ id: projectQuestions.id });
+      insertedQuestionIds.push(row!.id);
+    }
+
+    for (const note of parsed.notes) {
+      await tx.insert(projectNotes).values({
+        projectId,
+        body: note.body,
+        sourceId: note.sourceIndex !== undefined ? (insertedSourceIds[note.sourceIndex] ?? null) : null,
+        questionId: note.questionIndex !== undefined ? (insertedQuestionIds[note.questionIndex] ?? null) : null,
+      });
+    }
+
+    for (let idx = 0; idx < parsed.requirements.length; idx++) {
+      const req = parsed.requirements[idx]!;
+      const [savedReq] = await tx
+        .insert(projectRequirements)
+        .values({
+          projectId,
+          codeNumber: idx + 1,
+          statement: req.statement,
+          kind: req.kind,
+          nfrCategory: req.nfrCategory ?? null,
+          verificationMethod: req.verificationMethod ?? null,
+          lifecycleState: req.lifecycleState,
+          sourceId: req.sourceIndex !== undefined ? (insertedSourceIds[req.sourceIndex] ?? null) : null,
+          acceptanceCriterion: req.acceptanceCriterion ?? null,
+          criterionReviewState: 'not_requested',
+          criterionReviewRevision: 0,
+          priority: req.priority ?? null,
+          priorityRationale: req.priorityRationale ?? null,
+          priorityData: req.priorityData ?? null,
+          measurements: req.measurements ? [...req.measurements] : null,
+          checklist: req.checklist ? [...req.checklist] : null,
+          customTables: req.customTables ? [...req.customTables] : null,
+        })
+        .returning({ id: projectRequirements.id });
+
+      if (req.questionIndexes.length > 0) {
+        const links = req.questionIndexes
+          .map((qIdx) => insertedQuestionIds[qIdx])
+          .filter((qid): qid is string => Boolean(qid))
+          .map((questionId) => ({ projectId, requirementId: savedReq!.id, questionId }));
+        if (links.length > 0) {
+          await tx.insert(projectRequirementQuestions).values(links);
+        }
+      }
+    }
+
+    return {
+      id: savedProject!.id,
+      name: savedProject!.name,
+      counts: {
+        sources: insertedSourceIds.length,
+        questions: insertedQuestionIds.length,
+        notes: parsed.notes.length,
+        requirements: parsed.requirements.length,
+      },
+    };
   });
 }

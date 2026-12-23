@@ -1,5 +1,11 @@
 import { NextResponse } from 'next/server.js';
 import { denyProjectAccess } from '../../../../../features/auth/project-access.ts';
+import {
+  buildAttachmentStorageKey,
+  deleteObjectFromR2,
+  isR2Configured,
+  uploadObjectToR2,
+} from '../../../../../features/discovery/r2-storage.ts';
 import { listProjectAttachments, saveProjectAttachment } from '../../../../../features/discovery/repository.ts';
 import {
   ALLOWED_ATTACHMENT_MIME_TYPES,
@@ -86,18 +92,31 @@ export async function POST(request: Request, context: { params: Promise<{ id?: s
   if (denied) return denied;
   try {
     const buffer = Buffer.from(await rawFile.arrayBuffer());
+    let storageKey: string | null = null;
+    let dataBase64 = '';
+
+    if (isR2Configured()) {
+      storageKey = buildAttachmentStorageKey(projectId, fileName);
+      await uploadObjectToR2(storageKey, buffer, mimeType);
+    } else {
+      dataBase64 = buffer.toString('base64');
+    }
+
     const saved = await saveProjectAttachment(projectId, {
       requirementId,
       title,
       fileName,
       mimeType,
       sizeBytes: buffer.byteLength,
-      dataBase64: buffer.toString('base64'),
+      dataBase64,
+      storageKey,
     });
     if (saved.result === 'missing_project') {
+      if (storageKey) await deleteObjectFromR2(storageKey);
       return NextResponse.json({ error: 'No se encontró el proyecto' }, { status: 404 });
     }
     if (saved.result === 'missing_requirement') {
+      if (storageKey) await deleteObjectFromR2(storageKey);
       return NextResponse.json({ error: 'No se encontró el requisito en este proyecto' }, { status: 404 });
     }
     return NextResponse.json(saved.attachment, { status: 201 });
