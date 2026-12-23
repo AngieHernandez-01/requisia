@@ -1621,7 +1621,7 @@
   width: auto;
   min-width: 150px;
   min-height: 38px;
-  padding: 6px 10px;
+  padding: 6px 32px 6px 10px;
   font-size: 13px;
 }
 
@@ -1631,7 +1631,7 @@
   flex: 1 1 180px;
   max-width: 240px;
   min-height: 38px !important;
-  padding: 6px 10px !important;
+  padding: 6px 10px 6px 34px !important;
   font-size: 13px !important;
 }
 
@@ -4888,4 +4888,96 @@ select:hover {
 .convert-req-done {
   border-color: var(--success, #16a34a);
   color: var(--success, #16a34a);
+}
+
+/* ── Mobile polish: single-row 320px topbar, clean selects, drawers, FAB clearance ── */
+select {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.project-toolbar-card .filter-field select,
+.filter-controls select {
+  appearance: none !important;
+  -webkit-appearance: none !important;
+  -moz-appearance: none !important;
+  padding-right: 32px !important;
+}
+
+.requirement-optional-fields {
+  display: grid;
+  gap: 8px;
+  padding-top: 8px;
+}
+
+.requirement-edit-drawer-wrap {
+  display: flex;
+}
+
+.requirement-edit-trigger {
+  width: 100%;
+  justify-content: center;
+  min-height: 38px;
+  font-size: 13px;
+}
+
+.template-advanced-disclosure .template-two-col {
+  padding-top: 10px;
+}
+
+@media (max-width: 720px) {
+  .home-shell {
+    padding-bottom: 92px;
+  }
+
+  .filter-controls .search-input-wrap {
+    width: 100%;
+    flex: 1 1 100%;
+  }
+
+  .filter-search-input {
+    width: 100% !important;
+    max-width: none !important;
+  }
+}
+
+@media (max-width: 420px) {
+  .topbar {
+    padding: 6px 10px;
+    gap: 6px;
+    flex-wrap: nowrap;
+  }
+
+  .topbar .brand {
+    gap: 6px;
+    font-size: 14px;
+    flex-shrink: 0;
+    min-height: 36px;
+  }
+
+  .topbar-actions {
+    gap: 5px;
+    flex-wrap: nowrap;
+    flex-shrink: 1;
+    min-width: 0;
+  }
+
+  .topbar-auth-group {
+    gap: 5px;
+  }
+
+  .topbar-cta {
+    padding: 0 8px;
+    min-height: 32px;
+    font-size: 11.5px;
+    white-space: nowrap;
+  }
+
+  .theme-toggle {
+    width: 32px;
+    height: 32px;
+    min-width: 32px;
+    min-height: 32px;
+  }
 }

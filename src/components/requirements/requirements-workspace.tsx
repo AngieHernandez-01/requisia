@@ -59,7 +59,7 @@ import {
 import { RequirementGovernanceEditor } from './requirement-governance-editor.tsx';
 import {
   CriterionReviewForm,
-  RequirementForm,
+  RequirementEditDrawer,
   RequirementPriorityForm,
   RequirementQuestionLinksForm,
 } from './requirement-forms.tsx';
@@ -655,10 +655,14 @@ export function RequirementsWorkspace({
                 />
                 <div className="requirement-actions-grid">
                   <RequirementQuestionLinksForm projectId={projectId} requirement={requirement} questions={questions} />
-                  <details className="requirement-edit">
-                    <summary>Editar {displayRequirementId(requirement.codeNumber)}</summary>
-                    <RequirementForm projectId={projectId} sources={sources} requirement={requirement} writingSyntax={writingSyntax} showNfrCategory={showNfrCategory} />
-                  </details>
+                  <RequirementEditDrawer
+                    projectId={projectId}
+                    requirementCode={displayRequirementId(requirement.codeNumber)}
+                    sources={sources}
+                    requirement={requirement}
+                    writingSyntax={writingSyntax}
+                    showNfrCategory={showNfrCategory}
+                  />
                   {!noPriority && (
                     <RequirementPriorityForm
                       projectId={projectId}

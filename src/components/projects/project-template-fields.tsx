@@ -2,6 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
+import { DisclosureSection } from '../ui/disclosure-section.tsx';
 import {
   DOMAIN_PRESETS,
   EXPORT_STANDARD_OPTIONS,
@@ -113,22 +114,6 @@ export function ProjectTemplateFields({
         </div>
 
         <div className="template-field-group">
-          <label htmlFor="tpl-export-standard">Estándar / Plantilla de entrega</label>
-          <select
-            id="tpl-export-standard"
-            value={value.exportStandard}
-            onChange={(e) => onChange({ ...value, exportStandard: e.target.value as ProjectExportStandard })}
-          >
-            {EXPORT_STANDARD_OPTIONS.map((opt) => (
-              <option key={opt.id} value={opt.id}>{opt.label}</option>
-            ))}
-          </select>
-          <p className="field-hint"><strong>Estructura del documento:</strong> {standardOption?.structure}</p>
-        </div>
-      </div>
-
-      <div className="template-two-col">
-        <div className="template-field-group">
           <label htmlFor="tpl-prioritization">Método de priorización / Matriz</label>
           <select
             id="tpl-prioritization"
@@ -153,23 +138,45 @@ export function ProjectTemplateFields({
             <strong>{priorityMeta.origin}:</strong> {priorityMeta.summary}
           </p>
         </div>
-
-        <div className="template-field-group">
-          <label htmlFor="tpl-syntax">Asistente de redacción</label>
-          <select
-            id="tpl-syntax"
-            value={value.writingSyntax}
-            onChange={(e) => onChange({ ...value, writingSyntax: e.target.value as WritingSyntax })}
-          >
-            {WRITING_SYNTAX_OPTIONS.map((s) => (
-              <option key={s.id} value={s.id}>{s.label}</option>
-            ))}
-          </select>
-          <p className="field-hint">
-            {WRITING_SYNTAX_OPTIONS.find((s) => s.id === value.writingSyntax)?.hint}
-          </p>
-        </div>
       </div>
+
+      <DisclosureSection
+        className="template-advanced-disclosure"
+        summary="Estándar de entrega y formato de redacción"
+        badge={standardOption?.label.split(' (')[0] ?? value.exportStandard}
+      >
+        <div className="template-two-col">
+          <div className="template-field-group">
+            <label htmlFor="tpl-export-standard">Estándar / Plantilla de entrega</label>
+            <select
+              id="tpl-export-standard"
+              value={value.exportStandard}
+              onChange={(e) => onChange({ ...value, exportStandard: e.target.value as ProjectExportStandard })}
+            >
+              {EXPORT_STANDARD_OPTIONS.map((opt) => (
+                <option key={opt.id} value={opt.id}>{opt.label}</option>
+              ))}
+            </select>
+            <p className="field-hint"><strong>Estructura del documento:</strong> {standardOption?.structure}</p>
+          </div>
+
+          <div className="template-field-group">
+            <label htmlFor="tpl-syntax">Asistente de redacción</label>
+            <select
+              id="tpl-syntax"
+              value={value.writingSyntax}
+              onChange={(e) => onChange({ ...value, writingSyntax: e.target.value as WritingSyntax })}
+            >
+              {WRITING_SYNTAX_OPTIONS.map((s) => (
+                <option key={s.id} value={s.id}>{s.label}</option>
+              ))}
+            </select>
+            <p className="field-hint">
+              {WRITING_SYNTAX_OPTIONS.find((s) => s.id === value.writingSyntax)?.hint}
+            </p>
+          </div>
+        </div>
+      </DisclosureSection>
 
       {value.prioritizationMethod === 'custom' && (
         <div className="custom-priority-box">
