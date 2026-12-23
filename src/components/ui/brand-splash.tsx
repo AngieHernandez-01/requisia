@@ -1,8 +1,6 @@
 'use client';
 
-import { useEffect, useId, useState } from 'react';
-
-const SPLASH_SESSION_KEY = 'requisia-splash-seen';
+import { useId } from 'react';
 
 export function AnimatedBrandMark({
   size = 84,
@@ -82,43 +80,5 @@ export function AnimatedBrandMark({
         fill={`url(#${accentId})`}
       />
     </svg>
-  );
-}
-
-export function AppLaunchSplash() {
-  const [phase, setPhase] = useState<'hidden' | 'visible' | 'fading'>('hidden');
-
-  useEffect(() => {
-    try {
-      if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-      if (window.sessionStorage.getItem(SPLASH_SESSION_KEY)) return;
-      window.sessionStorage.setItem(SPLASH_SESSION_KEY, '1');
-    } catch {
-      return;
-    }
-
-    setPhase('visible');
-    const fadeTimer = window.setTimeout(() => setPhase('fading'), 1150);
-    const hideTimer = window.setTimeout(() => setPhase('hidden'), 1500);
-
-    return () => {
-      window.clearTimeout(fadeTimer);
-      window.clearTimeout(hideTimer);
-    };
-  }, []);
-
-  if (phase === 'hidden') return null;
-
-  return (
-    <div
-      className={`app-splash${phase === 'fading' ? ' is-fading' : ''}`}
-      role="status"
-      aria-label="Cargando Requisia"
-    >
-      <div className="app-splash-inner">
-        <AnimatedBrandMark size={84} />
-        <span className="app-splash-wordmark">Requisia</span>
-      </div>
-    </div>
   );
 }
