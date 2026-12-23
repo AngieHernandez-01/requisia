@@ -102,4 +102,23 @@ POSTGRES_DB=requisia_e2e POSTGRES_USER=requisia_e2e POSTGRES_PASSWORD=e2e-local-
 
 - [Especificación V1](docs/specs/v1.md)
 - [Arquitectura](docs/architecture.md)
-- [Estado del proyecto](docs/status.md)
+
+---
+
+## Contribuciones
+
+Las sugerencias, reportes de errores (*issues*) y *Pull Requests* son bienvenidos. Todo *Pull Request* requiere revisión y aprobación de la autora antes de integrarse en el repositorio, y las contribuciones aceptadas se publican bajo la misma licencia del proyecto.
+
+---
+
+## Licencia
+
+**Requisia** se distribuye bajo la licencia **[PolyForm Noncommercial License 1.0.0](LICENSE)** (`PolyForm-Noncommercial-1.0.0`).
+
+- **Permitido:** usar, clonar, estudiar, modificar y compartir el software de forma gratuita para fines **no comerciales** (uso personal, académico, educativo, investigación o sin ánimo de lucro).
+- **No permitido:** uso comercial, reventa o explotación con fines de lucro (del software original o de versiones derivadas) sin autorización previa por escrito de la autora.
+- **Atribución obligatoria:** cualquier copia o distribución debe conservar el archivo [`LICENSE`](LICENSE) y el aviso de derechos de autor en [`NOTICE`](NOTICE):
+
+```text
+Required Notice: Copyright (c) 2026 Angie Hernandez (https://github.com/AngieHernandez-01/requisia)
+```
