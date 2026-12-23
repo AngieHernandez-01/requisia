@@ -467,6 +467,7 @@ export async function readProjectExportReport(projectId: string, userId?: string
       enabledTools: projects.enabledTools,
       glossary: projects.glossary,
       governance: projects.governance,
+      tags: projects.tags,
       createdAt: projects.createdAt,
     }).from(projects)
       .where(ownerWhere ? and(eq(projects.id, projectId), ownerWhere) : eq(projects.id, projectId))

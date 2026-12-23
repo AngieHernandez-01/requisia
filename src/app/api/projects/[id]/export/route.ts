@@ -45,6 +45,7 @@ export async function GET(request: Request, context: { params: Promise<{ id?: st
           customPrioritization: report.customPrioritization ?? null,
           writingSyntax: report.writingSyntax ?? 'free',
           enabledTools: report.enabledTools,
+          tags: report.tags ?? [],
           problem: report.problem ?? '',
           affectedPeople: report.governance?.stakeholders?.map((s) => s.name) ?? [],
           assumptions: report.assumptions ?? [],
