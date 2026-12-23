@@ -1,5 +1,7 @@
 .export-shell {
   width: min(100%, 1000px);
+  max-width: 100%;
+  overflow-x: clip;
   margin: 0 auto;
   padding: 24px 16px 56px;
 }

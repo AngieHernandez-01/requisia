@@ -14,6 +14,8 @@ import {
 } from '../../features/discovery/templates.ts';
 import { DisclosureSection } from '../ui/disclosure-section.tsx';
 import { FormError, SubmitButton } from '../ui/form-feedback.tsx';
+import { PencilIcon } from '../ui/icons.tsx';
+import { SlideDrawer } from '../ui/slide-drawer.tsx';
 import { useFormMutation } from '../ui/use-form-mutation.ts';
 
 const BDD_TEMPLATE = 'Dado [contexto inicial],\ncuando [acción del usuario],\nentonces [resultado verificable].';
@@ -116,36 +118,8 @@ export function RequirementForm({
     textarea.focus();
   }
 
-  return (
-    <form className="requirement-form" onSubmit={submit}>
-      <div className="field-label-row">
-        <label htmlFor={`${prefix}-statement`}>Enunciado del requisito</label>
-        <div className="template-actions">
-          <button type="button" className="ghost-action" onClick={() => insertStatementTemplate(earsTemplate)}>
-            Plantilla EARS
-          </button>
-          <button type="button" className="ghost-action" onClick={() => insertStatementTemplate(storyTemplate)}>
-            Historia de Usuario
-          </button>
-        </div>
-      </div>
-      <textarea
-        ref={statementRef}
-        id={`${prefix}-statement`}
-        name="statement"
-        rows={3}
-        required
-        maxLength={5000}
-        defaultValue={requirement?.statement ?? ''}
-        onChange={(event) => setStatementPreview(event.target.value)}
-        placeholder={
-          writingSyntax === 'user_story'
-            ? storyTemplate
-            : writingSyntax === 'ears'
-              ? earsTemplate
-              : 'Describe lo que el sistema o proyecto debe cumplir'
-        }
-      />
+  const optionalFields = (
+    <>
       <label htmlFor={`${prefix}-kind`}>Tipo de requisito</label>
       <select
         id={`${prefix}-kind`}
@@ -209,6 +183,49 @@ export function RequirementForm({
         onChange={(event) => setCriterionPreview(event.target.value)}
         placeholder="¿Cómo sabremos que se cumple?"
       />
+    </>
+  );
+
+  return (
+    <form className="requirement-form" onSubmit={submit}>
+      <div className="field-label-row">
+        <label htmlFor={`${prefix}-statement`}>Enunciado del requisito</label>
+        <div className="template-actions">
+          <button type="button" className="ghost-action" onClick={() => insertStatementTemplate(earsTemplate)}>
+            Plantilla EARS
+          </button>
+          <button type="button" className="ghost-action" onClick={() => insertStatementTemplate(storyTemplate)}>
+            Historia de Usuario
+          </button>
+        </div>
+      </div>
+      <textarea
+        ref={statementRef}
+        id={`${prefix}-statement`}
+        name="statement"
+        rows={3}
+        required
+        maxLength={5000}
+        defaultValue={requirement?.statement ?? ''}
+        onChange={(event) => setStatementPreview(event.target.value)}
+        placeholder={
+          writingSyntax === 'user_story'
+            ? storyTemplate
+            : writingSyntax === 'ears'
+              ? earsTemplate
+              : 'Describe lo que el sistema o proyecto debe cumplir'
+        }
+      />
+      {requirement ? (
+        optionalFields
+      ) : (
+        <DisclosureSection
+          className="requirement-optional-disclosure"
+          summary="Más detalles opcionales (tipo, fuente, criterio)"
+        >
+          <div className="requirement-optional-fields">{optionalFields}</div>
+        </DisclosureSection>
+      )}
       {qualityHints.length > 0 && (
         <aside className="quality-hints" aria-label="Sugerencias educativas de redacción ISO 29148">
           <strong>Revisión educativa de claridad (opcional · no bloquea guardar)</strong>
@@ -236,6 +253,55 @@ export function RequirementForm({
       <FormError error={error} errorRef={errorRef} />
       <SubmitButton pending={pending} label={requirement ? 'Guardar cambios' : 'Guardar borrador'} />
     </form>
+  );
+}
+
+export function RequirementEditDrawer({
+  projectId,
+  requirementCode,
+  sources,
+  requirement,
+  writingSyntax = 'free',
+  showNfrCategory = true,
+}: {
+  readonly projectId: string;
+  readonly requirementCode: string;
+  readonly sources: readonly { id: string; title: string }[];
+  readonly requirement: {
+    id: number;
+    statement: string;
+    kind?: string;
+    nfrCategory?: string | null;
+    verificationMethod?: string | null;
+    sourceId: string | null;
+    acceptanceCriterion: string | null;
+  };
+  readonly writingSyntax?: WritingSyntax;
+  readonly showNfrCategory?: boolean;
+}) {
+  const [open, setOpen] = useState(false);
+
+  return (
+    <div className="requirement-edit-drawer-wrap">
+      <button
+        type="button"
+        className="secondary-button requirement-edit-trigger"
+        onClick={() => setOpen(true)}
+      >
+        <PencilIcon size={14} />
+        <span>Editar {requirementCode}</span>
+      </button>
+      <SlideDrawer open={open} title={`Editar ${requirementCode}`} onClose={() => setOpen(false)}>
+        <RequirementForm
+          projectId={projectId}
+          sources={sources}
+          requirement={requirement}
+          writingSyntax={writingSyntax}
+          showNfrCategory={showNfrCategory}
+          onSaved={() => setOpen(false)}
+        />
+      </SlideDrawer>
+    </div>
   );
 }
 

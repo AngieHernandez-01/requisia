@@ -370,8 +370,9 @@ export function RequirementBlocksEditor({
         type="button"
         className="secondary-button rich-blocks-trigger"
         onClick={openDrawer}
+        title={`Personalizar (${enabledTabs.map((t) => TAB_LABELS[t]).join(', ')})`}
       >
-        Personalizar ({enabledTabs.map((t) => TAB_LABELS[t]).join(', ')})
+        <span>Bloques y adjuntos</span>
         {totalBlocks > 0 && <span className="trigger-badge">{totalBlocks}</span>}
       </button>
 
