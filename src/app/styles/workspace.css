@@ -4184,13 +4184,21 @@ select:hover {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
     width: 100%;
+    gap: 4px;
   }
 
   .project-tab {
+    flex-direction: column;
     justify-content: center;
-    padding: 6px 6px;
-    font-size: 12.5px;
+    gap: 4px;
+    padding: 8px 6px;
+    font-size: 11.5px;
+    line-height: 1.2;
     text-align: center;
+  }
+
+  .project-tab svg {
+    display: none;
   }
 
   /* Panels, cards & guided bar */
